@@ -73,6 +73,24 @@ Run from the root of the repository.
    kubectl -n ome-a exec inn-0 -- ctlinnd reload incoming.conf "peer address changed"
    ```
 
+7. Delete the pod of A, note its new IP and look for `<k8s-1@k8s-a.invalid>` again (step 5 on A):
+
+   ```shell
+   kubectl -n ome-a get pod inn-0 -o wide
+   kubectl -n ome-a delete pod inn-0
+   kubectl -n ome-a get pod inn-0 -o wide
+   ```
+
+8. Post `<k8s-4@k8s-a.invalid>` on A and look for it on B (step 5). It did not arrive; innfeed on
+   A logged why:
+
+   ```shell
+   kubectl -n ome-a exec inn-0 -- tail -n 15 /var/log/news/innfeed.log
+   ```
+
+   Then reload `incoming.conf` on B (step 6 on B), post `<k8s-5@k8s-a.invalid>` on A, and look
+   for both on B.
+
 ## Results
 
 | # | Test | Result |
@@ -82,9 +100,9 @@ Run from the root of the repository.
 | 3 | The image healthcheck works as startup and liveness probe | ✅ Ready 1/1 |
 | 4 | The headless Service name resolves to the pod IP | ✅ `inn.ome-a.svc.cluster.local` → `10.244.1.4` |
 | 5a | Scenario A: an article posted on A arrives on B | ✅ `Path: k8s-b!k8s-a!.POSTED.localhost!not-for-mail`; B trusts A by its DNS name only |
-| 5b | Scenario A: an article posted on B arrives on A | ❌ then ✅: refused with `501` because A started before B (finding 2); after `ctlinnd reload incoming.conf` on A, `Path: k8s-a!k8s-b!.POSTED.localhost!not-for-mail` |
-| 6 | Delete the pod: the articles are still there | ⏳ |
-| 7 | Delete the pod (new IP): does the peer still accept it? | ⏳ |
+| 5b | Scenario A: an article posted on B arrives on A | ❌ then ✅: refused with `501` because A started before B (finding 2); after `ctlinnd reload incoming.conf` on A, `k8s-3` arrived with `Path: k8s-a!k8s-b!.POSTED.localhost!not-for-mail`, and `k8s-2` with it (finding 3) |
+| 6 | Delete the pod: the articles are still there | ✅ The StatefulSet made a new `inn-0` with the same volumes; `<k8s-1@k8s-a.invalid>` still found; pod IP `10.244.1.4` → `10.244.1.9` |
+| 7 | Delete the pod (new IP): does the peer still accept it? | ❌ then ✅: B refused A's new IP with `501` (finding 2, also after a correct start order); after `ctlinnd reload incoming.conf` on B, `k8s-4` and `k8s-5` arrived (finding 3) |
 | 8 | Scenario B: a Compose node outside the cluster peers, with its real address | ⏳ |
 
 ## Findings
@@ -101,9 +119,14 @@ Run from the root of the repository.
    in any order; with Compose this stays hidden because containers have fixed IPs.
    Proven: after `ctlinnd reload incoming.conf` on A, the next article from B arrived. The same
    happens to any peer whose address changes (a home node with a dynamic IP, #268).
-3. **A refused article was not kept** (to verify). After the `501`, innfeed on B tried twice and
-   then reported an empty backlog: `<k8s-2@k8s-b.invalid>` never reached A, also not after the
-   reload. Store and forward should keep it until the peer accepts it. Related to #308.
+3. **A refused article waits in memory only.** After the `501`, innfeed reported an empty backlog
+   ("No more articles on tape", "All out of articles in the backlog") but kept the article in
+   memory, not on disk. It went out only after the reload and a new article that made innfeed
+   connect again: seen twice, `k8s-2` with `k8s-3` (test 5b) and `k8s-4` with `k8s-5` (test 7),
+   and `k8s-2` was still on A after the pod restart of test 6. Without such a trigger it stays
+   stuck, and a restart of the sending pod in the meantime loses it for that peer. This is bug
+   #308, measured earlier with Compose; on Kubernetes pods restart often, so it matters more.
+   Standard INN installs flush innfeed daily from cron (`news.daily`); the image has no cron.
 
 ## Not tested here
 
