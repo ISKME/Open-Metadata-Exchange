@@ -24,6 +24,11 @@ of the cluster.
 - Configs: `node-a.json` and `node-b.json` in this folder (test passwords only). Each OME node
   knows the other by the name of its headless Service, `inn.<namespace>.svc.cluster.local`.
   `incoming_ip` repeats that name, because the template still needs the key (#377).
+- Scenario B: OME node C runs with Docker Compose (`compose-c.yaml`, `node-c.json`) on the Docker
+  network of the Kubernetes nodes (`kind`, fixed address `172.19.0.50`), so it reaches them the
+  way a partner on the internet reaches a load balancer. C knows A by the worker's address and the
+  NodePort of `inn-peers` (`172.19.0.2:31840`); A knows C by `172.19.0.50`. Fixed addresses on
+  both sides, so finding 2 does not play here.
 
 ## Steps
 
@@ -91,6 +96,43 @@ Run from the root of the repository.
    Then reload `incoming.conf` on B (step 6 on B), post `<k8s-5@k8s-a.invalid>` on A, and look
    for both on B.
 
+9. Scenario B. Start C, give A its new config (C added as a peer) and restart A:
+
+   ```shell
+   docker compose -f tests/kubernetes/compose-c.yaml up -d
+   kubectl -n ome-a create secret generic ome-config --from-file=config.json=tests/kubernetes/node-a.json \
+     --dry-run=client -o yaml | kubectl apply -f -
+   kubectl -n ome-a delete pod inn-0
+   docker exec compose-c ctlinnd newgroup ome.test
+   ```
+
+   The pod reads a changed Secret only when it starts: the entrypoint renders the config once, and
+   a file mounted with `subPath` is never refreshed.
+
+10. C to A: post `<c-1@compose-c.invalid>` on C (`docker exec -i compose-c` instead of `kubectl
+    exec`), find it on A, and show the connections in the pod with a temporary container (the INN
+    image has no `netstat`):
+
+    ```shell
+    kubectl -n ome-a debug inn-0 -it --image=busybox:1.37 --target=inn -- netstat -tn
+    kubectl -n ome-a logs inn-0 -c <name of the debugger container>
+    ```
+
+11. A to C: post `<a-c-1@k8s-a.invalid>` on A, find it on C, and show at once which address C
+    sees (innfeed closes an idle connection, so look right after posting):
+
+    ```shell
+    docker run --rm --network container:compose-c busybox:1.37 netstat -tn
+    ```
+
+12. C to A to B: B refused A again after the restart of step 9 (finding 2), so `c-1` waited on A
+    (finding 3). Reload `incoming.conf` on B (step 6 on B), push the waiting articles out without a
+    new article, and find `c-1` on B:
+
+    ```shell
+    kubectl -n ome-a exec inn-0 -- ctlinnd flush innfeed!
+    ```
+
 ## Results
 
 | # | Test | Result |
@@ -103,7 +145,9 @@ Run from the root of the repository.
 | 5b | Scenario A: an article posted on B arrives on A | ❌ then ✅: refused with `501` because A started before B (finding 2); after `ctlinnd reload incoming.conf` on A, `k8s-3` arrived with `Path: k8s-a!k8s-b!.POSTED.localhost!not-for-mail`, and `k8s-2` with it (finding 3) |
 | 6 | Delete the pod: the articles are still there | ✅ The StatefulSet made a new `inn-0` with the same volumes; `<k8s-1@k8s-a.invalid>` still found; pod IP `10.244.1.4` → `10.244.1.9` |
 | 7 | Delete the pod (new IP): does the peer still accept it? | ❌ then ✅: B refused A's new IP with `501` (finding 2, also after a correct start order); after `ctlinnd reload incoming.conf` on B, `k8s-4` and `k8s-5` arrived (finding 3) |
-| 8 | Scenario B: a Compose node outside the cluster peers, with its real address | ⏳ |
+| 8a | Scenario B, C to A: A sees the real address of C | ✅ `c-1` arrived, `Path: k8s-a!compose-c!...`; in the pod: `10.244.1.10:119` ← `172.19.0.50:40838` (`externalTrafficPolicy: Local` keeps it) |
+| 8b | Scenario B, A to C: which address does C see? | ✅ `a-c-1` arrived, `Path: compose-c!k8s-a!...`; C sees `172.19.0.2` (the Kubernetes node), not the pod IP `10.244.1.10` (finding 4) |
+| 9 | Three OME nodes: an article from C reaches B through A (B does not peer with C) | ✅ after the reload on B and `ctlinnd flush innfeed!` on A, no new article needed: `Path: k8s-b!k8s-a!compose-c!.POSTED.localhost!not-for-mail` |
 
 ## Findings
 
@@ -124,9 +168,20 @@ Run from the root of the repository.
    memory, not on disk. It went out only after the reload and a new article that made innfeed
    connect again: seen twice, `k8s-2` with `k8s-3` (test 5b) and `k8s-4` with `k8s-5` (test 7),
    and `k8s-2` was still on A after the pod restart of test 6. Without such a trigger it stays
-   stuck, and a restart of the sending pod in the meantime loses it for that peer. This is bug
-   #308, measured earlier with Compose; on Kubernetes pods restart often, so it matters more.
+   stuck, and a restart of the sending pod in the meantime loses it for that peer.
+   `ctlinnd flush innfeed!` also sends it (test 9), which supports a periodic flush as the fix.
+   This is bug #308, measured earlier with Compose; on Kubernetes pods restart often, so it
+   matters more.
    Standard INN installs flush innfeed daily from cron (`news.daily`); the image has no cron.
+4. **A pod goes out with another address than the one peers send to.** Traffic from a pod to a
+   peer outside the cluster leaves with the address of the Kubernetes node (NAT), never with the
+   pod IP. Here that is the same machine and address as the NodePort peers connect to
+   (`172.19.0.2`), so C accepts A. On a cloud cluster these are usually two addresses: peers send
+   to the load balancer, but the node's traffic comes from a node or NAT gateway address (inferred,
+   to test in #389). A peer that trusts only the node's `dns_name` (the load balancer) then refuses
+   it with `501`. So a node behind a load balancer needs a fixed outgoing address that its peers
+   also trust: an argument to keep `incoming_ip` as an optional extra address in #377, unless the
+   outgoing address can equal the load balancer's. TLS identities (#365) remove the problem.
 
 ## Not tested here
 

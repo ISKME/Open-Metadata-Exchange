@@ -11,6 +11,12 @@
             "dns_name": "inn.ome-b.svc.cluster.local",
             "port": 119,
             "incoming_ip": "inn.ome-b.svc.cluster.local"
+        },
+        {
+            "name": "compose-c",
+            "dns_name": "172.19.0.50",
+            "port": 119,
+            "incoming_ip": "172.19.0.50"
         }
     ],
     "nntp_user": {
