@@ -1,0 +1,25 @@
+{
+    "organization": "Kubernetes test A",
+    "hostname": "k8s-a",
+    "innfeed": {
+        "initial_reconnect_time": 2,
+        "max_reconnect_time": 10
+    },
+    "peers": [
+        {
+            "name": "k8s-b",
+            "dns_name": "inn.ome-b.svc.cluster.local",
+            "port": 119,
+            "incoming_ip": "inn.ome-b.svc.cluster.local"
+        }
+    ],
+    "nntp_user": {
+        "username": "ome",
+        "password": "test-only-k8s-a"
+    },
+    "nntp_debug_user": {
+        "username": "debugreader",
+        "password": "test-only-k8s-a"
+    },
+    "cms_plugin": "server.plugins.qubes.plugin.QubesPlugin"
+}

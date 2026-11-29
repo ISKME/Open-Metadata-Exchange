@@ -1,0 +1,112 @@
+# OME nodes on a local Kubernetes cluster
+
+A manual test of `deploy/kubernetes/inn.yaml`: does the NNTP server (INN) of an OME node run on
+Kubernetes, and do OME nodes peer there? It is the base of the Kubernetes note for Internet
+Archive (#369). The real cloud load balancer follows in #389.
+
+Terms: an **OME node** is our three containers (here only INN); a **Kubernetes node** is a server
+of the cluster.
+
+## What is tested
+
+| Scenario | Setup | Question |
+| -------- | ----- | -------- |
+| A | Two OME nodes in one cluster, each in its own namespace (`ome-a`, `ome-b`) | Do they peer with each other inside the cluster? |
+| B | One OME node in the cluster, one Compose node outside it | Does the outside node peer through the `inn-peers` Service, and does INN see its real address? |
+
+## Setup
+
+- Kubernetes in Docker Desktop (cluster type kind, Kubernetes 1.36.1): one control-plane node and
+  one worker node. The control plane does not take pods (taint `NoSchedule`), so every pod runs on
+  the worker.
+- Storage class `standard` (local-path).
+- Image `ghcr.io/odisee-ome-2627/ome-nntp:stable`, the public image a partner pulls. Not changed.
+- Configs: `node-a.json` and `node-b.json` in this folder (test passwords only). Each OME node
+  knows the other by the name of its headless Service, `inn.<namespace>.svc.cluster.local`.
+  `incoming_ip` repeats that name, because the template still needs the key (#377).
+
+## Steps
+
+Run from the root of the repository.
+
+1. Start OME node A:
+
+   ```shell
+   kubectl create namespace ome-a
+   kubectl -n ome-a create secret generic ome-config --from-file=config.json=tests/kubernetes/node-a.json
+   kubectl -n ome-a apply -f deploy/kubernetes/inn.yaml
+   ```
+
+2. Check the pod network and the headless Service from a temporary pod:
+
+   ```shell
+   kubectl run ping-test -it --rm --restart=Never --image=busybox:1.37 -- \
+     sh -c "ping -c 3 <pod IP of inn-0>; nslookup inn.ome-a.svc.cluster.local"
+   ```
+
+   The name resolves to the pod IP itself, not to a virtual Service IP.
+
+3. Start OME node B: step 1 with `ome-b` and `node-b.json`.
+
+4. Create the test group on both nodes and post an article on A:
+
+   ```shell
+   kubectl -n ome-a exec inn-0 -- ctlinnd newgroup ome.test
+   kubectl -n ome-b exec inn-0 -- ctlinnd newgroup ome.test
+   printf "Newsgroups: ome.test\nFrom: test@k8s-a.invalid\nSubject: Kubernetes peering 1\nMessage-ID: <k8s-1@k8s-a.invalid>\n\nHello from OME node A on Kubernetes\n" \
+     | kubectl -n ome-a exec -i inn-0 -- env NNTPSERVER=localhost inews -h
+   ```
+
+5. Find the article on B and show where it came from:
+
+   ```shell
+   kubectl -n ome-b exec inn-0 -- sh -c 'token=$(/usr/lib/news/bin/grephistory "<k8s-1@k8s-a.invalid>") \
+     && /usr/lib/news/bin/sm -H "$token" | grep -E "^(Path|Subject|Message-ID):"'
+   ```
+
+   `Path` reads right to left: posted on A (`k8s-a`), then stored on B (`k8s-b`).
+
+6. The other way: post `<k8s-2@k8s-b.invalid>` on B and look for it on A (same commands, `a` and
+   `b` swapped). It did not arrive (finding 2). After this on A, the next article did:
+
+   ```shell
+   kubectl -n ome-a exec inn-0 -- ctlinnd reload incoming.conf "peer address changed"
+   ```
+
+## Results
+
+| # | Test | Result |
+| - | ---- | ------ |
+| 1 | INN starts with the public image and `config.json` as a Secret, no change to the image | ✅ Ready about 10 s after the image pull |
+| 2 | The volumes are created and bound (PVCs `db-inn-0`, `spool-inn-0`) | ✅ |
+| 3 | The image healthcheck works as startup and liveness probe | ✅ Ready 1/1 |
+| 4 | The headless Service name resolves to the pod IP | ✅ `inn.ome-a.svc.cluster.local` → `10.244.1.4` |
+| 5a | Scenario A: an article posted on A arrives on B | ✅ `Path: k8s-b!k8s-a!.POSTED.localhost!not-for-mail`; B trusts A by its DNS name only |
+| 5b | Scenario A: an article posted on B arrives on A | ❌ then ✅: refused with `501` because A started before B (finding 2); after `ctlinnd reload incoming.conf` on A, `Path: k8s-a!k8s-b!.POSTED.localhost!not-for-mail` |
+| 6 | Delete the pod: the articles are still there | ⏳ |
+| 7 | Delete the pod (new IP): does the peer still accept it? | ⏳ |
+| 8 | Scenario B: a Compose node outside the cluster peers, with its real address | ⏳ |
+
+## Findings
+
+1. **Logs.** `kubectl logs` (and the log view of a tool such as FreeLens) only shows the
+   entrypoint rendering the templates. innd and controlchan log to syslog, which the image does
+   not run, and innfeed writes to `/var/log/news/innfeed.log`. A Kubernetes platform collects logs
+   from stdout, so INN's own messages never reach it: #294 (PR #328) is needed before a node runs
+   on Kubernetes.
+2. **Peer addresses are looked up once.** INN resolves the names in `incoming.conf` only when it
+   loads the file (at start or `ctlinnd reload incoming.conf`). A started before B existed, so A
+   had no address for B and answered B with `501 Unknown MODE variant` (not a peer), while B,
+   started later, accepted A. On Kubernetes a pod gets a new IP at every restart and nodes start
+   in any order; with Compose this stays hidden because containers have fixed IPs.
+   Proven: after `ctlinnd reload incoming.conf` on A, the next article from B arrived. The same
+   happens to any peer whose address changes (a home node with a dynamic IP, #268).
+3. **A refused article was not kept** (to verify). After the `501`, innfeed on B tried twice and
+   then reported an empty backlog: `<k8s-2@k8s-b.invalid>` never reached A, also not after the
+   reload. Store and forward should keep it until the peer accepts it. Related to #308.
+
+## Not tested here
+
+- Pods on different Kubernetes nodes: the local control plane takes no pods.
+- A cloud load balancer and cloud storage: #389.
+- The API and the frontend: plain Deployments, in #389.
