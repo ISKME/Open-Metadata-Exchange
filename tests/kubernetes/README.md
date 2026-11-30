@@ -2,7 +2,7 @@
 
 A manual test of `deploy/kubernetes/inn.yaml`: does the NNTP server (INN) of an OME node run on
 Kubernetes, and do OME nodes peer there? It is the base of the Kubernetes note for Internet
-Archive (#369). The real cloud load balancer follows in #389.
+Archive ([#369](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/369)). The real cloud load balancer follows in [#389](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/389).
 
 Terms: an **OME node** is our three containers (here only INN); a **Kubernetes node** is a server
 of the cluster.
@@ -23,7 +23,7 @@ of the cluster.
 - Image `ghcr.io/odisee-ome-2627/ome-nntp:stable`, the public image a partner pulls. Not changed.
 - Configs: `node-a.json` and `node-b.json` in this folder (test passwords only). Each OME node
   knows the other by the name of its headless Service, `inn.<namespace>.svc.cluster.local`.
-  `incoming_ip` repeats that name, because the template still needs the key (#377).
+  `incoming_ip` repeats that name, because the template still needs the key ([#377](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/377)).
 - Scenario B: OME node C runs with Docker Compose (`compose-c.yaml`, `node-c.json`) on the Docker
   network of the Kubernetes nodes (`kind`, fixed address `172.19.0.50`), so it reaches them the
   way a partner on the internet reaches a load balancer. C knows A by the worker's address and the
@@ -154,7 +154,7 @@ Run from the root of the repository.
 1. **Logs.** `kubectl logs` (and the log view of a tool such as FreeLens) only shows the
    entrypoint rendering the templates. innd and controlchan log to syslog, which the image does
    not run, and innfeed writes to `/var/log/news/innfeed.log`. A Kubernetes platform collects logs
-   from stdout, so INN's own messages never reach it: #294 (PR #328) is needed before a node runs
+   from stdout, so INN's own messages never reach it: [#294](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/294) (PR [#328](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/pull/328)) is needed before a node runs
    on Kubernetes.
 2. **Peer addresses are looked up once.** INN resolves the names in `incoming.conf` only when it
    loads the file (at start or `ctlinnd reload incoming.conf`). A started before B existed, so A
@@ -162,7 +162,7 @@ Run from the root of the repository.
    started later, accepted A. On Kubernetes a pod gets a new IP at every restart and nodes start
    in any order; with Compose this stays hidden because containers have fixed IPs.
    Proven: after `ctlinnd reload incoming.conf` on A, the next article from B arrived. The same
-   happens to any peer whose address changes (a home node with a dynamic IP, #268).
+   happens to any peer whose address changes (a home node with a dynamic IP, [#268](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/268)).
 3. **A refused article waits in memory only.** After the `501`, innfeed reported an empty backlog
    ("No more articles on tape", "All out of articles in the backlog") but kept the article in
    memory, not on disk. It went out only after the reload and a new article that made innfeed
@@ -170,7 +170,7 @@ Run from the root of the repository.
    and `k8s-2` was still on A after the pod restart of test 6. Without such a trigger it stays
    stuck, and a restart of the sending pod in the meantime loses it for that peer.
    `ctlinnd flush innfeed!` also sends it (test 9), which supports a periodic flush as the fix.
-   This is bug #308, measured earlier with Compose; on Kubernetes pods restart often, so it
+   This is bug [#308](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/308), measured earlier with Compose; on Kubernetes pods restart often, so it
    matters more.
    Standard INN installs flush innfeed daily from cron (`news.daily`); the image has no cron.
 4. **A pod goes out with another address than the one peers send to.** Traffic from a pod to a
@@ -178,13 +178,13 @@ Run from the root of the repository.
    pod IP. Here that is the same machine and address as the NodePort peers connect to
    (`172.19.0.2`), so C accepts A. On a cloud cluster these are usually two addresses: peers send
    to the load balancer, but the node's traffic comes from a node or NAT gateway address (inferred,
-   to test in #389). A peer that trusts only the node's `dns_name` (the load balancer) then refuses
+   to test in [#389](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/389)). A peer that trusts only the node's `dns_name` (the load balancer) then refuses
    it with `501`. So a node behind a load balancer needs a fixed outgoing address that its peers
-   also trust: an argument to keep `incoming_ip` as an optional extra address in #377, unless the
-   outgoing address can equal the load balancer's. TLS identities (#365) remove the problem.
+   also trust: an argument to keep `incoming_ip` as an optional extra address in [#377](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/377), unless the
+   outgoing address can equal the load balancer's. TLS identities ([#365](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/365)) remove the problem.
 
 ## Not tested here
 
 - Pods on different Kubernetes nodes: the local control plane takes no pods.
-- A cloud load balancer and cloud storage: #389.
-- The API and the frontend: plain Deployments, in #389.
+- A cloud load balancer and cloud storage: [#389](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/389).
+- The API and the frontend: plain Deployments, in [#389](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/389).
