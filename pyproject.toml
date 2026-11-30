@@ -97,6 +97,7 @@ disable = [
   "MD041",
   "MD057",
   "MD064",
+  "MD076",
 ]
 
 [tool.sphinx-pyproject]
