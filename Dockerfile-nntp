@@ -10,7 +10,8 @@ COPY ./tools/docker_tools/j2_related/templatize.sh /tmp/templatize.sh
 COPY ./tools/docker_tools/j2_related/j2_filters.py /tmp/j2_filters.py
 
 COPY ./server_config/news_server/etc/news/* /etc/news/
-RUN chown root:root /etc/news -R
+# Group news: INN runs as news, and Debian keeps the files that can hold passwords at 640.
+RUN chown root:news /etc/news -R
 
 # Starting files of the data folders (active, history, spool folders). docker-entrypoint.sh copies
 # the missing ones into the volumes, which start empty when they are host folders.
