@@ -45,9 +45,6 @@ services:
     image: imlsreact
     build:
       dockerfile: Dockerfile-fe
-    environment:
-      NODE_ENV: development
-      REACT_APP_API_URL: 'http://fastapi-server:5001'
     networks:
       my_network:
         ipv4_address: 172.21.0.4
