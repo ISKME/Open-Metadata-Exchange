@@ -26,7 +26,7 @@ fi
 for dir in /etc/news /usr/local/bin; do
 	/tmp/templatize.sh /tmp/j2_filters.py "${dir}" "${OME_CONFIG}" || exit 1
 done
-chown root:root /etc/news -R
+chown root:news /etc/news -R
 chmod a+x /usr/local/bin/preseed.sh
 
 # innfeed quietly ignores a wrong reconnect time, so check the values from config.json here.

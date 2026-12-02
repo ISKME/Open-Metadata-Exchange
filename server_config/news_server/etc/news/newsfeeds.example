@@ -96,9 +96,11 @@ innfeed!\
 # Note that control messages will be sent even though "!control,!control.*"
 # is specified.  It is useful not to forget that pattern since control
 # messages for local.* would still be sent with "*,@local.*" only.
+
 ISKME\
     :*,!junk,!control,!control.*/!foo\
     :Tm:innfeed!
+
 
 # Create a batch file in /var/spool/news/outgoing for all articles
 # that haven't already passed through nic.near.net.  The batch file will
