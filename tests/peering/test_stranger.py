@@ -13,6 +13,7 @@ import json
 import shutil
 import subprocess
 import uuid
+from email.utils import formatdate
 from pathlib import Path
 
 import pytest
@@ -76,10 +77,11 @@ def talk(steps: list[tuple[str, str | None]]) -> list[str]:
 
 
 def article(message_id: str, how: str) -> str:
+    # Dated now: INN refuses articles older than artcutoff (10 days in inn.conf).
     return (
         f"Path: stranger\r\nFrom: stranger@evil.invalid\r\nNewsgroups: {NEWSGROUP}\r\n"
         f"Subject: {how} from a stranger\r\nMessage-ID: {message_id}\r\n"
-        "Date: Mon, 23 Nov 2026 12:00:00 +0000\r\n\r\nNot from a peer.\r\n"
+        f"Date: {formatdate(usegmt=True)}\r\n\r\nNot from a peer.\r\n"
     )
 
 
