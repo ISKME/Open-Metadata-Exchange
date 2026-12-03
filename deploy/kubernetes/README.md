@@ -13,7 +13,7 @@ nodes: two in the cluster and one Docker Compose node outside it
 | Service `nntp-server` | StatefulSet `inn`, always 1 replica | INN keeps its own data and one innd owns the spool: it does not scale out. The pod is always `inn-0` and gets the same volumes back after a restart. |
 | Volumes `nntp-db`, `nntp-spool` | PersistentVolumeClaims `db-inn-0` (1 Gi), `spool-inn-0` (5 Gi) | Articles, history and the backlog for the peers survive a restart or a new pod. |
 | Secret `ome_config` from `config.json` | Secret `ome-config`, mounted at `/run/secrets/ome_config` | Same file, same path; never in the image. |
-| `healthcheck` of the image | Startup and liveness probe, same command | Healthy only while innd accepts articles. |
+| `healthcheck` of the image | Startup and readiness probe, same command; liveness probe only checks that innd answers | Ready only while innd accepts articles. Throttled (full disk) or paused, the pod gets no traffic but is not restarted: a restart would not fix it and would lose innfeed's backlog. |
 | Port `1119:119` | Service `inn-peers` (NodePort, or LoadBalancer on a cloud) | How peers outside the cluster reach the node. |
 | Network `ome_net` | Service `inn` (headless) | How peers inside the same cluster reach it: `inn.<namespace>.svc.cluster.local`. |
 
@@ -38,8 +38,14 @@ kubectl -n ome create secret generic ome-config --from-file=config.json=./config
 kubectl -n ome delete pod inn-0
 ```
 
-On a cloud cluster, set `type: LoadBalancer` on the Service `inn-peers`: the cloud then puts a
-public address in front of it.
+On a real cluster, use `type: LoadBalancer` for the Service `inn-peers`: the cloud, or MetalLB on
+bare metal, then puts a fixed address in front of it. Keep `externalTrafficPolicy: Local`:
+
+```yaml
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local  # keep the peer's source address
+```
 
 ## How peers reach the node, and how they recognise it
 
@@ -65,11 +71,16 @@ What the cluster needs:
 2. **A fixed outgoing address.** This is not the address of the node's `dns_name` (the load
    balancer), but the address the node's own connections to its peers come from. Ideally the two
    are the same. If they are not, give the outgoing address to every peer: each peer must also
-   trust it (`incoming_ip` in its `config.json`).
+   trust it (`incoming_ip` in its `config.json`). Outgoing traffic is always NATed; what matters is
+   that it leaves from one address that does not change when the pod moves: a NAT gateway on a cloud,
+   or an egress gateway on bare metal (for example a `CiliumEgressGatewayPolicy` with Cilium).
 3. **The peer's address kept** on incoming connections: `externalTrafficPolicy: Local`, and a load
    balancer that does not replace the source address (a TCP or network load balancer, not an HTTP
-   proxy).
-4. **Storage** with `ReadWriteOnce` volumes that keep their data when a pod moves.
+   proxy). A gateway such as Envoy opens a new connection, so INN sees the gateway's address for
+   every peer: keep port 119 out of it, the gateway can stay in front of HTTPS.
+4. **Outgoing TCP to the peers' port 119.** innfeed pushes articles over a direct TCP connection,
+   so it cannot go through an HTTP proxy.
+5. **Storage** with `ReadWriteOnce` volumes that keep their data when a pod moves.
 
 Known limitations of the node itself, found in the test:
 
