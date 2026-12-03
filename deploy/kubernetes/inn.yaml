@@ -87,9 +87,18 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 15
             failureThreshold: 24  # up to 2 minutes for the first start
-          livenessProbe:
+          # Not ready while innd is throttled (full disk) or paused (maintenance): no traffic, but
+          # the pod stays. A restart would not fix a full disk and would lose innfeed's backlog.
+          readinessProbe:
             exec:
               command: ["sh", "-c", "ctlinnd -t 10 mode | grep -q '^Server running'"]
+            periodSeconds: 30
+            timeoutSeconds: 15
+            failureThreshold: 3
+          # Restart only when innd no longer answers: ctlinnd mode exits 0 in every mode.
+          livenessProbe:
+            exec:
+              command: ["ctlinnd", "-t", "10", "mode"]
             periodSeconds: 30
             timeoutSeconds: 15
             failureThreshold: 3
