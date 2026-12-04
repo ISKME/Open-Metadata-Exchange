@@ -80,10 +80,13 @@ nnrpd -D -p 563 -S
 innd_pid=$!
 
 # The flush writes innfeed's backlog to disk and restarts innfeed, which then sends it. The loop
-# runs next to innd; a failed flush (innd busy, no peers) is simply tried again next time.
+# runs next to innd. A flush should never fail (innfeed! is always in newsfeeds); if it does,
+# the backlog is not sent, so say why in the logs and try again next time.
 (
 	while sleep "${flush_interval}"; do
-		ctlinnd -t 30 flush 'innfeed!' >/dev/null 2>&1
+		if ! out=$(ctlinnd -t 30 flush 'innfeed!' 2>&1); then
+			echo "Flushing innfeed failed, trying again in ${flush_interval} s: ${out}" >&2
+		fi
 	done
 ) &
 flusher_pid=$!
