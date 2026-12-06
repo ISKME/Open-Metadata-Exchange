@@ -18,10 +18,10 @@
 # that may be worthwhile adding to the default sendmail command.
 
 mta:                         "/usr/sbin/sendmail -oi -oem %s"
-organization:                "ISKME-aa"
+organization:                "Internet Archive"
 ovmethod:                    tradindexed
 hismethod:                   hisv6
-pathhost:                    sr71.localdomain
+pathhost:                    nntp.ome.internetarchive.org
 pathnews:                    /usr/lib/news
 
 #runasuser:
