@@ -2,12 +2,13 @@
 
 Distributed / Decentralized Network for Open Metadata Exchange
 
+* Project: <https://www.iskme.org/open-metadata-exchange-ome>
 * Documentation: <https://iskme.github.io/Open-Metadata-Exchange>
 
-[![ome_build](https://github.com/ISKME/Open-Metadata-Exchange/actions/workflows/build.yml/badge.svg)](https://github.com/ISKME/Open-Metadata-Exchange/actions/workflows/build.yml)
+[![ome_ci](https://github.com/ISKME/Open-Metadata-Exchange/actions/workflows/ci.yml/badge.svg)](https://github.com/ISKME/Open-Metadata-Exchange/actions/workflows/ci.yml)
 [![ome_docs](https://github.com/ISKME/Open-Metadata-Exchange/actions/workflows/sphinx.yml/badge.svg)](https://github.com/ISKME/Open-Metadata-Exchange/actions/workflows/sphinx.yml)
 
-## High Level "what connects to what"
+## High-level "what connects to what"
 
 ```mermaid
 sequenceDiagram
@@ -28,7 +29,7 @@ sequenceDiagram
 
 ## Run the components
 
-For local development and testing, start two INN2 servers, two FastAPI servers, and two React front ends with:
+For local development and testing, start an INN2 server, a FastAPI server, and the React front end with:
 
 ```bash
 docker compose build
@@ -41,12 +42,12 @@ open http://localhost:5001
   * <https://www.eyrie.org/~eagle/software/inn/docs-2.7>
   * <https://github.com/cclauss/apt-get-inn2-docker>
 * [FastAPI](https://fastapi.tiangolo.com/)-Server middle tier that connects the INN to the frontend.
-* [FE2](./fe2/README.md) user interface that connects to the FastAPI-Server.
+* FE2 user interface in `frontend/` that connects to the FastAPI-Server.
 
 ### FE2 NodeServer
 
 ```bash
-cd fe2
+cd frontend
 npm ci
 npm run start
 # Wait for `webpack x.y.z compiled successfully`
