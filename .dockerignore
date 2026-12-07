@@ -2,6 +2,9 @@
 config.json
 .env
 
+# Examples of the rendered INN config, for readers: INN reads the files the .j2 templates render
+server_config/news_server/etc/news/*.example
+
 # Python caches: not part of the images (and may belong to root after a container run)
 **/__pycache__
 **/*.pyc

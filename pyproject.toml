@@ -12,26 +12,26 @@ classifiers = [
   "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
-  "fastapi[standard]>=0.141.1",
+  "fastapi[standard]>=0.165.2",
   "madoka>=0.7.2.1",
   "pondpond",
-  "pynntp>=3.3",
+  "pynntp>=3.4",
 ]
 
 [dependency-groups]
 dev = [
   "beautifulsoup4>=4.15",
   "dateparser>=1.4.2",
-  "httpx2>=2.12",
-  "pytest>=9.1.1",
+  "httpx2>=2.18",
+  "pytest>=9.2",
   "pytest-run-parallel>=0.10",
 ]
 docs = [
-  "myst-parser>=5.1",
-  "sphinx>=8.0.2",
-  "sphinx-autoapi>=3.6",
+  "myst-parser>=5.2",
+  "sphinx>=9.2",
+  "sphinx-autoapi>=3.9",
   "sphinx-pyproject>=0.3",
-  "sphinxcontrib-mermaid>=2.1",
+  "sphinxcontrib-mermaid>=2.1.1",
 ]
 
 [tool.ruff]
@@ -96,7 +96,8 @@ disable = [
   "MD040",
   "MD041",
   "MD057",
-  "MD064"
+  "MD064",
+  "MD076",
 ]
 
 [tool.sphinx-pyproject]
