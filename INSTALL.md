@@ -100,6 +100,8 @@ INN keeps its data in two Docker volumes, so a new image or `docker compose down
 | `nntp-db`    | `/var/lib/news`         | The newsgroups (`active`) and the history of every article      |
 | `nntp-spool` | `/var/spool/news`       | The articles, their overview, and the backlog for unreachable peers |
 
+INN never removes an article of a newsgroup (`expire.ctl`). 100,000 metadata cards take about 1 GB.
+
 The config is not in a volume: it is made again from `config.json` at every start.
 `docker compose down --volumes` deletes all articles. To keep the data in a folder of your own
 (for example on a NAS), use a host folder instead, such as `./data/nntp-db:/var/lib/news`:

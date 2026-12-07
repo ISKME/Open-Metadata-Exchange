@@ -26,6 +26,7 @@ entrypoint, peers in `config.json`) without the API or the frontend.
 | `test_healthcheck.py` | Checks that the image turns healthy, and that its healthcheck fails while innd is throttled |
 | `test_volumes.py` | Checks that a new container keeps the articles, and that empty host folders work |
 | `test_logs.py` | Checks that INN's own messages reach `docker logs`: the reason a broken config stops a node, and the messages of a clean stop |
+| `test_retention.py` | Runs INN's cleanup as if ten years passed, and checks that the articles of a newsgroup stay (#380) |
 | `test_stranger.py` | A container that is not a peer cannot feed, stream or post an article; a client that logs in can read and post |
 | `test_volumes.py` | Checks that a new container keeps the articles, and that empty host folders work |
 
