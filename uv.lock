@@ -908,7 +908,7 @@ requires-dist = [
     { name = "fastapi", extras = ["standard"], specifier = ">=0.141.1" },
     { name = "madoka", specifier = ">=0.7.2.1" },
     { name = "pondpond" },
-    { name = "pynntp", specifier = ">=3.3" },
+    { name = "pynntp", specifier = ">=3.4" },
 ]
 
 [package.metadata.requires-dev]
@@ -1233,11 +1233,11 @@ wheels = [
 
 [[package]]
 name = "pynntp"
-version = "3.3.0"
+version = "3.4.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/43/56/a6fd213e266aa761d437c9f4161c8df435cc08bb5408c0f35c3687ebe327/pynntp-3.3.0.tar.gz", hash = "sha256:6bfba48da8aa04ee1edf15fdd76b0f259e03a10ea53f46a3e23ea9568904bc3f", size = 42952, upload-time = "2026-11-12T12:37:42.589Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/eb/eb/c3bccc0e675071ece08eaae59f1c02127ae1484a4f9a092f25e26110eca9/pynntp-3.4.0.tar.gz", hash = "sha256:7288e9a921eaa02da9066293f0ff9dbbcc86dba974f00242ad25532d648008d3", size = 44293, upload-time = "2026-12-07T05:08:48.908Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/43/48/040d97df6d16e9d3edec1779bba073eaf16ae9c03ed58422bbc2a6c7befa/pynntp-3.3.0-py3-none-any.whl", hash = "sha256:c8aba2cac14c81040c664b69083433aa9c01ca4b56a0b65cff5d59cc7f3a736c", size = 43307, upload-time = "2026-11-12T12:37:41.251Z" },
+    { url = "https://files.pythonhosted.org/packages/a2/fb/91ae2d46146498c338a0d0a10f0b8611c5086c725398d40acf04386ed0b0/pynntp-3.4.0-py3-none-any.whl", hash = "sha256:1cefc620a9e8f8eba6504a1360f070002069b7b60bd7e964e4aa7b3d53181fab", size = 45395, upload-time = "2026-12-07T05:08:47.902Z" },
 ]
 
 [[package]]
