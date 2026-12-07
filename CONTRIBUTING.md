@@ -57,6 +57,8 @@ when the reason is gone:
 * video.js 9 and later: `videojs-hls-quality-selector` only works with video.js 8
 * `@grapesjs/react` 2 and grapesjs 0.23: `@grapesjs/react` 2 depends on React 19 itself and
   only supports grapesjs 0.22
+* ESLint 10: `eslint-config-airbnb-extended`, `eslint-plugin-react`, `eslint-plugin-import` and
+  `eslint-plugin-jsx-a11y` only support ESLint 9, and `eslint-plugin-react` crashes on ESLint 10
 
 ## Starting from scratch
 
