@@ -45,6 +45,8 @@ updates:
         versions: [">=2"]
       - dependency-name: grapesjs
         versions: [">=0.23"]
+      - dependency-name: eslint
+        versions: [">=10"]
     schedule:
       interval: weekly
     cooldown:
