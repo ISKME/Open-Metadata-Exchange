@@ -1,4 +1,6 @@
-FROM debian:stable
+# One Debian release, so INN keeps its version until we choose to move: debian:stable would jump
+# to the next release by itself. Dependabot updates the digest, which brings Debian's fixes.
+FROM debian:trixie@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
 
 RUN apt-get update && apt-get install --yes --no-install-recommends \
 	busybox-syslogd inn2 j2cli netcat-traditional openssl tini
