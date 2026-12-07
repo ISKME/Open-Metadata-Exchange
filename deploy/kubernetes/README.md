@@ -90,16 +90,15 @@ Known limitations of the node itself, found in the test:
    [odisee-ome-2627/Open-Metadata-Exchange#394](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/394).
 2. **The backlog for a peer waits in memory.** An article a peer missed is sent only when innfeed
    wakes up (a new article, `ctlinnd flush innfeed!`, a restart). If the pod restarts first, that
-   peer never gets it. Pods restart often on Kubernetes. Fix planned:
-   [odisee-ome-2627/Open-Metadata-Exchange#308](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/308).
-3. **Logs.** `kubectl logs` only shows the entrypoint: INN logs inside the container. Fix planned:
-   [odisee-ome-2627/Open-Metadata-Exchange#294](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/294).
-4. **A new peer needs a restart.** The entrypoint writes the peers into the INN config
+   peer never gets it. Pods restart often on Kubernetes. Fixed in our fork by flushing innfeed
+   every 5 minutes, a pull request follows:
+   [odisee-ome-2627/Open-Metadata-Exchange#412](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/pull/412).
+3. **A new peer needs a restart.** The entrypoint writes the peers into the INN config
    (`incoming.conf`, `innfeed.conf`, `newsfeeds`) only when the pod starts. `ctlinnd reload` looks
    up the names already in it again, but does not add a peer. So a new peer in `config.json` means
    a restart of the pod (see [Start a node](#start-a-node)), which also gives it a new pod IP
    (limitation 1). Only the nodes that peer with the new node directly need it.
-5. **Root at start.** The entrypoint runs as root to render the config, and innd then drops to the
+4. **Root at start.** The entrypoint runs as root to render the config, and innd then drops to the
    user `news`. A cluster that only allows non-root pods (Pod Security Standard `restricted`)
    refuses the pod. Not tested.
 
