@@ -1,6 +1,9 @@
 """
-Prove store and forward: articles posted while a peer is down reach it later,
-from innfeed's backlog, each exactly once.
+Prove store and forward: articles posted while a peer is down reach it later, each
+exactly once.
+
+innfeed may send them from its backlog or from memory, depending on when the periodic
+flush (#308) last restarted it. test_backlog.py checks the backlog on disk.
 
 Skipped by default. Run it with:
     uv run pytest tests/peering -m peering -v
@@ -24,7 +27,6 @@ RECEIVER = "node-b"
 ARTICLES = 3
 # tradspool keeps one file per article, in a folder per newsgroup.
 GROUP_FOLDER = "/var/spool/news/articles/" + NEWSGROUP.replace(".", "/")
-INNFEED_LOG = "/var/log/news/innfeed.log"
 ARRIVAL_TIMEOUT = 60  # seconds after node-b is back; innfeed retries at most every 10 s
 
 
@@ -32,12 +34,6 @@ def article_count(nodes: PeeringNodes, node: str) -> int:
     """Number of articles in the test group on this node."""
     result = nodes.exec(node, "sh", "-c", f"ls {GROUP_FOLDER} 2>/dev/null | wc -l")
     return int(result.stdout.strip())
-
-
-def log_count(nodes: PeeringNodes, node: str, text: str) -> int:
-    """How often innfeed on this node logged this exact text."""
-    result = nodes.exec(node, "grep", "-c", "-F", text, INNFEED_LOG, check=False)
-    return int(result.stdout.strip() or 0)
 
 
 def test_articles_reach_peer_after_outage(peering_nodes: PeeringNodes) -> None:
@@ -48,7 +44,7 @@ def test_articles_reach_peer_after_outage(peering_nodes: PeeringNodes) -> None:
     ]
 
     # "stop" returns once node-b is down, so its connection is closed: innfeed cannot
-    # reach node-b and must keep the articles in its backlog.
+    # reach node-b and must keep the articles for later.
     nodes.stop(RECEIVER)
     try:
         for message_id in message_ids:
@@ -69,11 +65,6 @@ def test_articles_reach_peer_after_outage(peering_nodes: PeeringNodes) -> None:
             )
         path = nodes.header(RECEIVER, token, "Path")
         assert path.startswith(f"{RECEIVER}!{SENDER}!"), f"{message_id}: Path: {path}"
-        # Proof that the article came from the backlog, not from an open connection.
-        # This line needs debug-level 4 or higher in innfeed.conf.j2.
-        assert log_count(nodes, SENDER, f"Peeled article {message_id} from backlog"), (
-            f"{message_id} reached {RECEIVER}, but not from the backlog on {SENDER}"
-        )
 
     after = article_count(nodes, RECEIVER)
     assert after == before + ARTICLES, (
