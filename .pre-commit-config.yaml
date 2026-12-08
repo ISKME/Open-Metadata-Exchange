@@ -33,6 +33,7 @@ repos:
       - id: check-vcs-permalinks
       - id: check-xml
       - id: check-yaml
+        args: [--allow-multiple-documents]  # Kubernetes manifests: several objects per file
       - id: debug-statements
       - id: destroyed-symlinks
       - id: detect-private-key
