@@ -1,5 +1,7 @@
 # OME Installation
 
+For a node in production, also read [PRODUCTION.md](PRODUCTION.md).
+
 ## Before you install
 
 You will need the following:
