@@ -64,8 +64,8 @@ DSPACE_SERVER_URL=http://localhost:8080/server DSPACE_COLLECTION_HANDLE=12345678
 
 `publish_collection.py` calls `POST /api/publish_url` with the `dc.identifier.uri` of every item, so the node needs the DSpace plugin as `cms_plugin` (see `INSTALL.md`). It skips:
 
-* items it published before. Their handles are kept in a local file, `dspace_published.json` by default (`--state`);
-* items saved from OME: their `dc.source` holds the OME Message-ID;
+* items it published before. Their handles are kept in a local file, `dspace_published.json` by default (`--state`).
+* items saved from OME: their `dc.source` holds the OME Message-ID.
 * items without `dc.identifier.uri`.
 
 A second run therefore posts only the items that are new since the first one. When the node refuses an item, the script goes on with the next one and exits with status 1 at the end; the refused item is not remembered, so the next run tries it again. New items only show up in OAI-PMH after `dspace oai import`, so run that first:
