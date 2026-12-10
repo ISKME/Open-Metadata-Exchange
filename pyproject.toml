@@ -105,8 +105,14 @@ copyright = "2024, ISKME and contributors"
 autoapi_dirs = [ "server", "src" ]
 exclude_patterns = [
   ".*/*",
-  "fe",
-  "fe2/node_modules",
+  "docs/_build",
+  "frontend/.lighthouseci",
+  "frontend/build",
+  "frontend/coverage",
+  "frontend/e2e/results",
+  "frontend/lighthouse",
+  "frontend/node_modules",
+  "frontend/playwright-report",
   # "LICENSE.rst",
   "src/Open_Metadata_Exchange.egg-info",
   "Thumbs.db",
