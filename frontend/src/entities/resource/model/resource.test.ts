@@ -1,8 +1,9 @@
 import type { SearchState } from '@/shared/config/routes';
-import { channelFilter, resourcesAnswer as answer, resultOf, subjectFilter } from './fixtures';
+import { biology, biologyItem, channelFilter, resourcesAnswer as answer, resultOf, subjectFilter } from './fixtures';
 import {
   resourceIdOf,
   resourceListOf,
+  resourceOf,
   resourcePath,
   resultSummary,
   searchRequest,
@@ -32,6 +33,18 @@ describe('searchRequest', () => {
 
   test('sends an empty query as an empty f.search', () => {
     expect(searchRequest(NEW_SEARCH).params.toString()).toBe('f.search=&sort=newest&page=1');
+  });
+});
+
+describe('resourceOf', () => {
+  test('keeps only what a row of a resource shows, with the thumbnail as the logo of its channel', () => {
+    expect(resourceOf(biologyItem)).toEqual(biology);
+  });
+
+  test('keeps the address of a saved card, and gives null without one', () => {
+    const saved = resourceOf({ ...biologyItem, savedUrl: 'https://repo.example.org/items/1' });
+    expect(saved.savedUrl).toBe('https://repo.example.org/items/1');
+    expect(resourceOf({ ...biologyItem, savedUrl: null }).savedUrl).toBeNull();
   });
 });
 

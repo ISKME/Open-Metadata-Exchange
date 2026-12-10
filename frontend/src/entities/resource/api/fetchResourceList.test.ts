@@ -1,10 +1,10 @@
 import { vi } from 'vitest';
 import type { ApiClient } from '@/api';
-import { biology, resourcesAnswer } from '../model/fixtures';
+import { biology, biologyItem, resourcesAnswer } from '../model/fixtures';
 import { fetchResourceList } from './fetchResourceList';
 
 test('asks the node for a list of resources and reads its answer', async () => {
-  const get = vi.fn().mockResolvedValue({ data: resourcesAnswer(undefined, [biology], 31, 1) });
+  const get = vi.fn().mockResolvedValue({ data: resourcesAnswer(undefined, [biologyItem], 31, 1) });
   const signal = new AbortController().signal;
 
   const list = await fetchResourceList({ get } as unknown as ApiClient, '/api/imls/v2/resources/saved', {

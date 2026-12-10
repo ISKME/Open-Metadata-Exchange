@@ -32,7 +32,7 @@ export function ResourceList({
             titleAs={titleAs}
             linkState={linkState}
             isNew={isNew?.(resource)}
-            tile={<ChannelLogo channel={{ slug: resource.channel, logo: resource.thumbnail }} />}
+            tile={<ChannelLogo channel={{ slug: resource.channel, logo: resource.channelLogo }} />}
             action={withSave ? <SaveButton resource={resource} /> : undefined}
           />
         </li>

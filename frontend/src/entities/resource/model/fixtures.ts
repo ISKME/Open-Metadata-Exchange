@@ -1,7 +1,7 @@
 import type { Schemas } from '@/api';
 import type { Resource, SearchResult } from './resource';
 
-export const biology: Resource = {
+export const biologyItem: Schemas['ResourceDetailData'] = {
   id: 1,
   title: 'Biology 2e',
   abstract: 'A textbook on cells and genetics.',
@@ -27,15 +27,23 @@ export const biology: Resource = {
   messageId: '<biology-2e@openstax.test>',
 };
 
+export const biology: Resource = {
+  id: 1,
+  title: 'Biology 2e',
+  channel: 'ome.openstax',
+  channelLogo: 'https://openstax.org/logo.svg',
+  timestamp: '2026-12-03T10:00:00Z',
+  subjects: ['Biology'],
+  savedUrl: null,
+};
+
 export const python: Resource = {
   ...biology,
   id: 2,
   title: 'Think Python',
-  abstract: '',
   subjects: [],
   channel: 'ome.oapen_books',
-  thumbnail: '',
-  messageId: '<think-python@oapen.test>',
+  channelLogo: '',
 };
 
 export function resultOf(resources: Resource[], total = resources.length): SearchResult {
