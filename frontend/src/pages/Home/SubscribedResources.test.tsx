@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { ApiError } from '@/api';
 import { biology, python, resultOf } from '@/entities/resource/model/fixtures';
@@ -67,14 +68,18 @@ test('subscriptions without resources get their own message', () => {
   expect(screen.getByText('Your subscriptions have no resources yet')).toBeTruthy();
 });
 
-test('a failure can be retried', () => {
+test('a failure can be retried, and Try again asks for the subscriptions and their resources again', async () => {
+  const subscriptionsRefetch = vi.fn();
+  const resourcesRefetch = vi.fn();
   answering(
-    { data: undefined, isError: true, error: new ApiError('down', { kind: 'network' }) },
-    { data: resultOf([]) },
+    { data: undefined, isError: true, error: new ApiError('down', { kind: 'network' }), refetch: subscriptionsRefetch },
+    { data: resultOf([]), refetch: resourcesRefetch },
   );
   renderSection();
   expect(screen.getByText('The resources of your subscriptions could not be loaded')).toBeTruthy();
-  expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: /Try again/ }));
+  expect(subscriptionsRefetch).toHaveBeenCalled();
+  expect(resourcesRefetch).toHaveBeenCalled();
 });
 
 test('a node without a database says subscriptions are off, with no retry', () => {
