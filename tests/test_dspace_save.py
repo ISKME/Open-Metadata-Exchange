@@ -113,7 +113,6 @@ def test_the_card_becomes_dublin_core_terms() -> None:
 
 
 def test_saving_returns_the_uuid_and_the_item_page() -> None:
-    """The cms_id is the UUID, also before the item has a handle."""
     dspace = FakeDSpace()
     assert dspace.save() == SavedItem(
         cms_id=NEW_UUID, cms_url=f"{UI_URL}/items/{NEW_UUID}"
@@ -186,7 +185,6 @@ def test_the_exact_match_need_not_be_the_first_hit() -> None:
 
 
 def test_the_exists_error_is_the_generic_card_already_saved_error() -> None:
-    """main.py can answer 409 without knowing DSpace."""
     existing = SavedItem(cms_id=OLD_UUID, cms_url=f"{UI_URL}/items/{OLD_UUID}")
     error = save.DSpaceItemExistsError(existing)
     assert isinstance(error, CardAlreadySavedError)

@@ -356,7 +356,6 @@ def test_a_failed_ask_for_the_website_is_not_kept(
 )
 @pytest.mark.usefixtures("dspace")
 def test_cms_item_is_the_uuid_and_its_item_page(url: str) -> None:
-    """The CMS ID is the UUID, never the handle."""
     assert DSpacePlugin().cms_item_from_url(url) == SavedItem(
         cms_id=ITEM_UUID, cms_url=f"{UI_URL}/items/{ITEM_UUID}"
     )

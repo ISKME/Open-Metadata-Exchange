@@ -71,7 +71,8 @@ def get_ome_plugins_from_path(file_path: Path) -> Iterator[type[OMEPlugin]]:
 def get_ome_plugins() -> tuple[type[OMEPlugin], ...]:
     """The plugin classes of every server/plugins/*/plugin.py.
 
-    The routes ask for them on every request, so the files run only once.
+    The routes ask for them on every request, so the result is cached and each
+    plugin file runs only once.
     """
     plugin_files = sorted(plugins_dir.glob("*/plugin.py"))
     return tuple(

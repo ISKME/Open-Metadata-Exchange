@@ -220,7 +220,6 @@ def test_create_post_refers_to_an_earlier_article(
 def node_log(
     caplog: pytest.LogCaptureFixture, level: int, text: str
 ) -> list[logging.LogRecord]:
-    """The records of the node at this level whose message holds `text`."""
     return [
         record
         for record in caplog.records
@@ -435,7 +434,6 @@ def saving_plugin(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
 def test_a_second_save_gives_409_without_asking_the_cms(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The table also knows an item that waits in a review workflow."""
     with saving_plugin(monkeypatch) as calls, node_with_database() as database:
         first = client().post(SAVE_URL, json={"id": 7})
         assert first.status_code == HTTPStatus.OK

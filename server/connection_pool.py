@@ -8,7 +8,7 @@ from pond import Pond, PooledObject, PooledObjectFactory
 class ClientFactory(PooledObjectFactory):
     def createInstance(self) -> PooledObject:  # noqa: N802
         # Not "localhost": on Windows that tries IPv6 first and every new
-        # connection to INN in Docker then takes 2 s.
+        # connection to INN in Docker then waits for the IPv6 attempt to time out.
         inn_server_name = os.getenv("NNTP_SERVER", "127.0.0.1")
         inn_username = os.getenv("NNTP_USER", "")
         inn_password = os.getenv("NNTP_PASSWD", "")
