@@ -72,26 +72,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/channel/{name}/cards": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Channel Cards
-         * @description http://localhost:5001/api/channel/ome.eric/cards?page=2&page_size=25
-         */
-        get: operations["get_channel_cards_api_channel__name__cards_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/publish_url": {
         parameters: {
             query?: never;
@@ -105,28 +85,11 @@ export interface paths {
          * Create Post
          * @description Publish an item of this library's CMS to the network.
          *
-         *     With a database, the node remembers which CMS item the new article belongs to
-         *     (#228). Publishing the same item again refers to its newest article, so the
+         *     With a database, the node remembers which CMS item the new article belongs to.
+         *     Publishing the same item again refers to its newest article, so the
          *     new one lands in the same thread.
          */
         post: operations["create_post_api_publish_url_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/channel/{name}/import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Import Post */
-        post: operations["import_post_api_channel__name__import_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -204,7 +167,7 @@ export interface paths {
         };
         /**
          * Subscribed
-         * @description The channels this library subscribes to, for "Subscribed Content" (#356).
+         * @description The channels this library subscribes to, for "Subscribed Content".
          */
         get: operations["subscribed_api_imls_v2_collections_subscribed_get"];
         put?: never;
@@ -226,7 +189,7 @@ export interface paths {
         put?: never;
         /**
          * Subscribe
-         * @description Subscribe this library to a channel of the network (#356).
+         * @description Subscribe this library to a channel of the network.
          *
          *     `_id` is in the path because the frontend sends it; a channel is enough.
          */
@@ -248,7 +211,7 @@ export interface paths {
         put?: never;
         /**
          * Unsubscribe
-         * @description Stop the subscription to a channel (#356). Also fine when there was none,
+         * @description Stop the subscription to a channel. Also fine when there was none,
          *     so a second click or a channel that is gone from INN gives no error.
          */
         post: operations["unsubscribe_api_imls_v2_collections__channel____id__unsubscribe_post"];
@@ -388,19 +351,6 @@ export interface components {
             response: components["schemas"]["ResponseCodeExtended"];
             userInfo: components["schemas"]["UserInfo"];
             clientInfo: components["schemas"]["ClientInfo"];
-        };
-        /** Card */
-        Card: {
-            /** Number */
-            number: number;
-            /** Headers */
-            headers: {
-                [key: string]: unknown;
-            };
-            /** Subject */
-            subject: string;
-            /** Body */
-            body: components["schemas"]["Metadata"] | string;
         };
         /** CardRef */
         CardRef: {
@@ -546,25 +496,6 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
-        };
-        /** Metadata */
-        Metadata: {
-            /** Title */
-            title: string;
-            /** Url */
-            url: string;
-            /** Description */
-            description: string;
-            /** Subject */
-            subject: string;
-            /** Author */
-            author: string;
-            /** Spdx License */
-            spdx_license: string;
-            /** Alignment Tags */
-            alignment_tags: string[];
-            /** Keywords */
-            keywords: string[];
         };
         /** MiniMetadata */
         MiniMetadata: {
@@ -822,7 +753,7 @@ export interface components {
         };
         /**
          * SaveResponse
-         * @description 200 of `POST /api/channel/{name}/save` (#227).
+         * @description 200 of `POST /api/channel/{name}/save`.
          * @example {
          *       "cms_id": "6bb452d9-d7e5-4f34-a534-630dbb6d4d31",
          *       "cms_url": "https://repo.example.org/items/6bb452d9-d7e5-4f34-a534-630dbb6d4d31",
@@ -860,7 +791,7 @@ export interface components {
         };
         /**
          * SubscriptionState
-         * @description 200 of subscribe and unsubscribe (#356): `since` is None when not subscribed.
+         * @description 200 of subscribe and unsubscribe: `since` is None when not subscribed.
          */
         SubscriptionState: {
             /** Channel */
@@ -1017,40 +948,6 @@ export interface operations {
             };
         };
     };
-    get_channel_cards_api_channel__name__cards_get: {
-        parameters: {
-            query?: {
-                page?: number;
-                page_size?: number;
-            };
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Card"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     create_post_api_publish_url_post: {
         parameters: {
             query?: never;
@@ -1061,41 +958,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MiniMetadata"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": boolean;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    import_post_api_channel__name__import_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CardRef"];
             };
         };
         responses: {
