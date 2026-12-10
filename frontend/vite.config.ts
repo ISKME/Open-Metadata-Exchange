@@ -45,7 +45,7 @@ export default defineConfig(({ command }) => ({
   build: {
     outDir: 'build',
     emptyOutDir: true,
-    sourcemap: true,
+    sourcemap: 'hidden',
     rolldownOptions: {
       input: { index: 'index.html', ome: 'src/embed.ts' },
       output: {
