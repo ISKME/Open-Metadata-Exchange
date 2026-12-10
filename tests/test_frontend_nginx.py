@@ -29,12 +29,17 @@ NGINX_IMAGE = "nginx:latest"  # The same base image as Dockerfile-fe
 API_IMAGE = "python:3.13-alpine"
 DOCKER = shutil.which("docker")
 
-# Stand-in for FastAPI: answers every GET with the path and the Host header it received.
-FAKE_API = """
+# Stand-in for FastAPI: answers every GET with the path and the Host header it received,
+# except BROKEN_API_PATH, where it closes the connection without an answer.
+BROKEN_API_PATH = "/api/broken"
+FAKE_API = f"""
 import http.server, json
 class Echo(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        body = json.dumps({"path": self.path, "host": self.headers["Host"]}).encode()
+        if self.path == "{BROKEN_API_PATH}":
+            self.close_connection = True
+            return
+        body = json.dumps({{"path": self.path, "host": self.headers["Host"]}}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -195,6 +200,14 @@ def test_fastapi_gets_the_request(site: str, path: str) -> None:
     assert received["path"] == path
     # FastAPI builds links (url_for) from Host: this site, not fastapi-server.
     assert received["host"] == site.removeprefix("http://")
+
+
+def test_a_cms_page_can_read_a_failed_api_answer(site: str) -> None:
+    """With the CORS header on the 502 page, another origin reads the 502."""
+    with pytest.raises(urllib.error.HTTPError) as failed:
+        urllib.request.urlopen(f"{site}{BROKEN_API_PATH}", timeout=5)  # noqa: S310
+    assert failed.value.code == 502
+    assert failed.value.headers["Access-Control-Allow-Origin"] == "*"
 
 
 def test_redirect_keeps_the_host_port(site: str) -> None:
