@@ -12,7 +12,7 @@ type ApiErrorInit =
 
 export type ApiErrorKind = ApiErrorInit['kind'];
 
-// Every failed API call rejects with this error, so a page can tell why without knowing how it was sent.
+// Every failed API call rejects with this error, so a page can tell why it failed without knowing fetch.
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status: number | null;
