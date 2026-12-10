@@ -1,7 +1,4 @@
-import axios, { AxiosError, type AxiosInstance, type AxiosResponse } from 'axios';
-
 const TIMEOUT_MS = 15_000;
-const FIRST_ERROR_STATUS = 400;
 const FIRST_SERVER_ERROR = 500;
 
 // http: the server answered with an error status. bad-response: it answered, but not with JSON,
@@ -13,7 +10,7 @@ type ApiErrorInit =
 
 export type ApiErrorKind = ApiErrorInit['kind'];
 
-// Every failed API call rejects with this error, so a page can tell why without knowing axios.
+// Every failed API call rejects with this error, so a page can tell why without knowing how it was sent.
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status: number | null;
@@ -55,60 +52,10 @@ export function isServerError(error: unknown): error is ApiError & { kind: 'http
   return isHttpError(error) && error.status >= FIRST_SERVER_ERROR;
 }
 
-function describeRequest(config: { method?: string; url?: string } | undefined): string {
-  const method = config?.method?.toUpperCase() ?? 'GET';
-  return `${method} ${config?.url ?? ''}`.trim();
-}
-
-function fromAxiosError(error: AxiosError): ApiError {
-  const request = describeRequest(error.config);
-  if (error.response) {
-    const { status, data } = error.response;
-    // A 2xx only gets here when its JSON could not be parsed
-    if (status < FIRST_ERROR_STATUS) {
-      return new ApiError(`${request}: the answer is not JSON`, {
-        kind: 'bad-response',
-        status,
-        body: data,
-        cause: error,
-      });
-    }
-    return new ApiError(`${request}: the server answered ${status}`, {
-      kind: 'http',
-      status,
-      body: data,
-      cause: error,
-    });
-  }
-  if (error.code === AxiosError.ECONNABORTED || error.code === AxiosError.ETIMEDOUT) {
-    return new ApiError(`${request}: the server did not answer in time`, { kind: 'timeout', cause: error });
-  }
-  if (error.code === AxiosError.ERR_NETWORK) {
-    return new ApiError(`${request}: the server could not be reached`, { kind: 'network', cause: error });
-  }
-  return new ApiError(`${request}: ${error.message}`, { kind: 'unknown', cause: error });
-}
-
-export function toApiError(error: unknown): ApiError {
+function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
-  if (axios.isCancel(error)) return new ApiError('The request was cancelled', { kind: 'cancelled', cause: error });
-  if (axios.isAxiosError(error)) return fromAxiosError(error);
   const message = error instanceof Error ? error.message : 'The request failed';
   return new ApiError(message, { kind: 'unknown', cause: error });
-}
-
-function isJson(response: AxiosResponse): boolean {
-  const type = response.headers['content-type'];
-  return typeof type === 'string' && type.includes('json');
-}
-
-function rejectNonJson(response: AxiosResponse): AxiosResponse {
-  if (response.status === 204 || isJson(response)) return response;
-  throw new ApiError(`${describeRequest(response.config)}: the answer is not JSON`, {
-    kind: 'bad-response',
-    status: response.status,
-    body: response.data,
-  });
 }
 
 const IMAGE_FIELDS = new Set(['thumbnail', 'logo']);
@@ -138,19 +85,126 @@ function nodeFolderUrl(apiUrl: string): URL {
   return new URL(apiUrl.endsWith('/') ? apiUrl : `${apiUrl}/`, window.location.href);
 }
 
-// The tenant comes from the hostname of the node, so no tenant header is sent.
-export function createApiClient(baseURL: string): AxiosInstance {
-  const client = axios.create({
-    baseURL,
-    timeout: TIMEOUT_MS,
-    responseType: 'json',
-    // Without this axios hands over the raw text when an answer is not valid JSON
-    transitional: { silentJSONParsing: false },
+export type QueryParams = URLSearchParams | Record<string, string | number>;
+
+export interface RequestOptions {
+  params?: QueryParams;
+  signal?: AbortSignal;
+}
+
+export interface ApiResponse<Data> {
+  data: Data;
+}
+
+export interface ApiClient {
+  get<Data>(path: string, options?: RequestOptions): Promise<ApiResponse<Data>>;
+  post<Data>(path: string, body?: unknown, options?: RequestOptions): Promise<ApiResponse<Data>>;
+}
+
+type Method = 'GET' | 'POST';
+
+interface Answer {
+  response: Response;
+  text: string;
+}
+
+const NO_CONTENT = 204;
+
+function requestUrl(nodeUrl: URL, path: string, params: QueryParams | undefined): URL {
+  const url = new URL(path.replace(/^\/+/, ''), nodeUrl);
+  const entries = params instanceof URLSearchParams ? params : Object.entries(params ?? {});
+  for (const [key, value] of entries) url.searchParams.append(key, String(value));
+  return url;
+}
+
+function requestHeaders(body: unknown): Record<string, string> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  return headers;
+}
+
+function failedExchange(request: string, error: unknown, timeout: AbortSignal, cancel?: AbortSignal): ApiError {
+  if (cancel?.aborted) {
+    return new ApiError(`${request}: the request was cancelled`, { kind: 'cancelled', cause: error });
+  }
+  if (timeout.aborted) {
+    return new ApiError(`${request}: the server did not answer in time`, { kind: 'timeout', cause: error });
+  }
+  return new ApiError(`${request}: the server could not be reached`, { kind: 'network', cause: error });
+}
+
+// Reads the whole body inside the try, because a timeout or a lost connection can also end the
+// request while the body is still on its way.
+async function exchange(request: string, url: URL, init: RequestInit, cancel?: AbortSignal): Promise<Answer> {
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { ...init, signal: cancel ? AbortSignal.any([cancel, timeout]) : timeout });
+    return { response, text: await response.text() };
+  } catch (error) {
+    throw failedExchange(request, error, timeout, cancel);
+  }
+}
+
+function isJson(response: Response): boolean {
+  return response.headers.get('content-type')?.includes('json') ?? false;
+}
+
+function notJson(request: string, { response, text }: Answer, cause?: unknown): ApiError {
+  return new ApiError(`${request}: the answer is not JSON`, {
+    kind: 'bad-response',
+    status: response.status,
+    body: text,
+    cause,
   });
-  const nodeUrl = nodeFolderUrl(baseURL);
-  client.interceptors.response.use(
-    (response) => ({ ...rejectNonJson(response), data: imagesFromNode(response.data, nodeUrl) }),
-    (error: unknown) => Promise.reject(toApiError(error)),
-  );
-  return client;
+}
+
+// The detail of an error answer is only read to tell why it failed, so a body that is not JSON
+// stays as text.
+function errorBody({ response, text }: Answer): unknown {
+  if (!isJson(response)) return text;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+function dataOf(request: string, answer: Answer): unknown {
+  const { status } = answer.response;
+  if (!answer.response.ok) {
+    throw new ApiError(`${request}: the server answered ${status}`, { kind: 'http', status, body: errorBody(answer) });
+  }
+  if (status === NO_CONTENT) return null;
+  if (!isJson(answer.response)) throw notJson(request, answer);
+  try {
+    return JSON.parse(answer.text);
+  } catch (error) {
+    throw notJson(request, answer, error);
+  }
+}
+
+// The tenant comes from the hostname of the node, so no tenant header is sent.
+export function createApiClient(apiUrl: string): ApiClient {
+  const nodeUrl = nodeFolderUrl(apiUrl);
+
+  async function send<Data>(method: Method, path: string, options: RequestOptions, body?: unknown) {
+    const request = `${method} ${path}`;
+    try {
+      const url = requestUrl(nodeUrl, path, options.params);
+      const init = {
+        method,
+        headers: requestHeaders(body),
+        body: body === undefined ? undefined : JSON.stringify(body),
+      };
+      const answer = await exchange(request, url, init, options.signal);
+      return { data: imagesFromNode(dataOf(request, answer), nodeUrl) as Data };
+    } catch (error) {
+      throw toApiError(error);
+    }
+  }
+
+  return {
+    get: <Data>(path: string, options: RequestOptions = {}) => send<Data>('GET', path, options),
+    post: <Data>(path: string, body?: unknown, options: RequestOptions = {}) => send<Data>('POST', path, options, body),
+  };
 }

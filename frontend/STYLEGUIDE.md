@@ -34,8 +34,8 @@ imports from the layers below it.
 - A folder exposes its public parts through its `index.ts`. Import from there, with `@/`.
 - Logic without React lives in pure functions next to the component (often in `model/`), so a unit
   test needs no browser.
-- Data comes through a query hook of a feature or entity. Only `src/api` uses axios. ESLint blocks it
-  elsewhere.
+- Data comes through a query hook of a feature or entity. Only `src/api` talks to the network (with
+  `fetch`). ESLint blocks `fetch` and the other network globals elsewhere.
 - The types of the API are generated from the OpenAPI of the node: `npm run api:types`.
 
 ## Code style

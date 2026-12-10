@@ -1,10 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import type { AxiosInstance } from 'axios';
 import { createContext, use, useState, type ReactNode } from 'react';
-import { createApiClient } from './client';
+import { createApiClient, type ApiClient } from './client';
 import { createQueryClient } from './queryClient';
 
-const ApiClientContext = createContext<AxiosInstance | null>(null);
+const ApiClientContext = createContext<ApiClient | null>(null);
 
 export interface ApiProviderProps {
   apiUrl: string;
@@ -22,7 +21,7 @@ export function ApiProvider({ apiUrl, children }: ApiProviderProps) {
 }
 
 // For the query hooks of a feature, not for components.
-export function useApiClient(): AxiosInstance {
+export function useApiClient(): ApiClient {
   const client = use(ApiClientContext);
   if (!client) throw new Error('useApiClient needs an ApiProvider above it');
   return client;

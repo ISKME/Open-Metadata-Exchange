@@ -1,99 +1,123 @@
-import { AxiosError, AxiosHeaders, CanceledError, type InternalAxiosRequestConfig } from 'axios';
-import { ApiError, createApiClient, imagesFromNode, toApiError } from './client';
+import { ApiError, createApiClient, imagesFromNode } from './client';
 import { shouldRetry } from './queryClient';
 
-const config: InternalAxiosRequestConfig = { headers: new AxiosHeaders(), method: 'get', url: '/api/example' };
-
-function answered(status: number, data: unknown = null): AxiosError {
-  return new AxiosError('failed', AxiosError.ERR_BAD_RESPONSE, config, null, {
-    status,
-    statusText: '',
-    data,
-    headers: {},
-    config,
-  });
+function answer(status: number, body: string | null, contentType = 'application/json') {
+  return vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(new Response(body, { status, headers: { 'content-type': contentType } }));
 }
 
-describe('toApiError', () => {
-  test('an error status becomes an http error with its status, body and request', () => {
-    const error = toApiError(answered(422, { detail: 'tenant' }));
+function failWith(error: unknown) {
+  return vi.spyOn(globalThis, 'fetch').mockRejectedValue(error);
+}
+
+function requestOf(fetchMock: ReturnType<typeof answer>): { url: string; init: RequestInit } {
+  const [url, init] = fetchMock.mock.calls[0] ?? [];
+  return { url: String(url), init: init ?? {} };
+}
+
+const get = (apiUrl = '/') => createApiClient(apiUrl).get('/api/example');
+
+describe('a failed request', () => {
+  test('an error status becomes an http error with its status, body and request', async () => {
+    answer(422, '{"detail":"tenant"}');
+    const error = await get().catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ kind: 'http', status: 422, body: { detail: 'tenant' } });
-    expect(error.message).toBe('GET /api/example: the server answered 422');
+    expect((error as ApiError).message).toBe('GET /api/example: the server answered 422');
   });
 
-  test('an answer that is not JSON is a bad response', () => {
-    expect(toApiError(answered(200, '<html>')).kind).toBe('bad-response');
+  test('an error status keeps a body that is not JSON as text', async () => {
+    answer(502, '<html>Bad gateway</html>', 'text/html');
+    await expect(get()).rejects.toMatchObject({ kind: 'http', status: 502, body: '<html>Bad gateway</html>' });
   });
 
-  test('a timeout', () => {
-    expect(toApiError(new AxiosError('timeout', AxiosError.ECONNABORTED, config)).kind).toBe('timeout');
+  test('rejects an HTML page answered with 200, such as the page of a CMS', async () => {
+    answer(200, '<html></html>', 'text/html');
+    await expect(get()).rejects.toMatchObject({ kind: 'bad-response', status: 200 });
   });
 
-  test('no answer at all is a network error', () => {
-    expect(toApiError(new AxiosError('Network Error', AxiosError.ERR_NETWORK, config)).kind).toBe('network');
+  test('rejects broken JSON instead of handing over the raw text', async () => {
+    answer(200, '{"a":');
+    await expect(get()).rejects.toMatchObject({ kind: 'bad-response' });
   });
 
-  test('a request axios refuses is unknown, not a network error', () => {
-    expect(toApiError(new AxiosError('bad url', AxiosError.ERR_INVALID_URL, config)).kind).toBe('unknown');
+  test('a timeout', async () => {
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort(new DOMException('late', 'TimeoutError')));
+    failWith(new DOMException('late', 'TimeoutError'));
+    await expect(get()).rejects.toMatchObject({ kind: 'timeout' });
   });
 
-  test('a bug outside axios is unknown and keeps the original error', () => {
-    const bug = new TypeError('Converting circular structure to JSON');
-    const error = toApiError(bug);
-    expect(error.kind).toBe('unknown');
-    expect(error.cause).toBe(bug);
+  test('no answer at all is a network error', async () => {
+    failWith(new TypeError('Failed to fetch'));
+    await expect(get()).rejects.toMatchObject({ kind: 'network' });
   });
 
-  test('a cancelled request', () => {
-    expect(toApiError(new CanceledError()).kind).toBe('cancelled');
+  test('a request the page cancels', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    failWith(new DOMException('aborted', 'AbortError'));
+    const request = createApiClient('/').get('/api/example', { signal: controller.signal });
+    await expect(request).rejects.toMatchObject({ kind: 'cancelled' });
   });
 
-  test('keeps an ApiError as it is', () => {
-    const error = new ApiError('x', { kind: 'http', status: 404, body: null });
-    expect(toApiError(error)).toBe(error);
+  test('a bug in the request code is unknown and keeps the original error', async () => {
+    const fetchMock = answer(200, '{}');
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    const error = await createApiClient('/')
+      .post('/api/example', circular)
+      .catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ kind: 'unknown' });
+    expect((error as ApiError).cause).toBeInstanceOf(TypeError);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
 describe('createApiClient', () => {
-  function answering(contentType: string, body: string, apiUrl = '/') {
-    const client = createApiClient(apiUrl);
-    client.defaults.adapter = async (request) => ({
-      data: body,
-      status: 200,
-      statusText: 'OK',
-      headers: { 'content-type': contentType },
-      config: request,
-    });
-    return client;
-  }
-
-  test('rejects an HTML page answered with 200, such as the page of a CMS', async () => {
-    await expect(answering('text/html', '<html></html>').get('/api/example')).rejects.toMatchObject({
-      kind: 'bad-response',
-    });
-  });
-
-  test('rejects broken JSON instead of handing over the raw text', async () => {
-    await expect(answering('application/json', '{"a":').get('/api/example')).rejects.toMatchObject({
-      kind: 'bad-response',
-    });
-  });
-
   test('passes JSON on', async () => {
-    const { data } = await answering('application/json', '{"a":1}').get('/api/example');
-    expect(data).toEqual({ a: 1 });
+    answer(200, '{"a":1}');
+    expect((await get()).data).toEqual({ a: 1 });
+  });
+
+  test('an answer without content is null', async () => {
+    answer(204, null, '');
+    expect((await get()).data).toBeNull();
+  });
+
+  test('asks the node under its own path, with every query parameter', async () => {
+    const fetchMock = answer(200, '{}');
+    const params = new URLSearchParams([
+      ['channel', 'ome.a'],
+      ['channel', 'ome.b'],
+    ]);
+    await createApiClient('https://node.example/ome').get('/api/example', { params });
+    expect(requestOf(fetchMock).url).toBe('https://node.example/ome/api/example?channel=ome.a&channel=ome.b');
+  });
+
+  test('turns numbers in the query into text', async () => {
+    const fetchMock = answer(200, '{}');
+    await createApiClient('/imls').get('/api/example', { params: { page: 2, per_page: 100 } });
+    expect(requestOf(fetchMock).url).toBe(`${window.location.origin}/imls/api/example?page=2&per_page=100`);
+  });
+
+  test('posts the body as JSON', async () => {
+    const fetchMock = answer(200, '{}');
+    await createApiClient('/').post('/api/example', { id: '7' });
+    const { init } = requestOf(fetchMock);
+    expect(init).toMatchObject({ method: 'POST', body: '{"id":"7"}' });
+    expect(init.headers).toMatchObject({ 'Content-Type': 'application/json' });
   });
 
   test('puts the node in front of an image path, also for a node on another origin', async () => {
-    const client = answering('application/json', '{"logo":"/api/imls/demo/odisee.svg"}', 'https://node.example/ome');
-    const { data } = await client.get('/api/example');
+    answer(200, '{"logo":"/api/imls/demo/odisee.svg"}');
+    const { data } = await get('https://node.example/ome');
     expect(data).toEqual({ logo: 'https://node.example/ome/api/imls/demo/odisee.svg' });
   });
 
   test('puts the node in front of an image path for the app served by the node under /imls', async () => {
-    const client = answering('application/json', '{"logo":"/api/imls/demo/odisee.svg"}', '/imls');
-    const { data } = await client.get('/api/example');
+    answer(200, '{"logo":"/api/imls/demo/odisee.svg"}');
+    const { data } = await get('/imls');
     expect(data).toEqual({ logo: `${window.location.origin}/imls/api/imls/demo/odisee.svg` });
   });
 });
