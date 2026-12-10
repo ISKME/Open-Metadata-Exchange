@@ -94,6 +94,7 @@ docker compose up -d nntp-server
 net="$(docker compose ps --format '{{.Networks}}' nntp-server)"
 docker run -d --rm --name ome-db-test --network "$net" \
   -e POSTGRES_DB=ome -e POSTGRES_USER=ome -e POSTGRES_PASSWORD=ome postgres:18
+until docker exec ome-db-test pg_isready -h 127.0.0.1 -U ome -d ome > /dev/null; do sleep 1; done
 docker run --rm --network "$net" -v "$PWD:/app:ro" -w /app \
   -e NNTP_SERVER=nntp-server -e OME_DATABASE_URL=postgresql://ome:ome@ome-db-test:5432/ome \
   -e UV_PROJECT_ENVIRONMENT=/tmp/venv --entrypoint sh fastapi \
@@ -101,6 +102,8 @@ docker run --rm --network "$net" -v "$PWD:/app:ro" -w /app \
 docker stop ome-db-test
 ```
 
+* `pg_isready` asks over TCP, because PostgreSQL first starts without TCP to set up the
+  database. The tests only start when the database is ready.
 * The container uses the image of `fastapi-server` (`fastapi`) and mounts the repository
   read-only. `UV_PROJECT_ENVIRONMENT` puts its `venv` in `/tmp`, and `-p no:cacheprovider`
   stops pytest from writing its cache into the repository.
