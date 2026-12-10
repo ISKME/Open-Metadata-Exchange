@@ -2,12 +2,12 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useRef } from 'react';
 import { useSearchParams } from 'react-router';
-import type { FetchedResources } from '@/entities/resource';
+import type { FetchedResources, SearchResult } from '@/entities/resource';
 import { useSavedResources } from '@/features/SaveResource';
 import { myLibraryPath, pageOf, routes } from '@/shared/config/routes';
 import { counted } from '@/shared/lib';
 import { AppLink, LoadingRows, Pagination, QueryStates, StatusLine, type EmptyStateProps } from '@/shared/ui';
-import { ResourceList } from '@/widgets/ResourceList';
+import { NoResources, ResourceList } from '@/widgets/ResourceList';
 
 const SAVED_ROWS = 10;
 const LOADING_ROWS = 3;
@@ -33,22 +33,32 @@ function emptySaved({ result, notOnNode }: FetchedResources): EmptyStateProps | 
   return result.total === 0 && notOnNode === 0 ? NOTHING_SAVED : null;
 }
 
+function isPastSavedList(result: SearchResult): boolean {
+  return result.total > 0 && result.resources.length === 0;
+}
+
 export function SavedSection() {
   const [params] = useSearchParams();
   const page = pageOf(params);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const query = useSavedResources(page, SAVED_ROWS);
 
+  const pathOf = (target: number) => myLibraryPath('saved', target);
+
   const savedList = ({ result, notOnNode }: FetchedResources) => (
     <>
       <StatusLine ref={statusRef}>{counted(result.total, 'resource', 'resources')} saved</StatusLine>
       {notOnNode > 0 && <Typography variant="body2">{notOnNodeMessage(notOnNode)}</Typography>}
-      <ResourceList result={result} titleAs="h3" />
+      {isPastSavedList(result) ? (
+        <NoResources page={page} pageCount={result.pageCount} pathOf={pathOf} />
+      ) : (
+        <ResourceList result={result} titleAs="h3" />
+      )}
       <Pagination
         label="Pages of saved resources"
         page={result.page}
         pageCount={result.pageCount}
-        pathOf={(target) => myLibraryPath('saved', target)}
+        pathOf={pathOf}
         onNavigate={() => statusRef.current?.focus()}
       />
     </>

@@ -101,6 +101,16 @@ describe('MyLibraryPage', () => {
     ).toBe('https://dspace.example/items/1');
   });
 
+  test('Saved past its last page says so and leads back to the last page', () => {
+    answering();
+    savedAnswer({ data: { result: { ...resultOf([], 12), page: 5, pageCount: 2 }, notOnNode: 0 } });
+    renderLibrary('/my-library/saved?page=5');
+    expect(savedRegion().getByText('This page is past the last page of results')).toBeTruthy();
+    expect(savedRegion().getByRole('link', { name: 'Go to page 2' }).getAttribute('href')).toBe(
+      '/my-library/saved?page=2',
+    );
+  });
+
   test('Saved on a node without a database says so and offers no retry', () => {
     answering();
     savedAnswer({
