@@ -13,12 +13,20 @@ export const visuallyHiddenSx = {
   width: '1px',
 } as const;
 
-export interface VisuallyHiddenProps {
-  children: ReactNode;
-  component?: 'span' | 'h1' | 'h2';
-  id?: string;
+interface HiddenText {
+  component?: 'span';
   role?: 'status';
 }
+
+interface HiddenHeading {
+  component: 'h1' | 'h2';
+  role?: never;
+}
+
+export type VisuallyHiddenProps = (HiddenText | HiddenHeading) & {
+  children: ReactNode;
+  id?: string;
+};
 
 export function VisuallyHidden({ children, component = 'span', id, role }: VisuallyHiddenProps) {
   return (

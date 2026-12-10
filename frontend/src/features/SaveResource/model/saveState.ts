@@ -1,4 +1,4 @@
-import { isHttpError, type Schemas } from '@/api';
+import { detailField, isHttpError, type Schemas } from '@/api';
 
 export type SaveState =
   | { kind: 'idle' }
@@ -37,7 +37,7 @@ export function savedState(answer: Schemas['SaveResponse']): SaveState {
 export function stateAfterError(error: unknown): SaveState {
   if (!isHttpError(error)) return { kind: 'failed', message: RETRY_MESSAGE, canRetry: true };
   if (isAlreadySaved(error)) {
-    const detail = (error.body as { detail?: unknown } | null)?.detail;
+    const detail = detailField(error.body);
     return { kind: 'saved', cmsUrl: isSavedItem(detail) ? detail.cms_url : null };
   }
   const finalMessage = FINAL_FAILURES[error.status];

@@ -27,13 +27,20 @@ export class ApiError extends Error {
   }
 }
 
-export function isHttpError(error: unknown): error is ApiError & { kind: 'http'; status: number } {
+export type HttpApiError = ApiError & { kind: 'http'; status: number };
+
+export function isHttpError(error: unknown): error is HttpApiError {
   return error instanceof ApiError && error.kind === 'http';
 }
 
+export function detailField(body: unknown): unknown {
+  if (typeof body !== 'object' || body === null || !('detail' in body)) return undefined;
+  return body.detail;
+}
+
 function detailOf(body: unknown): string | null {
-  if (typeof body !== 'object' || body === null || !('detail' in body)) return null;
-  return typeof body.detail === 'string' ? body.detail : null;
+  const detail = detailField(body);
+  return typeof detail === 'string' ? detail : null;
 }
 
 const NO_DATABASE = 503;
@@ -55,7 +62,7 @@ export function isChannelNotFound(error: unknown, channel: string): boolean {
   return detailOf(error.body) === `Channel ${channel} not found`;
 }
 
-export function isServerError(error: unknown): error is ApiError & { kind: 'http'; status: number } {
+export function isServerError(error: unknown): error is HttpApiError {
   return isHttpError(error) && error.status >= FIRST_SERVER_ERROR;
 }
 
