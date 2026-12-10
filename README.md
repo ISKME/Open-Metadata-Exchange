@@ -4,7 +4,7 @@ Distributed / Decentralized Network for Open Metadata Exchange
 
 * Documentation: <https://iskme.github.io/Open-Metadata-Exchange>
 
-[![ome_build](https://github.com/ISKME/Open-Metadata-Exchange/actions/workflows/build.yml/badge.svg)](https://github.com/ISKME/Open-Metadata-Exchange/actions/workflows/build.yml)
+[![ci](https://github.com/ISKME/Open-Metadata-Exchange/actions/workflows/ci.yml/badge.svg)](https://github.com/ISKME/Open-Metadata-Exchange/actions/workflows/ci.yml)
 [![ome_docs](https://github.com/ISKME/Open-Metadata-Exchange/actions/workflows/sphinx.yml/badge.svg)](https://github.com/ISKME/Open-Metadata-Exchange/actions/workflows/sphinx.yml)
 
 ## High Level "what connects to what"
