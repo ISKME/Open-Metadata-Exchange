@@ -68,7 +68,7 @@ const byName = (a: Channel, b: Channel) => displayName(a).localeCompare(displayN
 const compare: Record<ExploreSort, (a: Channel, b: Channel) => number> = {
   updated: (a, b) => Date.parse(b.lastModified) - Date.parse(a.lastModified) || byName(a, b),
   name: byName,
-  resources: (a, b) => b.numCollections - a.numCollections || byName(a, b),
+  resources: (a, b) => b.numResources - a.numResources || byName(a, b),
 };
 
 export function shownChannels(channels: Channel[], { text, library, subject, sort }: ExploreState): Channel[] {

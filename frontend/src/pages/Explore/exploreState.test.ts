@@ -21,7 +21,7 @@ const mit: Channel = {
   slug: 'ome.mit',
   library: 'MIT',
   subjects: ['Mathematics', 'Physics'],
-  numCollections: 9,
+  numResources: 9,
   lastModified: '2026-12-05T10:00:00Z',
 };
 const channels = [openstax, oapen, mit];

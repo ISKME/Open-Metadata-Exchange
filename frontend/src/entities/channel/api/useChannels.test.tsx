@@ -27,7 +27,7 @@ const clientInfo = { name: 'OpenStax', slug: 'ome.openstax' };
 
 describe('useChannels and useNodeLibrary', () => {
   it('read their part of one answer', async () => {
-    get.mockResolvedValue({ data: { clientInfo, sections: [{ type: 'Microsites', data: [openstax] }] } });
+    get.mockResolvedValue({ data: { clientInfo, sections: [{ type: 'channels', data: [openstax] }] } });
     const wrapper = withCache(vi.fn());
     const channels = renderHook(() => useChannels(), { wrapper });
     const library = renderHook(() => useNodeLibrary(), { wrapper });
@@ -41,7 +41,7 @@ describe('useChannels and useNodeLibrary', () => {
     const { result } = renderHook(() => useChannels(), { wrapper: withCache(onError) });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(onError).toHaveBeenCalledWith(
-      expect.objectContaining({ message: expect.stringContaining('Microsites') }),
+      expect.objectContaining({ message: expect.stringContaining('channels section') }),
       expect.anything(),
     );
   });

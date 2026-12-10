@@ -176,9 +176,7 @@ def test_explore_lists_the_channel_of_another_library(
     (on_inn, description, plugin), _missing = plugin_channels
     response = client.get("/api/imls/v2/explore-oer-exchange/")
     assert response.status_code == HTTPStatus.OK
-    [by_channels] = [
-        s for s in response.json()["sections"] if s["type"] == "Microsites"
-    ]
+    [by_channels] = [s for s in response.json()["sections"] if s["type"] == "channels"]
     listed = {
         item["slug"]: (item["name"], item["logo"]) for item in by_channels["data"]
     }

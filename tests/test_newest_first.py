@@ -36,8 +36,12 @@ def use_channels(
             yield slug, slug, plugin
 
     def summary(slug: str) -> ChannelSummary:
+        total = len(article_dates[slug])
         return ChannelSummary(
-            name=slug, estimated_total_articles=1, first_article=1, last_article=1
+            name=slug,
+            estimated_total_articles=total,
+            first_article=1,
+            last_article=total,
         )
 
     def last_posts(slug: str, num: int = 3) -> list[Post]:
@@ -81,10 +85,18 @@ def test_explore_lists_every_channel(monkeypatch: pytest.MonkeyPatch) -> None:
     (channels,) = [
         section
         for section in utils.explore_summary().sections
-        if section.type == "Microsites"
+        if section.type == "channels"
     ]
     slugs = [channel.slug for channel in channels.data]
     assert slugs == list(reversed(eleven))
+
+
+@pytest.mark.usefixtures("three_channels")
+def test_explore_has_one_section_with_the_channels_and_their_resource_counts() -> None:
+    [section] = utils.explore_summary().sections
+    assert section.type == "channels"
+    counts = {channel.slug: channel.numResources for channel in section.data}
+    assert counts == {"ome.new": 2, "ome.middle": 1, "ome.old": 1}
 
 
 @pytest.mark.usefixtures("three_channels")

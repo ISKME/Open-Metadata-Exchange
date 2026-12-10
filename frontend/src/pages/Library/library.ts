@@ -29,6 +29,6 @@ export function isNodeLibrary({ channels }: Library, node: NodeLibrary | undefin
 }
 
 export function libraryMeta({ channels }: Library): string {
-  const resources = channels.reduce((sum, channel) => sum + channel.numCollections, 0);
+  const resources = channels.reduce((sum, channel) => sum + channel.numResources, 0);
   return `${channelCount(channels.length)} · ${resourceCount(resources)}`;
 }

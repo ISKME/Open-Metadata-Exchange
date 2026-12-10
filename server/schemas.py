@@ -225,15 +225,15 @@ class ChannelSummaryData(BaseModel):
             "first: older cards are not read."
         ),
     )
-    numCollections: int
+    numResources: int
     lastModified: datetime
     subscribed: bool = False
 
 
 class ExploreSection(BaseModel):
-    type: str
+    type: Literal["channels"]
     name: str
-    data: list[ChannelSummaryData | ResourceSummaryData]
+    data: list[ChannelSummaryData]
 
 
 class ClientInfo(BaseModel):

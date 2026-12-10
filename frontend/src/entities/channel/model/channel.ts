@@ -4,13 +4,8 @@ import { counted, shortDate } from '@/shared/lib';
 import { tile } from '@/shared/theme/tokens';
 
 export type Channel = Schemas['ChannelSummaryData'];
-type ExploreItem = Schemas['ExploreSection']['data'][number];
 
-const CHANNEL_SECTION = 'Microsites';
-
-function isChannel(item: ExploreItem): item is Channel {
-  return 'slug' in item;
-}
+const CHANNEL_SECTION = 'channels';
 
 export interface NodeLibrary {
   name: string;
@@ -30,8 +25,6 @@ export function isNodeChannel(slug: string, node: NodeLibrary | undefined): bool
 export function channelsOf(summary: Schemas['ExploreSummary']): Channel[] {
   const section = summary.sections.find(({ type }) => type === CHANNEL_SECTION);
   if (!section) throw new Error(`The Explore answer has no ${CHANNEL_SECTION} section`);
-  if (!section.data.every(isChannel))
-    throw new Error(`The ${CHANNEL_SECTION} section holds items that are not channels`);
   return section.data;
 }
 
@@ -49,8 +42,8 @@ export function channelCount(count: number): string {
 }
 
 export function channelMeta(channel: Channel): string {
-  const parts = [resourceCount(channel.numCollections)];
-  if (channel.numCollections > 0) parts.push(`updated ${shortDate(channel.lastModified)}`);
+  const parts = [resourceCount(channel.numResources)];
+  if (channel.numResources > 0) parts.push(`updated ${shortDate(channel.lastModified)}`);
   return parts.join(' · ');
 }
 

@@ -21,7 +21,7 @@ const openstax: Channel = {
   subjects: [],
   educationLevels: [],
   logo: null,
-  numCollections: 2,
+  numResources: 2,
   lastModified: '2026-12-01T10:00:00Z',
   subscribed: false,
 };
@@ -38,26 +38,16 @@ function summary(sections: Schemas['ExploreSection'][]): Schemas['ExploreSummary
 describe('channelsOf', () => {
   test('takes the channels from the channel section, in the order of the API', () => {
     const odisee = { ...openstax, name: 'Odisee', slug: 'ome.odisee' };
-    const answer = summary([
-      { type: 'Collections', name: 'All shared resources', data: [] },
-      { type: 'Microsites', name: 'By Channels', data: [odisee, openstax] },
-    ]);
+    const answer = summary([{ type: 'channels', name: 'By Channels', data: [odisee, openstax] }]);
     expect(channelsOf(answer)).toEqual([odisee, openstax]);
   });
 
   test('gives no channels for an empty channel section', () => {
-    expect(channelsOf(summary([{ type: 'Microsites', name: 'By Channels', data: [] }]))).toEqual([]);
+    expect(channelsOf(summary([{ type: 'channels', name: 'By Channels', data: [] }]))).toEqual([]);
   });
 
   test('throws when the API has no channel section', () => {
-    expect(() => channelsOf(summary([]))).toThrow('no Microsites section');
-  });
-
-  test('throws when the channel section holds an item without a slug', () => {
-    const withoutSlug: Partial<Channel> = { ...openstax };
-    delete withoutSlug.slug;
-    const answer = summary([{ type: 'Microsites', name: 'By Channels', data: [openstax, withoutSlug as Channel] }]);
-    expect(() => channelsOf(answer)).toThrow('items that are not channels');
+    expect(() => channelsOf(summary([]))).toThrow('no channels section');
   });
 });
 

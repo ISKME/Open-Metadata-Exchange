@@ -10,7 +10,7 @@ const odisee: Channel = {
   subjects: [],
   educationLevels: [],
   logo: 'https://node.example/api/imls/demo/odisee.svg',
-  numCollections: 2,
+  numResources: 2,
   lastModified: '2026-12-01T10:00:00Z',
   subscribed: false,
 };

@@ -18,7 +18,7 @@ vi.mock('@/api', async (importOriginal) => ({
 
 const clientInfo = { name: 'Odisee', slug: 'ome.odisee' };
 const explore = (subscribed: boolean) => ({
-  data: { clientInfo, sections: [{ type: 'Microsites', data: [{ ...openstax, subscribed }, oapen] }] },
+  data: { clientInfo, sections: [{ type: 'channels', data: [{ ...openstax, subscribed }, oapen] }] },
 });
 
 function withCache() {

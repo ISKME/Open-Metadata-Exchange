@@ -55,7 +55,7 @@ function SharedSection({ library }: { library: NodeLibrary }) {
       />
     );
   }
-  const total = nodeChannel?.numCollections;
+  const total = nodeChannel?.numResources;
   return (
     <Stack spacing={4}>
       {total !== undefined && (

@@ -143,7 +143,7 @@ const REBUILT_PAGES: RebuiltPage[] = [
   {
     name: 'Explore without channels',
     path: '/explore',
-    prepare: (page) => page.route(EXPLORE_API, (route) => route.fulfill({ json: { clientInfo: { name: 'Odisee', slug: 'ome.odisee' }, sections: [{ type: 'Microsites', name: 'By Channels', data: [] }] } })),
+    prepare: (page) => page.route(EXPLORE_API, (route) => route.fulfill({ json: { clientInfo: { name: 'Odisee', slug: 'ome.odisee' }, sections: [{ type: 'channels', name: 'By Channels', data: [] }] } })),
     ready: (page) => page.getByText('No channels yet'),
   },
   {

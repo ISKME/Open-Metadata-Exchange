@@ -268,7 +268,7 @@ def explore_reads_on_inn(monkeypatch: pytest.MonkeyPatch) -> None:
 def explore_subscribed() -> dict[str, bool]:
     response = client().get("/api/imls/v2/explore-oer-exchange/")
     assert response.status_code == HTTPStatus.OK, response.text
-    [channels] = [s for s in response.json()["sections"] if s["type"] == "Microsites"]
+    [channels] = [s for s in response.json()["sections"] if s["type"] == "channels"]
     return {channel["slug"]: channel["subscribed"] for channel in channels["data"]}
 
 

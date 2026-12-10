@@ -185,7 +185,7 @@ def get_active_channels(
             library=plugin.site_name if plugin else "",
             subjects=most_common_subjects(subject_counts(posts)),
             subscribed=slug in subscribed,
-            numCollections=summary.estimated_total_articles,
+            numResources=summary.estimated_total_articles,
             lastModified=latest_post.date
             if latest_post
             else datetime.now(tz=UTC) - timedelta(days=365),
@@ -199,15 +199,15 @@ def get_active_channels(
 
 def explore_summary(subscribed: frozenset[str] = frozenset()) -> ExploreSummary:
     plugin = site_plugin
-    resources = ExploreSection(type="Collections", name="All shared resources", data=[])
-    channels = ExploreSection(type="Microsites", name="By Channels", data=[])
-
-    channels.data.extend(get_active_channels(subscribed=subscribed))
-
+    channels = ExploreSection(
+        type="channels",
+        name="By Channels",
+        data=get_active_channels(subscribed=subscribed),
+    )
     return ExploreSummary(
         clientInfo=client_info(plugin),
         response=ResponseCode(code=200, message="Successful Operation"),
-        sections=[resources, channels],
+        sections=[channels],
         userInfo=user_info(plugin, f"{plugin.site_name} Librarian"),
     )
 

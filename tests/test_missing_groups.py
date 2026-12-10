@@ -94,7 +94,7 @@ def test_explore_skips_a_group_that_is_missing_on_inn(
 ) -> None:
     response = client.get("/api/imls/v2/explore-oer-exchange/")
     assert response.status_code == HTTPStatus.OK
-    channels = response.json()["sections"][1]["data"]
+    channels = response.json()["sections"][0]["data"]
     assert [channel["slug"] for channel in channels] == [only_the_first_group_on_inn]
 
 
@@ -281,7 +281,7 @@ def test_explore_skips_cancelled_and_unreadable_articles(
     channel = bad_newest_articles(monkeypatch, newest)
     response = client.get("/api/imls/v2/explore-oer-exchange/")
     assert response.status_code == HTTPStatus.OK
-    channels = response.json()["sections"][1]["data"]
+    channels = response.json()["sections"][0]["data"]
     assert [item["slug"] for item in channels] == [channel]
     # a good article was read: without one, lastModified is a year ago
     last_modified = datetime.fromisoformat(channels[0]["lastModified"])

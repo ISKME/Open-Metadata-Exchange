@@ -387,8 +387,8 @@ export interface components {
              * @default []
              */
             subjects: string[];
-            /** Numcollections */
-            numCollections: number;
+            /** Numresources */
+            numResources: number;
             /**
              * Lastmodified
              * Format: date-time
@@ -451,12 +451,15 @@ export interface components {
         };
         /** ExploreSection */
         ExploreSection: {
-            /** Type */
-            type: string;
+            /**
+             * Type
+             * @constant
+             */
+            type: "channels";
             /** Name */
             name: string;
             /** Data */
-            data: (components["schemas"]["ChannelSummaryData"] | components["schemas"]["ResourceSummaryData"])[];
+            data: components["schemas"]["ChannelSummaryData"][];
         };
         /** ExploreSummary */
         ExploreSummary: {
