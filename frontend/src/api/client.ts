@@ -1,3 +1,5 @@
+import { eitherSignal } from './eitherSignal';
+
 const TIMEOUT_MS = 15_000;
 const FIRST_SERVER_ERROR = 500;
 
@@ -138,7 +140,7 @@ function failedExchange(request: string, error: unknown, timeout: AbortSignal, c
 async function exchange(request: string, url: URL, init: RequestInit, cancel?: AbortSignal): Promise<Answer> {
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   try {
-    const response = await fetch(url, { ...init, signal: cancel ? AbortSignal.any([cancel, timeout]) : timeout });
+    const response = await fetch(url, { ...init, signal: cancel ? eitherSignal(cancel, timeout) : timeout });
     return { response, text: await response.text() };
   } catch (error) {
     throw failedExchange(request, error, timeout, cancel);

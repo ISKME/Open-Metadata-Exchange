@@ -1,3 +1,4 @@
+import { withoutAbortSignalAny } from '@/shared/testing/withoutAbortSignalAny';
 import { ApiError, createApiClient, imagesFromNode } from './client';
 import { shouldRetry } from './queryClient';
 
@@ -71,6 +72,46 @@ describe('a failed request', () => {
     expect(error).toMatchObject({ kind: 'unknown' });
     expect((error as ApiError).cause).toBeInstanceOf(TypeError);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+function failWhenAborted() {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(
+    (_url, init) =>
+      new Promise((_resolve, reject) => {
+        const signal = init?.signal;
+        if (signal?.aborted) reject(signal.reason);
+        signal?.addEventListener('abort', () => reject(signal.reason));
+      }),
+  );
+}
+
+describe('a browser without AbortSignal.any', () => {
+  withoutAbortSignalAny();
+
+  test('a request the page cancels is cancelled', async () => {
+    failWhenAborted();
+    const controller = new AbortController();
+    const request = createApiClient('/').get('/api/example', { signal: controller.signal });
+    controller.abort();
+    await expect(request).rejects.toMatchObject({ kind: 'cancelled' });
+  });
+
+  test('a request that takes too long times out', async () => {
+    const timeout = new AbortController();
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal);
+    failWhenAborted();
+    const request = createApiClient('/').get('/api/example', { signal: new AbortController().signal });
+    timeout.abort(new DOMException('late', 'TimeoutError'));
+    await expect(request).rejects.toMatchObject({ kind: 'timeout' });
+  });
+
+  test('a request the page cancelled before it started is cancelled', async () => {
+    failWhenAborted();
+    const controller = new AbortController();
+    controller.abort();
+    const request = createApiClient('/').get('/api/example', { signal: controller.signal });
+    await expect(request).rejects.toMatchObject({ kind: 'cancelled' });
   });
 });
 
