@@ -225,8 +225,10 @@ def test_a_query_of_only_spaces_is_no_query() -> None:
     assert search({"f.search": "   "}) == search({})
 
 
-def test_a_tenant_parameter_filters_nothing() -> None:
-    assert search({"tenant": "ome.openstax"}) == search({})
+@pytest.mark.parametrize("param", ["tenant", "query", "channels"])
+def test_an_unknown_parameter_is_refused(param: str) -> None:
+    response = client.get(SEARCH, params={param: "ome.openstax"})
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 
 
 def test_without_a_query_the_channel_counts_hold_every_card_that_was_read() -> None:

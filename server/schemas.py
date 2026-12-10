@@ -349,9 +349,20 @@ NEWSGROUP_NAME_MAX_LENGTH = 497
 
 
 class SearchParams(BaseModel):
+    # An unknown parameter answers 422, so a filter this node does not have
+    # never quietly gives every card.
+    model_config = ConfigDict(extra="forbid")
+
     query: str = Field("", alias="f.search")
     channel: list[str] = []
     subject: list[str] = []
     per_page: int = Field(DEFAULT_PER_PAGE, ge=1, le=100)
     page: int = Field(1, ge=1)
     sort: SearchSort = "newest"
+
+
+class SubscribedChannelsParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    page: int = Field(1, ge=1)
+    per_page: int = Field(9, ge=1, le=100)

@@ -45,6 +45,7 @@ from server.schemas import (
     SaveResponse,
     SearchParams,
     SubscribedChannels,
+    SubscribedChannelsParams,
     SubscriptionState,
 )
 from server.subscriptions import Subscription
@@ -462,14 +463,13 @@ async def explore_oer_exchange(
 
 @app.get("/api/imls/v2/channels/subscribed", responses={503: SUBSCRIBE_RESPONSES[503]})
 async def subscribed(
+    params: Annotated[SubscribedChannelsParams, Query()],
     pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
-    page: Annotated[int, Query(ge=1)] = 1,
-    per_page: Annotated[int, Query(ge=1, le=100)] = 9,
 ) -> SubscribedChannels:
     """The channels this library subscribes to, for My Library."""
     found = await read_subscriptions(require_db(pool))
     return await asyncio.to_thread(
-        subscribed_channel_page, found, page=page, per_page=per_page
+        subscribed_channel_page, found, page=params.page, per_page=params.per_page
     )
 
 

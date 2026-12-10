@@ -208,6 +208,18 @@ def test_an_unknown_channel_cannot_be_subscribed_to(name: str) -> None:
         assert run(everything(database)) == []
 
 
+@pytest.mark.parametrize(
+    "params", [{"tenant": "ome.another-library"}, {"per_page": "101"}, {"page": "0"}]
+)
+@pytest.mark.usefixtures("without_database")
+@pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
+def test_the_subscribed_list_refuses_an_unknown_or_bad_parameter(
+    params: dict[str, str],
+) -> None:
+    response = client().get(SUBSCRIBED, params=params)
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
 @needs_database
 @pytest.mark.usefixtures("fake_inn")
 @pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
