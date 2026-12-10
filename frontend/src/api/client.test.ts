@@ -12,6 +12,17 @@ function failWith(error: unknown) {
   return vi.spyOn(globalThis, 'fetch').mockRejectedValue(error);
 }
 
+function answerThatBreaksOff() {
+  const body = new ReadableStream({
+    start(controller) {
+      controller.error(new TypeError('network error'));
+    },
+  });
+  return vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(new Response(body, { status: 200, headers: { 'content-type': 'application/json' } }));
+}
+
 function requestOf(fetchMock: ReturnType<typeof answer>): { url: string; init: RequestInit } {
   const [url, init] = fetchMock.mock.calls[0] ?? [];
   return { url: String(url), init: init ?? {} };
@@ -60,11 +71,32 @@ describe('a failed request', () => {
   });
 
   test('a request the page cancels', async () => {
+    const fetchMock = failWhenAborted();
     const controller = new AbortController();
-    controller.abort();
-    failWith(new DOMException('aborted', 'AbortError'));
     const request = createApiClient('/').get('/api/example', { signal: controller.signal });
+    const sent = requestOf(fetchMock).init.signal;
+    expect(sent?.aborted).toBe(false);
+
+    controller.abort();
+
     await expect(request).rejects.toMatchObject({ kind: 'cancelled' });
+    expect(sent?.aborted).toBe(true);
+  });
+
+  test('a body that breaks off after the headers is a network error', async () => {
+    answerThatBreaksOff();
+    await expect(get()).rejects.toMatchObject({ kind: 'network' });
+  });
+
+  test('a body that breaks off because the time is up is a timeout', async () => {
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort(new DOMException('late', 'TimeoutError')));
+    answerThatBreaksOff();
+    await expect(get()).rejects.toMatchObject({ kind: 'timeout' });
+  });
+
+  test('an error status with broken JSON keeps the text as its body', async () => {
+    answer(500, '{"detail":');
+    await expect(get()).rejects.toMatchObject({ kind: 'http', status: 500, body: '{"detail":' });
   });
 
   test('a bug in the request code is unknown and keeps the original error', async () => {
@@ -145,6 +177,14 @@ describe('createApiClient', () => {
     const fetchMock = answer(200, '{}');
     await createApiClient('/imls').get('/api/example', { params: { page: 2, per_page: 100 } });
     expect(requestOf(fetchMock).url).toBe(`${window.location.origin}/imls/api/example?page=2&per_page=100`);
+  });
+
+  test('posts without a body and without a content type when there is nothing to send', async () => {
+    const fetchMock = answer(200, '{}');
+    await createApiClient('/').post('/api/example');
+    const { init } = requestOf(fetchMock);
+    expect(init.body).toBeUndefined();
+    expect(init.headers).not.toHaveProperty('Content-Type');
   });
 
   test('posts the body as JSON', async () => {
