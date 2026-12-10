@@ -78,8 +78,15 @@ and `config.json`. CORS, a rate limit and the log level of the API have no setti
 
 ```sh
 docker compose build
-docker compose up -d
+docker compose up -d --wait --wait-timeout 120
+```
+
+`--wait` waits until every service runs and `fastapi-server` passes its healthcheck: a request
+to `/openapi.json`. When the command fails, read the log of the API:
+
+```sh
 docker compose ps
+docker compose logs --tail=100 fastapi-server
 ```
 
 The API container starts `fastapi dev`, which watches the files and reloads. To run the API
@@ -116,36 +123,67 @@ nftables rule as in FIREWALL.md, and let only the proxy reach port 4000.
 ## The node database
 
 The data is in the Docker volume `ome_pgdata` (`<project>_ome_pgdata` in `docker volume ls`).
-Make a backup with `pg_dump` in the container:
+
+### Make a backup
 
 ```sh
-docker compose exec -T ome-db pg_dump -U ome -d ome -Fc > ome-$(date +%F).dump
+dump="ome-$(date +%F-%H%M).dump"
+docker compose exec -T ome-db pg_dump -U ome -d ome -Fc > "$dump" \
+  && docker compose exec -T ome-db pg_restore -l < "$dump" > /dev/null \
+  && echo "Backup OK: $dump"
 ```
 
-Restore it into the database of the node:
+`pg_restore -l` reads the table of contents of the dump, so an empty or broken file fails
+there. Only trust a backup when the command prints `Backup OK`. Keep a copy of the backups on
+another machine.
+
+### Restore a backup
+
+A restore replaces all data of the node database: the saved cards and the subscriptions. Stop
+the API, make the database again, restore the dump in one transaction and start the API:
 
 ```sh
-docker compose exec -T ome-db pg_restore -U ome -d ome --clean --if-exists < ome-2026-12-10.dump
+dump=ome-2026-12-10-0300.dump
+docker compose stop fastapi-server \
+  && docker compose exec -T ome-db dropdb -U ome --if-exists ome \
+  && docker compose exec -T ome-db createdb -U ome ome \
+  && docker compose exec -T ome-db pg_restore -U ome -d ome --single-transaction --exit-on-error < "$dump" \
+  && docker compose up -d --wait --wait-timeout 120 fastapi-server
 ```
 
-Keep a copy of the backups on another machine.
+When a step fails, the next ones do not run. If `pg_restore` fails, the database stays empty
+and the API stays stopped: restore another dump.
 
 ## Update the node
 
+Make a backup first. The update only goes on when the backup is good:
+
 ```sh
-docker compose exec -T ome-db pg_dump -U ome -d ome -Fc > ome-before-update.dump
-git pull
-docker compose build
-docker compose up -d
-docker compose restart fastapi-server
+dump="ome-before-update-$(date +%F-%H%M).dump"
+docker compose exec -T ome-db pg_dump -U ome -d ome -Fc > "$dump" \
+  && docker compose exec -T ome-db pg_restore -l < "$dump" > /dev/null \
+  && git pull \
+  && docker compose build \
+  && docker compose up -d \
+  && docker compose restart fastapi-server \
+  && docker compose up -d --wait --wait-timeout 120
 ```
 
 `docker compose up -d` starts again every service whose image or settings changed. The code of
 the API comes from the checkout, not from its image, so `up -d` does not start `fastapi-server`
 again when only the code changed. `fastapi dev` reloads by itself, but with the `fastapi run`
-override nothing reloads, so restart it. When FastAPI starts, it applies the files in `server/migrations/` that the database does not have yet, in one
-transaction: a failing file leaves the database as it was, and FastAPI does not start. See
-[server/migrations/README.md](server/migrations/README.md).
+override nothing reloads, so the update restarts it.
+
+When FastAPI starts, it applies the files in `server/migrations/` that the database does not
+have yet, in one transaction: a failing file leaves the database as it was. The API then does
+not answer. Under `fastapi dev` its container stays up, under `fastapi run` it stops. Either
+way the last command fails, and the log of the API shows the error:
+
+```sh
+docker compose logs --tail=100 fastapi-server
+```
+
+See [server/migrations/README.md](server/migrations/README.md).
 
 After a change in `config.json`, a restart is enough: `docker compose restart`.
 
