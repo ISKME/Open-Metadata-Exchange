@@ -70,10 +70,16 @@ A plain `uv run pytest` skips the peering tests.
 * **Docker.** `tests/test_frontend_nginx.py` starts nginx with the config of the frontend image,
   and is skipped without Docker.
 
-Most tests need nothing of this. For example, these run on the host with `.venv`:
+Most tests need nothing of this. For example, these run on the host with `.venv` alone:
 
 ```bash
-uv run pytest tests/test_frontend_nginx.py tests/test_dspace_save.py tests/test_schemas.py
+uv run pytest tests/test_dspace_save.py tests/test_schemas.py tests/test_oai_pmh.py
+```
+
+`tests/test_frontend_nginx.py` also runs on the host, with Docker:
+
+```bash
+uv run pytest tests/test_frontend_nginx.py
 ```
 
 ### All tests on your own machine

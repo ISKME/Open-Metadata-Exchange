@@ -159,7 +159,9 @@ with a page `/ome`, a link "OME" in its menu, and loads `ome.js` through its the
 
 ## DSpace test repository (development only)
 
-A local DSpace 10.1 to test OME against. It only starts with the profile `dev`.
+A local DSpace to test OME against. It only starts with the profile `dev`. Its version is
+`DSPACE_VER`, by default `dspace-10.1` (`docker-compose.yml` and `.env.example`): OME is tested
+against DSpace 10.1.
 It needs about 2 GB of free Docker memory and port 8080. Put the DSpace variables from
 `.env.example` in `.env` before the first start.
 

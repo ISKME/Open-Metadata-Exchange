@@ -22,8 +22,7 @@ A node is the four services of `docker-compose.yml` that start without a profile
 The services `dspace`, `dspace-db` and `dspace-solr` (profile `dev`) are a DSpace to test
 with. A production node uses the DSpace of the library instead.
 
-There is no compose file for production yet. You run the node from a checkout of this
-repository with `docker-compose.yml`, and you build the images on the server: this repository
+You run the node from a checkout of this repository with `docker-compose.yml`, and you build the images on the server: this repository
 has no workflow that publishes images. The image of `fastapi-server` holds no code. `docker-compose.yml`
 mounts `server/`, `static/` and `templates/` from the checkout.
 
@@ -35,8 +34,9 @@ mounts `server/`, `static/` and `templates/` from the checkout.
   [HTTPS](#https).
 - `config.json` and `ome_db_password` next to `docker-compose.yml`, see
   [INSTALL.md](INSTALL.md).
-- Your DSpace, with its REST API, OAI-PMH and SWORD v2 on. OME is tested against
-  DSpace 10.1.
+- Your DSpace, with its REST API, OAI-PMH and SWORD v2 on. See
+  [the DSpace test repository](INSTALL.md#dspace-test-repository-development-only) for the
+  version that OME is tested against.
 - [uv](https://docs.astral.sh/uv/) on the server, to run `publish_collection.py`.
 
 ## The settings
@@ -71,8 +71,8 @@ INN reads `organization`, `hostname`, `peers`, `nntp_user`, `nntp_debug_user`,
 
 The variables in `.env` next to `docker-compose.yml` (`DSPACE_HOST`, `DSPACE_VER` and the other
 `DSPACE_*`) are only for the test DSpace of the profile `dev` and for the scripts in
-`scripts/`. The API container does not read `.env`. CORS, a rate limit and the log level of
-the API have no setting.
+`scripts/`. The API container does not read that file: it renders its own `.env` from `env.j2`
+and `config.json`. CORS, a rate limit and the log level of the API have no setting.
 
 ## Start the node
 
@@ -137,10 +137,13 @@ docker compose exec -T ome-db pg_dump -U ome -d ome -Fc > ome-before-update.dump
 git pull
 docker compose build
 docker compose up -d
+docker compose restart fastapi-server
 ```
 
-`docker compose up -d` starts again every service whose image or settings changed. When FastAPI
-starts, it applies the files in `server/migrations/` that the database does not have yet, in one
+`docker compose up -d` starts again every service whose image or settings changed. The code of
+the API comes from the checkout, not from its image, so `up -d` does not start `fastapi-server`
+again when only the code changed. `fastapi dev` reloads by itself, but with the `fastapi run`
+override nothing reloads, so restart it. When FastAPI starts, it applies the files in `server/migrations/` that the database does not have yet, in one
 transaction: a failing file leaves the database as it was, and FastAPI does not start. See
 [server/migrations/README.md](server/migrations/README.md).
 
@@ -193,7 +196,8 @@ adds it to the source of the DSpace UI (dspace-angular) and builds it:
 - `ome-page.component.ts`: the page `/ome`, with the element that OME starts in.
 - `ome.menu.ts`: the link "OME" in the menu.
 - `add-ome.mjs`: adds the route, the menu link and its label to the source. It stops with an
-  error when it does not find the lines it expects. It is tested with DSpace 10.1.
+  error when it does not find the lines it expects. It is tested with the version of
+  [the DSpace test repository](INSTALL.md#dspace-test-repository-development-only).
 - `config.prod.yml`: loads `ome.js` from the node through the theme.
 
 If you run the DSpace UI as DSpace ships it, build this image with the version of your DSpace,
@@ -226,7 +230,7 @@ your theme with the address of your node.
 - **HTTPS links from FastAPI.** Behind an HTTPS proxy the links on the pages of FastAPI, such
   as `/channels`, start with `http://`. nginx in `imls-react` sends
   `X-Forwarded-Proto: $scheme`, which is `http`, and uvicorn only trusts forwarded headers from
-  `127.0.0.1` and `::1`. It would need nginx to pass on the `X-Forwarded-Proto` of the proxy, and FastAPI
-  to run with `--forwarded-allow-ips` set to the address of nginx.
+  `127.0.0.1` and `::1`. It would need nginx to pass on the `X-Forwarded-Proto` of the proxy,
+  and FastAPI to run with `--forwarded-allow-ips` set to the address of nginx.
 - **Not tested:** a node behind HTTPS, and the DSpace UI image against another version than
-  DSpace 10.1.
+  the one of [the DSpace test repository](INSTALL.md#dspace-test-repository-development-only).

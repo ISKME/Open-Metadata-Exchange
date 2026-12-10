@@ -76,12 +76,13 @@ npm run lighthouse
 Playwright has these projects (`playwright.config.ts`):
 
 - `desktop` and `phone` (Pixel 7): the flows of every page.
-- `quality`: each rebuilt page in each of its states at 320, 768 and 1024 px, with axe.
+- `quality`: each page in each of its states at 320, 768 and 1024 px, with axe.
 - `node`: the build under `/imls/`, as the node serves it.
 - `cms`: a page of an example library on another origin loads `ome.js`, with a strict CSP.
 - `dspace`: OME in the real DSpace UI. It only runs with `E2E_DSPACE_URL`.
 
-Apart from `dspace`, the tests need no node: they play the API answers from the HAR recordings in `e2e/har/`.
+Apart from `dspace`, the tests need no node: they play the API answers from the HAR
+recordings in `e2e/har/`.
 [e2e/README.md](e2e/README.md) explains the tests and how to record the answers again. The
 Lighthouse reports go to `lighthouse/`.
 
@@ -93,9 +94,9 @@ npm run build:prod
 
 Vite writes the build to `build/`: `index.html`, `ome.js` and the other files in `assets/` with
 a hash in their name. The code every page needs is split into a few files (`react`, `vendor`,
-`app`). Home, Search and the page for an unknown path are in that code. The code of every other
-page is in a file that loads when the page opens. Some pages share a file, such as the
-accessibility and privacy statements. The source maps are built but not linked from the
+`app`). A page that the router in `src/app/router.tsx` loads with `lazy` gets a file that loads
+when the page opens, and pages that share code may share that file. The groups of files are
+in `vite.config.ts`. The source maps are built but not linked from the
 code.
 
 The build expects to be served under `/static/`. `Dockerfile-fe` copies it into nginx under

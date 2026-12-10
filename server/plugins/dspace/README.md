@@ -100,6 +100,4 @@ server/plugins/dspace
 ├── plugin.py
 ├── publish_collection.py
 └── save.py
-
-1 directory, 10 files
 ```
