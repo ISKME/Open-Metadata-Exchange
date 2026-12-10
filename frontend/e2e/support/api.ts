@@ -41,11 +41,12 @@ export async function neverAnswerApi(page: Page): Promise<void> {
   await page.route(ANY_API, () => {});
 }
 
-// Returns a function that gives the body the page sent with its last save
+type LastSaveBody = () => unknown;
+
 export async function answerSave(
   page: Page,
   { channel = '*', answer = { status: 200, json: SAVED } }: { channel?: string; answer?: Answer } = {},
-): Promise<() => unknown> {
+): Promise<LastSaveBody> {
   let body: unknown;
   await page.route(`**/api/channel/${channel}/save`, async (route) => {
     body = route.request().postDataJSON();
