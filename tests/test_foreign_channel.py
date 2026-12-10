@@ -89,7 +89,7 @@ def test_the_channel_resources_show_the_newsgroup_name(url: str) -> None:
     assert response.status_code == HTTPStatus.OK
     items = response.json()["resources"]["items"]
     assert [(item["site"], item["channel"]) for item in items] == [(FOREIGN, FOREIGN)]
-    assert items[0]["thumbnail"] == ""
+    assert items[0]["thumbnail"] is None
 
 
 @pytest.mark.usefixtures("foreign_group_on_inn")
