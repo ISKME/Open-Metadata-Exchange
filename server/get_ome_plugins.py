@@ -8,6 +8,7 @@ or newsgroups of each class that is a subclass of OMEPlugin.
 import functools
 import importlib.util
 import inspect
+import logging
 import os
 from collections.abc import Iterator
 from pathlib import Path
@@ -18,23 +19,35 @@ here = Path(__file__).parent
 plugins_dir = here.parent / "server" / "plugins"
 GENERIC_PLUGIN = "server.plugins.ome_plugin.OMEPlugin"
 
+logger = logging.getLogger(__name__)
+
 
 class PluginLoadError(RuntimeError):
     """CMS_PLUGIN names a plugin class that this node cannot load."""
 
 
-def _load_plugin(dotted_name: str) -> OMEPlugin:
+def _plugin_class(dotted_name: str) -> type[OMEPlugin]:
     module_name, _, class_name = dotted_name.rpartition(".")
     try:
-        plugin_class = getattr(importlib.import_module(module_name), class_name)
-        return plugin_class()
+        found = getattr(importlib.import_module(module_name), class_name)
     except (ImportError, AttributeError, ValueError) as error:
         msg = f"CMS_PLUGIN={dotted_name} cannot be loaded: {error}"
         raise PluginLoadError(msg) from error
+    if not (inspect.isclass(found) and issubclass(found, OMEPlugin)):
+        msg = f"CMS_PLUGIN={dotted_name} is not a subclass of OMEPlugin"
+        raise PluginLoadError(msg)
+    return found
 
 
 def load_plugin() -> OMEPlugin:
-    return _load_plugin(os.getenv("CMS_PLUGIN") or GENERIC_PLUGIN)
+    dotted_name = os.getenv("CMS_PLUGIN")
+    if not dotted_name:
+        logger.warning(
+            "CMS_PLUGIN is not set: this node runs the generic plugin "
+            "and has no own channel"
+        )
+        dotted_name = GENERIC_PLUGIN
+    return _plugin_class(dotted_name)()
 
 
 def get_ome_plugins_from_path(file_path: Path) -> Iterator[type[OMEPlugin]]:
