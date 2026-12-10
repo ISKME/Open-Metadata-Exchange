@@ -37,6 +37,8 @@ imports from the layers below it.
 - Data comes through a query hook of a feature or entity. Only `src/api` talks to the network (with
   `fetch`). ESLint blocks `fetch` and the other network globals elsewhere.
 - The types of the API are generated from the OpenAPI of the node: `npm run api:types`.
+- The state of a page that a link must keep (search, filters, sort, page) lives in its URL. Read and
+  write it with `useUrlState`, with a parser and a path from `shared/config/routes`.
 
 ## Code style
 
@@ -71,7 +73,9 @@ The target is WCAG 2.2 level AA, see the accessibility statement on `/accessibil
 - Every control works with a keyboard and has a visible focus ring (`focusRing` in the theme).
 - An icon without text has a name for a screen reader. A decorative image has `alt=""`.
 - Motion follows `prefers-reduced-motion`.
-- Loading, empty and error states are part of every page, with a way to retry.
+- Loading, empty and error states are part of every page, with a way to retry. A list query shows
+  them with `QueryStates`, and the count of a list is a `StatusLine` that takes the focus after a
+  change.
 
 ## Tests
 
@@ -85,3 +89,5 @@ The target is WCAG 2.2 level AA, see the accessibility statement on `/accessibil
 - **Performance:** Lighthouse CI against a budget of LCP under 2.5 s, CLS under 0.1 and total
   blocking time under 200 ms (`npm run lighthouse`).
 - Changed behaviour gets a test in the same pull request.
+- Unit tests share their helpers in `shared/testing` (`renderRoutes`, `mockQuery`, `mockApi`), and
+  the end-to-end tests in `e2e/support`.
