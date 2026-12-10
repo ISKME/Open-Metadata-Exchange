@@ -12,7 +12,7 @@ import {
   libraryPath,
   myLibraryPath,
   type SearchState,
-} from './routes';
+} from '.';
 
 describe('newPathForOldRoute', () => {
   test.each([
