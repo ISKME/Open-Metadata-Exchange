@@ -20,6 +20,35 @@ const NETWORK_GLOBALS = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'].
   name,
   message: 'Use the query hooks of a feature, only src/api talks to the network.',
 }));
+const IMPORT_WITH_ALIAS = {
+  group: ['app/*', 'shared/*', 'pages/*', 'widgets/*', 'features/*', 'entities/*'],
+  message: 'Import with @/.',
+};
+// From the top layer down, see the layers in STYLEGUIDE.md
+const LAYERS = ['app', 'pages', 'widgets', 'features', 'entities', 'shared', 'api'];
+// The segments of app, shared and api may use each other, the slices of the other layers may not
+const SEGMENTED = new Set(['app', 'shared', 'api']);
+const layerRules = LAYERS.slice(1).map((layer, index) => {
+  const closed = LAYERS.slice(0, SEGMENTED.has(layer) ? index + 1 : index + 2);
+  return {
+    files: [`src/${layer}/**/*.{ts,tsx}`],
+    ignores: ['src/**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            IMPORT_WITH_ALIAS,
+            {
+              group: closed.flatMap((above) => [`@/${above}`, `@/${above}/**`]),
+              message: `A module in ${layer} only imports from the layers below it.`,
+            },
+          ],
+        },
+      ],
+    },
+  };
+});
 const NO_COLOUR = {
   selector: 'Literal[value=/^#[0-9a-fA-F]{3,8}$|^rgba?\\(/]',
   message: 'Colours come from src/shared/theme/tokens.ts.',
@@ -59,21 +88,12 @@ export default defineConfig([
           alphabetize: { order: 'asc', caseInsensitive: true },
         },
       ],
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['app/*', 'shared/*', 'pages/*', 'widgets/*', 'features/*', 'entities/*'],
-              message: 'Import with @/.',
-            },
-          ],
-        },
-      ],
+      'no-restricted-imports': ['error', { patterns: [IMPORT_WITH_ALIAS] }],
       'no-restricted-globals': ['error', ...NETWORK_GLOBALS],
       'no-restricted-syntax': ['error', NO_STYLE_PROP, NO_COLOUR],
     },
   },
+  ...layerRules,
   {
     // Constants that Vite defines keep the __NAME__ form
     files: ['src/globals.d.ts'],

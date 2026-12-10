@@ -19,7 +19,8 @@ them are checked by a tool. The end-to-end tests run on every pull request that 
 ## Layers
 
 The code in `src/` follows [Feature-Sliced Design](https://feature-sliced.design/). A layer only
-imports from the layers below it.
+imports from the layers below it, and a slice (one page, widget, feature or entity) does not import
+another slice of its own layer. ESLint checks both outside the tests.
 
 | Layer      | Holds                                                | Example                                              |
 | ---------- | ---------------------------------------------------- | ---------------------------------------------------- |
