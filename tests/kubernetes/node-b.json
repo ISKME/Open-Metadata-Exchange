@@ -8,9 +8,7 @@
     "peers": [
         {
             "name": "k8s-a",
-            "dns_name": "inn.ome-a.svc.cluster.local",
-            "port": 119,
-            "incoming_ip": "inn.ome-a.svc.cluster.local"
+            "dns_name": "inn.ome-a.svc.cluster.local"
         }
     ],
     "nntp_user": {

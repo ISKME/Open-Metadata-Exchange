@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OME node configuration (config.json)",
+  "$comment": "Checked by check_config.py when the NNTP and API containers start. The description of a field is shown to the administrator when its value is wrong. Other top-level blocks are allowed: plugins have their own.",
+  "description": "It must start with { and end with }, as in config.json.example.",
+  "type": "object",
+  "required": ["organization", "hostname", "peers", "nntp_user", "nntp_debug_user"],
+  "properties": {
+    "schema_version": {
+      "description": "Version of this file format: 1. Optional.",
+      "const": 1
+    },
+    "organization": {
+      "description": "The name of your organization, without double quotes or line breaks.",
+      "type": "string",
+      "pattern": "^[^\"\\u0000-\\u001f]+(?![\\s\\S])"
+    },
+    "hostname": {
+      "description": "The public DNS name of this node, such as ome.acme.example.",
+      "$ref": "#/$defs/host"
+    },
+    "peers": {
+      "description": "A list of peers, between [ and ]. Use [] while you have no peers yet.",
+      "type": "array",
+      "items": {
+        "description": "A peer, between { and }, with at least a name and a dns_name.",
+        "type": "object",
+        "required": ["name", "dns_name"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "A short name for the peer, in one word: letters, digits, '-', '_' or '.'. Not ME: INN uses that for itself.",
+            "type": "string",
+            "not": { "const": "ME" },
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(?![\\s\\S])"
+          },
+          "dns_name": {
+            "description": "The DNS name of the peer, such as ome.widget.example.",
+            "$ref": "#/$defs/host"
+          },
+          "port": {
+            "description": "The port on which the peer is reached: a number from 1 to 65535, without quotes. Optional, 119 by default.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "incoming_ip": {
+            "description": "The IP address the peer connects from, only when it is not the address behind its dns_name. Leave it out otherwise.",
+            "anyOf": [{ "format": "ipv4" }, { "format": "ipv6" }],
+            "type": "string"
+          }
+        }
+      }
+    },
+    "nntp_user": {
+      "description": "The user with which the API logs in to INN: a username and a password.",
+      "$ref": "#/$defs/user"
+    },
+    "nntp_debug_user": {
+      "description": "A user to read INN with a newsreader: a username and a password.",
+      "$ref": "#/$defs/user"
+    },
+    "cms_plugin": {
+      "description": "The Python class of the plugin for your CMS. Leave it out without a CMS.",
+      "type": "string"
+    },
+    "innfeed": {
+      "description": "How innfeed retries a peer, between { and }. Optional, see INSTALL.md.",
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "host": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(?![\\s\\S])"
+    },
+    "user": {
+      "type": "object",
+      "required": ["username", "password"],
+      "properties": {
+        "username": {
+          "description": "One word: letters, digits, '-', '_' or '.'.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]+(?![\\s\\S])"
+        },
+        "password": {
+          "description": "Not empty, on one line. Make one with: openssl rand -hex 20",
+          "type": "string",
+          "pattern": "^[^\\r\\n]+(?![\\s\\S])"
+        }
+      }
+    }
+  }
+}

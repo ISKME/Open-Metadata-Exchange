@@ -8,9 +8,7 @@
     "peers": [
 	{
 	    "name": "node-a",
-	    "dns_name": "node-a",
-	    "port": 119,
-	    "incoming_ip": "172.30.0.11"
+	    "dns_name": "node-a"
 	}
     ],
 

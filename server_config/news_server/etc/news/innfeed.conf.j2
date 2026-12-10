@@ -95,7 +95,7 @@ streaming:                false
 {% for peer in peers %}
 peer {{ peer.name }} {
      ip-name: {{ peer.dns_name }}
-     port-number: {{ peer.port }}
+     port-number: {{ peer.port | default(119) }}
 }
 {% endfor %}
 

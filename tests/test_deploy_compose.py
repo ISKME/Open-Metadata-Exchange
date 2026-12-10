@@ -80,6 +80,17 @@ def test_api_runs_in_production_mode_and_is_not_published() -> None:
     assert not api.get("ports"), "the API must only be reachable through the frontend"
 
 
+def test_peers_reach_port_119_on_ipv4_only() -> None:
+    # Peers send articles to port 119 (INSTALL.md), and the nftables rule of
+    # FIREWALL.md only sees IPv4: on IPv6, Docker would pass the traffic past it.
+    (port,) = compose_config()["services"]["nntp-server"]["ports"]
+    assert (port["host_ip"], str(port["published"]), port["target"]) == (
+        "0.0.0.0",  # noqa: S104 - IPv4 only, on purpose
+        "119",
+        119,
+    )
+
+
 def test_watchtower_only_with_the_autoupdate_profile() -> None:
     services = compose_config("--profile", "autoupdate")["services"]
     assert "watchtower" in services

@@ -10,7 +10,7 @@
 # flags=-v 0 -p 80
 # ignore_file=actsync.ign
 
-host=nntp.ome.internetarchive.org
+host=ome.acme.example
 protocol=nntp
 flags=-v 0 -p 80
 ignore_file=actsync.ign

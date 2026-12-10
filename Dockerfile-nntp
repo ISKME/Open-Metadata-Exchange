@@ -1,7 +1,10 @@
 FROM debian:stable
 
+# python3-jinja2: render_config.py renders the INN config from config.json at every start.
+# python3-jsonschema: check_config.py checks config.json first.
 RUN apt-get update && apt-get install --yes --no-install-recommends \
-	busybox-syslogd inn2 j2cli netcat-traditional openssl tini
+	busybox-syslogd inn2 netcat-traditional openssl python3 python3-jinja2 \
+	python3-jsonschema tini
 
 # INN logs through syslog: send every message to the output of the container (docker logs).
 COPY ./server_config/news_server/etc/syslog.conf /etc/syslog.conf
@@ -10,8 +13,7 @@ COPY ./server_config/news_server/docker-entrypoint.sh /docker-entrypoint.sh
 
 # Templates are rendered at container start from the mounted config.json
 # (see docker-entrypoint.sh), so no credentials end up in the image.
-COPY ./tools/docker_tools/j2_related/templatize.sh /tmp/templatize.sh
-COPY ./tools/docker_tools/j2_related/j2_filters.py /tmp/j2_filters.py
+COPY ./tools/docker_tools/j2_related/render_config.py ./tools/docker_tools/j2_related/check_config.py ./config.schema.json /usr/local/lib/ome/
 
 COPY ./server_config/news_server/etc/news/* /etc/news/
 # Group news: INN runs as news, and Debian keeps the files that can hold passwords at 640.

@@ -21,6 +21,7 @@ pytestmark = [
 ]
 
 TEMPLATE = "/etc/news/innfeed.conf.j2"  # Kept next to the rendered file in the image
+RENDER_CONFIG = "/usr/local/lib/ome/render_config.py"  # Renders the templates at start
 CONFIG_EXAMPLE = Path(__file__).parents[2] / "config.json.example"  # Has no "innfeed"
 NODE_A_CONFIG = Path(__file__).parent / "node-a.json"
 IMAGE = "ome-nntp:peering-test"  # Built by the fixture, see compose.yaml
@@ -48,10 +49,10 @@ def test_reconnect_times_from_config(peering_nodes: PeeringNodes) -> None:
 def test_reconnect_times_default(peering_nodes: PeeringNodes) -> None:
     """Without "innfeed" in config.json, the template keeps INN's defaults.
 
-    Rendered inside the node, with the same j2 as the entrypoint uses.
+    Rendered inside the node, with the same script as the entrypoint uses.
     """
     conf = peering_nodes.exec(
-        "node-a", "j2", "--format=json", TEMPLATE,
+        "node-a", "python3", RENDER_CONFIG, "/dev/stdin", TEMPLATE, "--stdout",
         input_text=CONFIG_EXAMPLE.read_text(),
     ).stdout  # fmt: skip
     assert reconnect_times(conf) == {
