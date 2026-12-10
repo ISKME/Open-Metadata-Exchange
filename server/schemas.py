@@ -206,7 +206,6 @@ class ResourceDetailData(BaseModel):
     license_types: list[str]
     license_bucket_title: str
     visits: int
-    collections: list[str]
     subjects: list[str] = []
     messageId: str
     savedUrl: SavedUrl = None
@@ -253,7 +252,6 @@ class ResourcePageData(BaseModel):
     languages: list[str] = []
     materialTypes: list[str] = []
     mediaFormats: list[str] = []
-    collections_titles: list[str] = []
     createDate: datetime | None = None
     updateDate: datetime | None = None
     license_title: str = ""

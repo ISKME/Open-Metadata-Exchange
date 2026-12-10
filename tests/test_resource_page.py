@@ -59,7 +59,6 @@ def test_the_page_reads_the_card_in_metadata_json() -> None:
     assert resource.authors == ["Doe, Jane"]
     assert resource.micrositeResourceURL == CARD.source_url
     assert resource.license_title == "CC-BY-4.0"
-    assert resource.collections_titles == [CHANNEL]
 
 
 def test_a_post_without_a_card_uses_its_subject_and_body() -> None:
@@ -108,6 +107,15 @@ def test_the_cards_of_a_channel_carry_update_date_for_the_frontend() -> None:
     details = utils.post_to_details(a_post(metadata_json(CARD))).model_dump(mode="json")
     assert details["updateDate"] == "2026-11-21T00:00:00Z"
     assert "updatedDate" not in details
+
+
+def test_the_cards_carry_their_channel_once_without_oerx_collections() -> None:
+    post = a_post(metadata_json(CARD))
+    details = utils.post_to_details(post).model_dump()
+    page = utils.post_to_page(post).resource.model_dump()
+    assert "collections" not in details
+    assert "collections_titles" not in page
+    assert details["channel"] == page["channel"] == CHANNEL
 
 
 @pytest.fixture

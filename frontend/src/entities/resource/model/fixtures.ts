@@ -23,7 +23,6 @@ export const biology: Resource = {
   license_types: [],
   license_bucket_title: '',
   visits: 0,
-  collections: [],
   subjects: ['Biology'],
   messageId: '<biology-2e@openstax.test>',
 };
@@ -70,7 +69,6 @@ export const biologyPage: Schemas['ResourcePageResponse'] = {
     languages: ['en'],
     materialTypes: [],
     mediaFormats: [],
-    collections_titles: [],
     createDate: '2026-12-01T10:00:00Z',
     updateDate: null,
     license_title: 'CC-BY-4.0',

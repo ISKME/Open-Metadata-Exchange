@@ -254,7 +254,6 @@ def post_to_details(post: Post) -> ResourceDetailData:
         license_types=["read-the-fine-print", "educational-use-permitted"],
         license_bucket_title="Read the Fine Print",
         visits=22,
-        collections=post.channels,
         subjects=subjects_of(post),
         messageId=post.message_id,
     )
@@ -703,7 +702,6 @@ def post_to_page(post: Post) -> ResourcePageResponse:
             abstract=card.description,
             authors=card.authors,
             generalSubjects=card.subject_tags,
-            collections_titles=[channel],
             # A card without a date would show "Jan 01 1970" on the page
             createDate=card.creation_date or post.date,
             updateDate=card.last_modified_date or post.date,

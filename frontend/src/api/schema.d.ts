@@ -566,8 +566,6 @@ export interface components {
             license_bucket_title: string;
             /** Visits */
             visits: number;
-            /** Collections */
-            collections: string[];
             /**
              * Subjects
              * @default []
@@ -626,11 +624,6 @@ export interface components {
              * @default []
              */
             mediaFormats: string[];
-            /**
-             * Collections Titles
-             * @default []
-             */
-            collections_titles: string[];
             /** Createdate */
             createDate?: string | null;
             /** Updatedate */
