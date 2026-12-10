@@ -63,10 +63,16 @@ function toApiError(error: unknown): ApiError {
 const IMAGE_FIELDS = new Set(['thumbnail', 'logo']);
 
 // Empty for a path that leaves the folder of the node, such as /\host/x or /../x. A browser would
-// load /\host/x from another site, so such a path must not stay as it came. Empty and not null,
-// because the schema types thumbnail as a string.
+// load /\host/x from another site, so such a path must not stay as it came. Empty also for a path
+// that is no URL, such as /http://a b, because one broken image must not fail the whole answer.
+// Empty and not null, because the schema types thumbnail as a string.
 function onNode(path: string, nodeUrl: URL): string {
-  const url = new URL(path.slice(1), nodeUrl);
+  let url: URL;
+  try {
+    url = new URL(path.slice(1), nodeUrl);
+  } catch {
+    return '';
+  }
   return url.href.startsWith(nodeUrl.href) ? url.href : '';
 }
 

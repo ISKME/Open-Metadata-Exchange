@@ -213,6 +213,11 @@ describe('imagesFromNode', () => {
     expect(imagesFromNode(data, ome)).toEqual({ logo: '', thumbnail: '' });
   });
 
+  test('drops a path that is no URL instead of failing the whole answer', () => {
+    const data = { items: [{ logo: '/http://a b', thumbnail: '/api/b.png' }] };
+    expect(imagesFromNode(data, node)).toEqual({ items: [{ logo: '', thumbnail: 'https://node.example/api/b.png' }] });
+  });
+
   test('leaves full and protocol-relative URLs alone', () => {
     const data = { logo: 'https://cdn.example/a.svg', thumbnail: '//cdn.example/b.png' };
     expect(imagesFromNode(data, node)).toEqual(data);
