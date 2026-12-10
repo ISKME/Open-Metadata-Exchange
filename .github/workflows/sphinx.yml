@@ -1,7 +1,9 @@
 name: sphinx
 
 on:
-  # Builds on every pull request, so a broken docs build shows before the merge.
+  # Builds on every pull request. A warning on a Markdown page fails the build, so a broken
+  # link or page shows before the merge. The API pages that autoapi makes from the Python code
+  # still have warnings, so those are allowed for now.
   # deploy_docs never runs for a pull request, only for a push to "main" or a manual run.
   push:
     branches: [ "main" ]
@@ -36,7 +38,13 @@ jobs:
       # - run: sphinx-apidoc -f -o docs src  # Todo: Add demo code
       # - run: shopt -s globstar && rst2myst convert docs/**/*.rst
       - run: uv sync --group docs
-      - run: uv run sphinx-build -c docs . docs/_build/html
+      - run: |
+          uv run sphinx-build -c docs . docs/_build/html 2> sphinx-warnings.log || { cat sphinx-warnings.log; exit 1; }
+          cat sphinx-warnings.log
+          if grep -E '\.md(:[0-9]+)?: (WARNING|ERROR)' sphinx-warnings.log; then
+            echo "::error::A Markdown page has a docs warning, see the lines above"
+            exit 1
+          fi
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: docs/_build/html
