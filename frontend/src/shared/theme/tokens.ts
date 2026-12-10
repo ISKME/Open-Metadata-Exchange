@@ -18,7 +18,8 @@ export const color = {
   dangerTint: '#fdecea',
 } as const;
 
-// Background and text of the channel tiles. The slug of a channel picks one, so a channel keeps its colour.
+// Background and text of the channel tiles. tileOf picks one by the slug of a channel, so adding,
+// removing or reordering an entry changes the colour of existing channels.
 export const tile = [
   { bg: '#e8f3ec', fg: '#175236' },
   { bg: '#e8effd', fg: '#1e3a8a' },

@@ -1,4 +1,4 @@
-// AbortSignal.any is missing before Safari 17.4, which the build target still supports.
+// Safari before 17.4 has no AbortSignal.any, and the default build target of Vite includes those versions.
 export function eitherSignal(first: AbortSignal, second: AbortSignal): AbortSignal {
   if (typeof AbortSignal.any === 'function') return AbortSignal.any([first, second]);
   const controller = new AbortController();
