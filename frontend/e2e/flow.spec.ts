@@ -158,6 +158,8 @@ test.describe('Old Browse URLs', () => {
   test('/channels with a query opens Search', async ({ page }) => {
     await page.goto('/channels?f.search=biology');
     await expect(page).toHaveURL('/search?q=biology');
+    await expect(page.getByRole('heading', { level: 1, name: 'Search' })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Search resources on OME' })).toHaveValue('biology');
   });
 });
 

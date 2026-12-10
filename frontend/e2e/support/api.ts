@@ -33,7 +33,9 @@ export async function answerApi(page: Page, answer: Answer, url = ANY_API): Prom
   await page.route(url, (route) => route.fulfill(answer));
 }
 
-// Leaves every call open, so a page stays in its loading state
+// Leaves every call open, so a page stays in its loading state. The call never reaches the check
+// on unrecorded requests in fixtures.ts, so a test that uses this also no longer fails on a call
+// that is missing from the recordings.
 export async function neverAnswerApi(page: Page): Promise<void> {
   await page.route(ANY_API, () => {});
 }
