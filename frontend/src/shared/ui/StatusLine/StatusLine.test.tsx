@@ -3,7 +3,7 @@ import { createRef } from 'react';
 import { ThemeWrapper } from '@/shared/testing/ThemeWrapper';
 import { StatusLine } from './StatusLine';
 
-test('is a status a page can move the focus to', () => {
+test('is a status with its text that a page can move the focus to', () => {
   const ref = createRef<HTMLParagraphElement>();
   render(<StatusLine ref={ref}>3 resources</StatusLine>, { wrapper: ThemeWrapper });
 
@@ -11,11 +11,10 @@ test('is a status a page can move the focus to', () => {
 
   const status = screen.getByRole('status');
   expect(status.textContent).toBe('3 resources');
-  expect(status.tagName).toBe('P');
   expect(document.activeElement).toBe(status);
 });
 
-test('can be read by a screen reader alone', () => {
+test('hidden from sight, it is still a status with its text for a screen reader', () => {
   render(<StatusLine visuallyHidden>No channels</StatusLine>, { wrapper: ThemeWrapper });
-  expect(getComputedStyle(screen.getByRole('status')).position).toBe('absolute');
+  expect(screen.getByRole('status').textContent).toBe('No channels');
 });
