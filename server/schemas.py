@@ -167,23 +167,6 @@ SavedUrl = Annotated[
 ]
 
 
-class ResourceSummaryData(BaseModel):
-    id: int
-    name: str
-    abstract: str
-    isShared: bool
-    educationLevels: list[str]
-    micrositeName: str
-    micrositeSlug: str
-    channel: str
-    numAlerts: int
-    numResources: int
-    numSubscribers: int
-    subscribed: bool
-    thumbnail: str
-    updatedOn: datetime
-
-
 class ResourceDetailData(BaseModel):
     id: int
     channel: str
@@ -279,13 +262,6 @@ class ResponseCode(BaseModel):
     message: str
 
 
-class ResponseCodeExtended(ResponseCode):
-    tenant: str
-    request_schema: str
-    all_tenants: bool
-    shared_only: bool
-
-
 class FilterItem(BaseModel):
     name: str
     slug: str
@@ -320,15 +296,7 @@ class PaginationOptions(BaseModel):
     perPageOptions: list[int]
 
 
-class Collections(BaseModel):
-    items: list[ResourceSummaryData]
-    filters: list[Filter]
-    sortBy: str
-    sortByOptions: list[SortOption]
-    pagination: PaginationOptions
-
-
-class CollectionDetails(BaseModel):
+class ResourceList(BaseModel):
     items: list[ResourceDetailData]
     filters: list[Filter]
     sortBy: str
@@ -363,22 +331,8 @@ class ExploreSummary(BaseModel):
     clientInfo: ClientInfo
 
 
-class BrowseResponse(BaseModel):
-    collections: Collections
-    response: ResponseCodeExtended
-    userInfo: UserInfo
-    clientInfo: ClientInfo
-
-
-class ChannelSummaryResponse(BaseModel):
-    collection: ResourceSummaryData
-    response: ResponseCode
-    userInfo: UserInfo
-    clientInfo: ClientInfo
-
-
 class ChannelResourcesResponse(BaseModel):
-    resources: CollectionDetails
+    resources: ResourceList
     response: ResponseCode
     userInfo: UserInfo
     clientInfo: ClientInfo

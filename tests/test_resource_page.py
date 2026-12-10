@@ -94,10 +94,8 @@ def test_a_card_without_a_date_gets_the_date_of_the_post() -> None:
     assert resource.createDate == datetime(2026, 11, 21, tzinfo=UTC)
 
 
-def test_summary_and_details_carry_the_channel() -> None:
-    post = a_post(metadata_json(CARD))
-    assert utils.post_to_summary(post).channel == CHANNEL
-    details = utils.post_to_details(post)
+def test_details_carry_the_channel() -> None:
+    details = utils.post_to_details(a_post(metadata_json(CARD)))
     assert details.channel == CHANNEL
     assert details.detailURL == PAGE_URL
 

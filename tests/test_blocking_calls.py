@@ -11,13 +11,10 @@ from server import main, ome_node
 
 CHANNEL = "ome.odisee"
 ROUTES = [
-    ("/api/list", ome_node, "channels"),
     ("/channels", ome_node, "channels"),
     (f"/channel/{CHANNEL}", ome_node, "channel_summary"),
-    (f"/api/channel/{CHANNEL}", main, "get_channel_summary"),
-    (f"/api/imls/v2/collections/{CHANNEL}/0", main, "get_channel_summary"),
-    (f"/api/imls/v2/collections/{CHANNEL}/0/resources", main, "get_channel_resources"),
-    ("/api/imls/v2/collections/browse/", main, "browse_results"),
+    ("/api/imls/v2/explore-oer-exchange/", main, "explore_summary"),
+    (f"/api/imls/v2/resources/?channel={CHANNEL}", main, "search_resources"),
 ]
 
 

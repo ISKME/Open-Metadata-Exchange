@@ -1,4 +1,4 @@
-"""One bad article or one missing group must not break the browse routes."""
+"""One bad article or one missing group must not break Explore and search."""
 
 import logging
 from datetime import UTC, datetime, timedelta
@@ -86,6 +86,7 @@ def only_the_first_group_on_inn(monkeypatch: pytest.MonkeyPatch) -> str:
 
     monkeypatch.setattr(utils, "channel_summary", summary)
     monkeypatch.setattr(utils, "get_last_n_posts", last_posts)
+    monkeypatch.setattr(utils, "get_all_posts", last_posts)
     return first
 
 
@@ -98,17 +99,19 @@ def test_explore_skips_a_group_that_is_missing_on_inn(
     assert [channel["slug"] for channel in channels] == [only_the_first_group_on_inn]
 
 
-def test_browse_skips_a_group_that_is_missing_on_inn(
+def test_search_skips_a_group_that_is_missing_on_inn(
     only_the_first_group_on_inn: str,
 ) -> None:
-    response = client.get("/api/imls/v2/collections/browse/")
+    response = client.get("/api/imls/v2/resources/")
     assert response.status_code == HTTPStatus.OK
-    collections = response.json()["collections"]
-    assert [item["channel"] for item in collections["items"]] == [
+    resources = response.json()["resources"]
+    assert [item["channel"] for item in resources["items"]] == [
         only_the_first_group_on_inn
     ]
-    channel_filter = collections["filters"][0]["items"]
-    assert [item["slug"] for item in channel_filter] == [only_the_first_group_on_inn]
+    [channel_filter] = [f for f in resources["filters"] if f["keyword"] == "channel"]
+    assert [item["slug"] for item in channel_filter["items"]] == [
+        only_the_first_group_on_inn
+    ]
 
 
 LAST = 20  # the groups of the fake INN have the articles 1 to 20
@@ -290,23 +293,13 @@ def test_explore_skips_cancelled_and_unreadable_articles(
 
 @pytest.mark.parametrize("newest", NEWEST)
 @pytest.mark.thread_unsafe(reason="replaces ome_node.ClientContextManager and INN")
-def test_browse_skips_cancelled_and_unreadable_articles(
-    monkeypatch: pytest.MonkeyPatch, newest: list[Article | None]
-) -> None:
-    bad_newest_articles(monkeypatch, newest)
-    response = client.get("/api/imls/v2/collections/browse/", params={"per_page": 3})
-    assert response.status_code == HTTPStatus.OK
-    items = response.json()["collections"]["items"]
-    assert sorted(item["id"] for item in items) == sorted(newest_good(newest, 3))
-
-
-@pytest.mark.parametrize("newest", NEWEST)
-@pytest.mark.thread_unsafe(reason="replaces ome_node.ClientContextManager and INN")
-def test_channel_resources_skip_cancelled_and_unreadable_articles(
+def test_search_skips_cancelled_and_unreadable_articles(
     monkeypatch: pytest.MonkeyPatch, newest: list[Article | None]
 ) -> None:
     channel = bad_newest_articles(monkeypatch, newest)
-    response = client.get(f"/api/imls/v2/collections/{channel}/0/resources")
+    response = client.get(
+        "/api/imls/v2/resources/", params={"channel": channel, "per_page": 100}
+    )
     assert response.status_code == HTTPStatus.OK
     items = response.json()["resources"]["items"]
-    assert [item["id"] for item in items] == newest_good(newest, 10)
+    assert sorted(item["id"] for item in items) == sorted(newest_good(newest, LAST))

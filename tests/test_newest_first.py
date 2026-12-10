@@ -58,12 +58,6 @@ def three_channels(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.usefixtures("three_channels")
-def test_latest_articles_keeps_the_newest_of_all_channels() -> None:
-    dates = [post.date for post in utils.get_latest_articles(3)]
-    assert dates == [*ARTICLE_DATES["ome.new"], ARTICLE_DATES["ome.middle"][0]]
-
-
-@pytest.mark.usefixtures("three_channels")
 def test_active_channels_keeps_the_most_recently_active() -> None:
     slugs = [channel.slug for channel in utils.get_active_channels(2)]
     assert slugs == ["ome.new", "ome.middle"]

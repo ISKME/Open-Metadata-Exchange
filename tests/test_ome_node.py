@@ -167,18 +167,3 @@ def test_utils_get_channels(metadata: schemas.Metadata) -> None:
     assert plugin.site_name == "Collage Photos"
     assert plugin.librarian_contact == "info@iskme.org"
     assert plugin.logo
-
-
-def test_utils_get_channels_filters() -> None:
-    channels = list(utils.get_channels())
-    assert len(channels) == 18
-    slug, description, plugin = channels[0]
-    assert slug == "ome.collage_photos"
-    assert description == (
-        "Metadata from Collage Photos educational image collection "
-        "https://oercommons.org"
-    )
-    assert plugin.mimetypes == ("application/vnd.collage.photos+json",)
-    assert dict(plugin.newsgroups) == {"ome.collage_photos": description}
-    assert plugin.site_name == "Collage Photos"
-    assert plugin.librarian_contact == "info@iskme.org"

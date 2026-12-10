@@ -201,7 +201,7 @@ def get_last_n_posts(channel: str, num: int = 3) -> Iterator[Post]:
 
     A number without an article (423, for example after a cancel) and an article
     that cannot be read are skipped, so one bad article does not break Explore,
-    Browse and the channel page. It goes on down until it has `num` articles or
+    search and the channel page. It goes on down until it has `num` articles or
     reaches the first article of the group.
     """
     with ClientContextManager() as nntp_client:

@@ -63,7 +63,7 @@ Record when a test needs an answer the recordings do not have, or when the API c
 
 1. Start a node without cards and post them, from the repository root. The tests expect the ids
    1 and 2 in each seeded channel, so start from fresh volumes. Starting the news server also
-   pulls cards from the dev node: check that `/api/imls/v2/collections/browse/` (the `curl` below) lists no cards
+   pulls cards from the dev node: check that `/api/imls/v2/resources/` (the `curl` below) lists no cards
    before you post them.
 
    `docker compose down -v` also removes the volumes of your dev node: its INN articles and its
@@ -72,7 +72,7 @@ Record when a test needs an answer the recordings do not have, or when the API c
    ```sh
    docker compose down -v
    docker compose up -d nntp-server ome-db fastapi-server
-   curl -s http://localhost:5001/api/imls/v2/collections/browse/
+   curl -s http://localhost:5001/api/imls/v2/resources/
    API=$(docker compose ps -q fastapi-server)
    docker cp frontend/e2e/seed_cards.py $API:/app/seed_cards.py
    docker exec -e NNTP_SERVER=nntp-server -w /app $API uv run python seed_cards.py

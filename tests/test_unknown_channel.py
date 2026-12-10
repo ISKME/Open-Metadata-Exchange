@@ -1,4 +1,4 @@
-"""A channel that INN does not have gives 404 on the channel routes."""
+"""A channel that INN does not have cannot be subscribed to."""
 
 import re
 from http import HTTPStatus
@@ -9,16 +9,13 @@ from fastapi.testclient import TestClient
 
 from server import ome_node, utils
 from server.main import NEWSGROUP_NAME, NEWSGROUP_NAME_MAX_LENGTH, app
+from tests.test_card_mapping import client as database_client
+from tests.test_card_mapping import needs_database, node_with_database
 
 UNKNOWN = "ome.does-not-exist"
 LONGEST = "ome." + "a" * (NEWSGROUP_NAME_MAX_LENGTH - len("ome."))
-CHANNEL_ROUTES = {
-    "/api/channel/{name}": "/api/channel/{}",
-    "/api/imls/v2/collections/{channel}/{_id}": "/api/imls/v2/collections/{}/0",
-    "/api/imls/v2/collections/{channel}/{_id}/resources": (
-        "/api/imls/v2/collections/{}/0/resources"
-    ),
-}
+SUBSCRIBE = "/api/imls/v2/channels/{channel}/subscribe"
+CHANNEL_ROUTES = [SUBSCRIBE, "/api/imls/v2/channels/{channel}/unsubscribe"]
 client = TestClient(app)
 
 
@@ -34,20 +31,22 @@ def test_a_group_on_inn_gives_its_summary() -> None:
     assert ome_node.channel_summary("local.test").name == "local.test"
 
 
-@pytest.mark.parametrize("url", CHANNEL_ROUTES.values())
+@needs_database
+@pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
 @pytest.mark.parametrize("name", [UNKNOWN, LONGEST])
-def test_an_unknown_channel_gives_404(url: str, name: str) -> None:
-    response = client.get(url.format(name))
+def test_subscribing_to_an_unknown_channel_gives_404(name: str) -> None:
+    with node_with_database():
+        response = database_client().post(SUBSCRIBE.format(channel=name))
     assert response.status_code == HTTPStatus.NOT_FOUND
     assert response.json() == {"detail": f"Channel {name} not found"}
 
 
-@pytest.mark.parametrize("url", CHANNEL_ROUTES.values())
+@pytest.mark.parametrize("path", CHANNEL_ROUTES)
 @pytest.mark.parametrize(
     "name", ["ome..dspace", ".ome", "ome dspace", "ome.*", f"{LONGEST}a"]
 )
-def test_a_bad_name_gives_422(url: str, name: str) -> None:
-    response = client.get(url.format(name))
+def test_a_bad_name_gives_422(path: str, name: str) -> None:
+    response = client.post(path.format(channel=name))
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 
 
@@ -56,9 +55,10 @@ def test_every_channel_of_a_plugin_is_a_good_name() -> None:
         assert re.fullmatch(NEWSGROUP_NAME, slug), slug
 
 
-@pytest.mark.parametrize("path", CHANNEL_ROUTES)
-def test_the_404_is_in_the_openapi_docs_with_an_example(path: str) -> None:
-    responses = client.get("/openapi.json").json()["paths"][path]["get"]["responses"]
+def test_the_404_is_in_the_openapi_docs_with_an_example() -> None:
+    responses = client.get("/openapi.json").json()["paths"][SUBSCRIBE]["post"][
+        "responses"
+    ]
     assert {"200", "404", "422"} <= set(responses)
     example = responses["404"]["content"]["application/json"]["example"]
     assert example == {"detail": f"Channel {UNKNOWN} not found"}

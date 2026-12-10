@@ -47,7 +47,7 @@ PING_API = "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000
 
 # Paths that FastAPI serves, and that the website must pass on to it.
 FASTAPI_PATHS = [
-    "/api/list",
+    "/api/imls/v2/explore-oer-exchange/",
     "/docs",
     "/redoc",
     "/openapi.json",

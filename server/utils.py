@@ -18,13 +18,9 @@ from server.ome_node import channels as channels_on_inn
 from server.ome_node import plugin as site_plugin
 from server.plugins.ome_plugin import EducationResource, OMEPlugin
 from server.schemas import (
-    BrowseResponse,
     ChannelResourcesResponse,
     ChannelSummaryData,
-    ChannelSummaryResponse,
     ClientInfo,
-    CollectionDetails,
-    Collections,
     ExploreSection,
     ExploreSummary,
     Filter,
@@ -32,11 +28,10 @@ from server.schemas import (
     PaginationOptions,
     Post,
     ResourceDetailData,
+    ResourceList,
     ResourcePageData,
     ResourcePageResponse,
-    ResourceSummaryData,
     ResponseCode,
-    ResponseCodeExtended,
     SearchParams,
     SearchSort,
     SortOption,
@@ -47,14 +42,6 @@ from server.schemas import (
 from server.subscriptions import Subscription
 
 logger = logging.getLogger(__name__)
-
-sort_options = [
-    SortOption(name="Relevance", slug="search"),
-    SortOption(name="Title", slug="title"),
-    SortOption(name="Title (DESC)", slug="-title"),
-    SortOption(name="Most Popular", slug="visits"),
-    SortOption(name="Date Updated", slug="timestamp"),
-]
 
 
 def get_channels() -> Iterable[tuple[str, str, OMEPlugin]]:
@@ -103,18 +90,6 @@ def user_info(plugin: OMEPlugin, name: str = "") -> UserInfo:
     return UserInfo(email=plugin.librarian_contact, isAuthenticated=True, name=name)
 
 
-def tenant_response(plugin: OMEPlugin) -> ResponseCodeExtended:
-    tenant = own_channel(plugin)
-    return ResponseCodeExtended(
-        code=200,
-        message=SUCCESS,
-        tenant=tenant,
-        request_schema=tenant,
-        all_tenants=True,
-        shared_only=True,
-    )
-
-
 def get_channels_on_this_node() -> Iterable[tuple[str, str, OMEPlugin | None]]:
     """The `ome.*` groups that INN carries, with the plugin that declares each.
 
@@ -122,35 +97,13 @@ def get_channels_on_this_node() -> Iterable[tuple[str, str, OMEPlugin | None]]:
     another library shows once its group exists on this node. It has no plugin
     here: its description is its newsgroup name and the plugin is None. A plugin group
     that is missing on this node is not listed, so it does not break Explore and
-    Browse for all the others.
+    search for all the others.
     """
     known = known_channels()
     for channel in channels_on_inn():
         if channel.name.startswith(OME_GROUP_PREFIX):
             description, plugin = known.get(channel.name, (channel.name, None))
             yield channel.name, description, plugin
-
-
-def get_channels_filters() -> Iterable[FilterItem]:
-    for slug, description, plugin in get_channels_on_this_node():
-        yield FilterItem(
-            name=description,
-            slug=slug,
-            isSelected=False,
-            numResources=channel_summary(slug).estimated_total_articles,
-            level=0,
-            icons=[plugin.logo] if plugin else [],
-        )
-
-
-def get_latest_articles(num: int) -> list[Post]:
-    """The `num` newest articles of all channels on this node, newest first."""
-    articles = []
-    for slug, _description, _plugin in get_channels_on_this_node():
-        posts = get_last_n_posts(slug, num)
-        articles.extend(posts)
-    newest_first = sorted(articles, key=attrgetter("date"), reverse=True)
-    return newest_first[:num]
 
 
 CHANNEL_SUBJECT_DEPTH = 10
@@ -212,25 +165,6 @@ def explore_summary(subscribed: frozenset[str] = frozenset()) -> ExploreSummary:
     )
 
 
-def post_to_summary(post: Post) -> ResourceSummaryData:
-    return ResourceSummaryData(
-        id=post.id,
-        name=post.subject,
-        abstract=post.body,
-        isShared=True,
-        educationLevels=[],
-        micrositeName=post.channels[0],
-        micrositeSlug=post.channels[0],
-        channel=post.channels[0],
-        numAlerts=0,
-        numResources=len(post.attachments),
-        numSubscribers=0,
-        subscribed=False,
-        thumbnail="",
-        updatedOn=post.date,
-    )
-
-
 def post_to_details(post: Post) -> ResourceDetailData:
     return ResourceDetailData(
         id=post.id,
@@ -259,74 +193,6 @@ def post_to_details(post: Post) -> ResourceDetailData:
     )
 
 
-def browse_results(sortby: str = "timestamp", per_page: int = 10) -> BrowseResponse:
-    plugin = site_plugin
-    total_num_articles = 124
-    latest = [post_to_summary(x) for x in get_latest_articles(per_page)]
-    for item in latest:
-        item.thumbnail = logo_of(plugin_of(item.micrositeSlug)) or ""
-    return BrowseResponse(
-        collections=Collections(
-            items=latest,
-            filters=[
-                Filter(name="Channel", keyword="channel", items=get_channels_filters())
-            ],
-            sortBy=sortby,
-            sortByOptions=sort_options,
-            pagination=PaginationOptions(
-                count=total_num_articles,  # TODO(anooparyal): get the
-                # total count of articles
-                # available
-                numPages=math.ceil(total_num_articles / per_page),
-                page=1,
-                perPage=per_page,
-                perPageOptions=[10, 30, 50],
-            ),
-        ),
-        response=tenant_response(plugin),
-        userInfo=user_info(plugin),
-        clientInfo=client_info(plugin),
-    )
-
-
-def get_channel_summary(
-    channel_slug: str,
-    _per_page: int = 3,
-    _sortby: str = "timestamp",
-    *,
-    subscribed: bool = False,
-) -> ChannelSummaryResponse:
-    plugin = site_plugin
-    # Raises ChannelNotFoundError for a group that is not on INN
-    channel_summary(channel_slug)
-    channel_plugin = plugin_of(channel_slug)
-    return ChannelSummaryResponse(
-        collection=ResourceSummaryData(
-            id=0,
-            name="",
-            abstract="",
-            isShared=True,
-            educationLevels=[
-                "College / Upper Division",
-                "Community College / Lower Division",
-                "High School",
-            ],
-            micrositeName=channel_plugin.site_name if channel_plugin else channel_slug,
-            micrositeSlug=channel_slug,
-            channel=channel_slug,
-            numAlerts=0,
-            numResources=100,
-            numSubscribers=0,
-            subscribed=subscribed,
-            thumbnail=logo_of(channel_plugin) or "",
-            updatedOn=datetime.now(tz=UTC),
-        ),
-        response=ResponseCode(code=200, message=SUCCESS),
-        userInfo=user_info(plugin),
-        clientInfo=client_info(plugin),
-    )
-
-
 def subscribed_channel_page(
     subscriptions: list[Subscription], *, page: int, per_page: int
 ) -> SubscribedChannels:
@@ -345,81 +211,6 @@ def subscribed_channel_page(
     ]
     return SubscribedChannels(
         items=items, pagination=pagination(len(subscriptions), page, per_page)
-    )
-
-
-def get_channel_resources(
-    channel_slug: str, per_page: int = 10, sortby: str = "timestamp"
-) -> ChannelResourcesResponse:
-    plugin = site_plugin
-    total_num_articles = 124
-    latest = [post_to_details(x) for x in get_last_n_posts(channel_slug, per_page)]
-    for item in latest:
-        item.thumbnail = logo_of(plugin_of(item.site))
-    return ChannelResourcesResponse(
-        resources=CollectionDetails(
-            items=latest,
-            filters=[
-                Filter(
-                    name="Subject Area",
-                    keyword="subject",
-                    items=[
-                        FilterItem(
-                            name="Applied Science",
-                            slug="applied-science",
-                            isSelected=False,
-                            numResources=10,
-                            level=0,
-                            icons=[],
-                        ),
-                        FilterItem(
-                            name="Life Science",
-                            slug="life-science",
-                            isSelected=False,
-                            numResources=10,
-                            level=0,
-                            icons=[],
-                        ),
-                    ],
-                ),
-                Filter(
-                    name="Education Level",
-                    keyword="education-level",
-                    items=[
-                        FilterItem(
-                            name="High School",
-                            slug="high-school",
-                            isSelected=False,
-                            numResources=11,
-                            level=0,
-                            icons=[],
-                        ),
-                        FilterItem(
-                            name="College / Upper Division",
-                            slug="college-upper-division",
-                            isSelected=False,
-                            numResources=12,
-                            level=0,
-                            icons=[],
-                        ),
-                    ],
-                ),
-            ],
-            sortBy=sortby,
-            sortByOptions=sort_options,
-            pagination=PaginationOptions(
-                count=total_num_articles,  # TODO(anooparyal): get the
-                # total count of articles
-                # available
-                numPages=math.ceil(total_num_articles / per_page),
-                page=1,
-                perPage=per_page,
-                perPageOptions=[3, 9, 30, 90],
-            ),
-        ),
-        response=ResponseCode(code=200, message=SUCCESS),
-        userInfo=user_info(plugin),
-        clientInfo=client_info(plugin),
     )
 
 
@@ -638,7 +429,7 @@ def resources_response(
     for item in items:
         item.thumbnail = logos.get(item.channel)
     return ChannelResourcesResponse(
-        resources=CollectionDetails(
+        resources=ResourceList(
             items=items,
             filters=filters,
             sortBy=shown.sort,

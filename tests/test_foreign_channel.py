@@ -38,70 +38,17 @@ def foreign_group_on_inn(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         utils, "channels_on_inn", lambda: iter([Channel(name=FOREIGN, description="")])
     )
-    monkeypatch.setattr(
-        utils,
-        "channel_summary",
-        lambda slug: ChannelSummary(
-            name=slug, estimated_total_articles=1, first_article=1, last_article=1
-        ),
-    )
-    monkeypatch.setattr(utils, "get_last_n_posts", lambda _slug, _num=3: [a_post()])
     monkeypatch.setattr(utils, "get_all_posts", lambda _slug: [a_post()])
-    monkeypatch.setattr(utils, "get_latest_articles", lambda _num: [a_post()])
 
 
 @pytest.mark.usefixtures("foreign_group_on_inn")
 @pytest.mark.thread_unsafe(reason="replaces the INN calls in utils for every thread")
-@pytest.mark.parametrize(
-    "url", [f"/api/channel/{FOREIGN}", f"/api/imls/v2/collections/{FOREIGN}/0"]
-)
-def test_the_channel_summary_shows_the_newsgroup_name(url: str) -> None:
-    response = client.get(url)
-    assert response.status_code == HTTPStatus.OK
-    collection = response.json()["collection"]
-    assert collection["micrositeName"] == FOREIGN
-    assert collection["channel"] == FOREIGN
-    assert collection["thumbnail"] == ""
-
-
-@pytest.mark.usefixtures("foreign_group_on_inn")
-@pytest.mark.thread_unsafe(reason="replaces the INN calls in utils for every thread")
-def test_a_channel_of_a_plugin_keeps_its_name_and_logo() -> None:
-    slug, _description, plugin = next(iter(utils.get_channels()))
-    assert plugin.logo  # else an empty logo would not tell the two cases apart
-    response = client.get(f"/api/channel/{slug}")
-    assert response.status_code == HTTPStatus.OK
-    collection = response.json()["collection"]
-    assert collection["micrositeName"] == plugin.site_name
-    assert collection["thumbnail"] == plugin.logo
-
-
-@pytest.mark.usefixtures("foreign_group_on_inn")
-@pytest.mark.thread_unsafe(reason="replaces the INN calls in utils for every thread")
-@pytest.mark.parametrize(
-    "url",
-    [
-        f"/api/imls/v2/collections/{FOREIGN}/0/resources",
-        f"/api/imls/v2/resources/?channel={FOREIGN}",
-    ],
-)
-def test_the_channel_resources_show_the_newsgroup_name(url: str) -> None:
-    response = client.get(url)
+def test_the_channel_resources_show_the_newsgroup_name() -> None:
+    response = client.get("/api/imls/v2/resources/", params={"channel": FOREIGN})
     assert response.status_code == HTTPStatus.OK
     items = response.json()["resources"]["items"]
     assert [(item["site"], item["channel"]) for item in items] == [(FOREIGN, FOREIGN)]
     assert items[0]["thumbnail"] is None
-
-
-@pytest.mark.usefixtures("foreign_group_on_inn")
-@pytest.mark.thread_unsafe(reason="replaces the INN calls in utils for every thread")
-def test_browse_shows_an_article_of_another_library() -> None:
-    response = client.get("/api/imls/v2/collections/browse/")
-    assert response.status_code == HTTPStatus.OK
-    items = response.json()["collections"]["items"]
-    assert [(item["micrositeName"], item["thumbnail"]) for item in items] == [
-        (FOREIGN, "")
-    ]
 
 
 # ---------- the channels come from INN ----------
@@ -155,6 +102,9 @@ def inn_with_groups(
         "get_last_n_posts",
         lambda slug, _num=3: [post_in(slug, days[slug])],
     )
+    monkeypatch.setattr(
+        utils, "get_all_posts", lambda slug: [post_in(slug, days[slug])]
+    )
 
 
 @pytest.mark.usefixtures("inn_with_groups")
@@ -186,17 +136,17 @@ def test_explore_lists_the_channel_of_another_library(
 
 @pytest.mark.usefixtures("inn_with_groups")
 @pytest.mark.thread_unsafe(reason="replaces the INN calls in utils for every thread")
-def test_browse_filters_and_shows_the_channel_of_another_library(
+def test_search_filters_and_shows_the_channel_of_another_library(
     plugin_channels: list[tuple[str, str, object]],
 ) -> None:
     (on_inn, _description, plugin), _missing = plugin_channels
-    response = client.get("/api/imls/v2/collections/browse/")
+    response = client.get("/api/imls/v2/resources/")
     assert response.status_code == HTTPStatus.OK
-    collections = response.json()["collections"]
-    [channel_filter] = collections["filters"]
+    resources = response.json()["resources"]
+    [channel_filter] = [f for f in resources["filters"] if f["keyword"] == "channel"]
     filters = {
         item["slug"]: (item["name"], item["icons"]) for item in channel_filter["items"]
     }
     assert filters[FOREIGN] == (FOREIGN, [])
     assert filters[on_inn][1] == [plugin.logo]
-    assert {item["channel"] for item in collections["items"]} == {FOREIGN, on_inn}
+    assert {item["channel"] for item in resources["items"]} == {FOREIGN, on_inn}
