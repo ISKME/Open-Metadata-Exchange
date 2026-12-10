@@ -9,7 +9,6 @@ docs/nontechnical_description.md
 ome_faq.md
 README.md
 INSTALL.md
-PRODUCTION.md
 FIREWALL.md
 server/README.md
 server/migrations/README.md
