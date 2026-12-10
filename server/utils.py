@@ -58,12 +58,6 @@ def known_channels() -> dict[str, tuple[str, OMEPlugin]]:
     return {slug: (description, p) for slug, description, p in get_channels()}
 
 
-def description_of(channel: str) -> str:
-    """The description a plugin gives the channel, or its newsgroup name."""
-    description, _plugin = known_channels().get(channel, (channel, None))
-    return description
-
-
 def plugin_of(channel: str) -> OMEPlugin | None:
     """The plugin that declares the channel, or None for a channel of another node."""
     _description, plugin = known_channels().get(channel, (channel, None))
@@ -199,12 +193,14 @@ def subscribed_channel_page(
     """The channels this library subscribes to, for My Library.
 
     A channel that is gone from INN still shows, so the librarian can unsubscribe.
+    A channel of another node has no plugin here and shows its newsgroup name.
     """
+    names = {slug: description for slug, description, _plugin in get_channels()}
     first = (page - 1) * per_page
     items = [
         SubscribedChannel(
             slug=subscription.channel,
-            name=description_of(subscription.channel),
+            name=names.get(subscription.channel, subscription.channel),
             since=subscription.since,
         )
         for subscription in subscriptions[first : first + per_page]

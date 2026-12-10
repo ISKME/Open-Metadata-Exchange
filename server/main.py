@@ -468,7 +468,9 @@ async def subscribed(
 ) -> SubscribedChannels:
     """The channels this library subscribes to, for My Library."""
     found = await read_subscriptions(require_db(pool))
-    return subscribed_channel_page(found, page=page, per_page=per_page)
+    return await asyncio.to_thread(
+        subscribed_channel_page, found, page=page, per_page=per_page
+    )
 
 
 @app.post("/api/imls/v2/channels/{channel}/subscribe", responses=SUBSCRIBE_RESPONSES)
