@@ -88,6 +88,7 @@ test.describe('Home', () => {
     await page.getByRole('searchbox', { name: 'Search resources on OME' }).fill('biology');
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(page).toHaveURL('/search?q=biology');
+    await expect(page.getByRole('heading', { level: 1, name: 'Search' })).toBeVisible();
     await expect(page.getByRole('status')).toHaveText('1 resource for “biology”');
   });
 
