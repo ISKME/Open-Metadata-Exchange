@@ -140,7 +140,7 @@ interface OldRoute {
   toNewPath: (groups: string[]) => string;
 }
 
-// The routes of the OERX frontend this app comes from, without their /imls prefix.
+// Paths that old links and bookmarks may still hold, without their /imls prefix.
 export const oldRoutes: readonly OldRoute[] = [
   { prefix: 'explore-oer-exchange', pattern: /^\/explore-oer-exchange\/?$/, toNewPath: () => routes.explore },
   { prefix: 'browse', pattern: /^\/browse\/?$/, toNewPath: () => routes.channels },

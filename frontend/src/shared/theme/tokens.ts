@@ -18,7 +18,7 @@ export const color = {
   dangerTint: '#fdecea',
 } as const;
 
-// Background and text of the channel tiles. The channel pages will pick one per channel.
+// Background and text of the channel tiles. The slug of a channel picks one, so a channel keeps its colour.
 export const tile = [
   { bg: '#e8f3ec', fg: '#175236' },
   { bg: '#e8effd', fg: '#1e3a8a' },
@@ -28,8 +28,7 @@ export const tile = [
   { bg: '#e3f5f3', fg: '#115e59' },
 ] as const;
 
-// The system font of the device: no font files from other sites (proposal, "Styling and UI").
-// Figma uses Inter as a stand-in.
+// The system font of the device, so the app loads no font files from another site.
 export const fontFamily = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 export const rootFontSize = 16;
@@ -43,7 +42,7 @@ export interface TypeStyle {
   compactSize?: number;
 }
 
-// Sizes in px as in Figma, the theme turns them into rem.
+// Sizes in px, the theme turns them into rem.
 export const type = {
   pageTitle: { size: 28, compactSize: 24, weight: 700, lineHeight: 1.25, letterSpacing: -0.2 },
   sectionTitle: { size: 20, compactSize: 18, weight: 600, lineHeight: 1.3, letterSpacing: 0 },
