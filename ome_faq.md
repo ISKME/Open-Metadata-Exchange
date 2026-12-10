@@ -151,7 +151,7 @@ Most plugins include `plugin.py`, generated/maintained model definitions, and op
 
 ### Which plugin is best to study first?
 
-While the ERIC plugin is one of the most advanced reference implementations, all plugins have to deal with very different data sources.  Lessons can be learned by studying several different plugins.  An AI skill for generating plugins can be found in the [.github/skills/plugin.md](.github/skills/plugin.md) file.
+While the ERIC plugin is one of the most advanced reference implementations, all plugins have to deal with very different data sources.  Lessons can be learned by studying several different plugins.  An AI skill for generating plugins can be found in the file `.github/skills/plugin.md` of the repository.
 
 ## Frontend
 

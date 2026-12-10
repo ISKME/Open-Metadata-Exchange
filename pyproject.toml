@@ -113,8 +113,10 @@ exclude_patterns = [
   "frontend/lighthouse",
   "frontend/node_modules",
   "frontend/playwright-report",
+  "static/robots.txt",
   # "LICENSE.rst",
   "src/Open_Metadata_Exchange.egg-info",
+  "tests/not_a_json_file.txt",
   "Thumbs.db",
 ]
 extensions = [
