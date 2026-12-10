@@ -6,9 +6,12 @@ import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescrip
 import importX from 'eslint-plugin-import-x';
 import jsxA11y from 'eslint-plugin-jsx-a11y-x';
 import reactHooks from 'eslint-plugin-react-hooks';
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+const SRC = path.join(import.meta.dirname, 'src');
 const NEW_CODE = ['src/**/*.{ts,tsx}'];
 const NODE_CODE = ['vite.config.ts', 'playwright.config.ts', 'e2e/**/*.ts'];
 
@@ -26,29 +29,23 @@ const IMPORT_WITH_ALIAS = {
 };
 // From the top layer down, see the layers in STYLEGUIDE.md
 const LAYERS = ['app', 'pages', 'widgets', 'features', 'entities', 'shared', 'api'];
-// The segments of app, shared and api may use each other, the slices of the other layers may not
-const SEGMENTED = new Set(['app', 'shared', 'api']);
-const layerRules = LAYERS.slice(1).map((layer, index) => {
-  const closed = LAYERS.slice(0, SEGMENTED.has(layer) ? index + 1 : index + 2);
-  return {
-    files: [`src/${layer}/**/*.{ts,tsx}`],
-    ignores: ['src/**/*.test.{ts,tsx}'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            IMPORT_WITH_ALIAS,
-            {
-              group: closed.flatMap((above) => [`@/${above}`, `@/${above}/**`]),
-              message: `A module in ${layer} only imports from the layers below it.`,
-            },
-          ],
-        },
-      ],
-    },
-  };
-});
+const SLICED_LAYERS = ['pages', 'widgets', 'features', 'entities'];
+const sliceDirectories = (layer) =>
+  readdirSync(path.join(SRC, layer), { withFileTypes: true }).filter((entry) => entry.isDirectory());
+
+const layerZones = LAYERS.slice(1).map((layer, index) => ({
+  target: `./src/${layer}`,
+  from: LAYERS.slice(0, index + 1).map((above) => `./src/${above}`),
+  message: `A module in ${layer} only imports from the layers below it.`,
+}));
+const sliceZones = SLICED_LAYERS.flatMap((layer) =>
+  sliceDirectories(layer).map(({ name }) => ({
+    target: `./src/${layer}/${name}`,
+    from: `./src/${layer}`,
+    except: [`./${name}`],
+    message: `A slice of ${layer} does not import another slice of ${layer}.`,
+  })),
+);
 const NO_COLOUR = {
   selector: 'Literal[value=/^#[0-9a-fA-F]{3,8}$|^rgba?\\(/]',
   message: 'Colours come from src/shared/theme/tokens.ts.',
@@ -93,7 +90,16 @@ export default defineConfig([
       'no-restricted-syntax': ['error', NO_STYLE_PROP, NO_COLOUR],
     },
   },
-  ...layerRules,
+  {
+    files: NEW_CODE,
+    ignores: ['src/**/*.test.{ts,tsx}'],
+    rules: {
+      'import-x/no-restricted-paths': [
+        'error',
+        { basePath: import.meta.dirname, zones: [...layerZones, ...sliceZones] },
+      ],
+    },
+  },
   {
     // Constants that Vite defines keep the __NAME__ form
     files: ['src/globals.d.ts'],
