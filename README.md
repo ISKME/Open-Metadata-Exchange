@@ -73,12 +73,10 @@ CMS page loads the app.
 
 ## Additional bits
 
-For those wanting to "integrate" with OERCommons (either from the
-local dev environment, or - with some changes to the script - the
-production environment). Install [tampermonkey](https://www.tampermonkey.net/)
-if you're using Google Chrome, and then install the script that is in
-`tools/monkeyscript/OERCommons.tampermonkey_script.js` so that you get
-a button on OERCommons details page to export items from OERCommons
-into the locally running OME. This allows you to see how you might
-export - in a very proof-of-concept way - from your local library
-software to the OME.
+A proof of concept of how a library website can publish to OME:
+`tools/monkeyscript/BioQuestCUBES-2025-06-09.user.js` is a script for
+[Tampermonkey](https://www.tampermonkey.net/). It adds a button "Share on OME" to the
+publication pages of QUBES (`https://qubeshub.org/publications/...`). The button posts the
+link of the page to `POST /api/publish_url` of the node on `http://localhost:4000`. That node
+needs `server.plugins.qubes.plugin.QubesPlugin` as `cms_plugin`, because the plugin of the
+node reads the metadata from the link.
