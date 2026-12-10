@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import type { Rolldown } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
@@ -7,6 +8,21 @@ const SRC = fileURLToPath(new URL('./src', import.meta.url));
 
 // The FastAPI server (`docker compose up fastapi-server` publishes it on 5001).
 const API_URL = process.env.REACT_APP_API_URL ?? 'http://localhost:5001';
+
+const APP_CODE = /[\\/]src[\\/]/;
+const ENTRY_CODE = /[\\/]src[\\/](main\.tsx|embed\.ts|startOmeInContainers\.ts)$/;
+
+// The code every page needs goes in a few files, because each extra file delays the first page.
+// They are split by how often they change, so a browser keeps the third-party part cached across
+// releases and between the node and a CMS page. Code that only a lazy page uses stays with that
+// page. The entries and the preload helper stay out of the app chunk: main.tsx starts the app as
+// soon as it runs, and a CMS page without OME on it must load only ome.js and that helper.
+const chunkGroups: Rolldown.CodeSplittingGroup[] = [
+  { name: 'preload-helper', test: /vite[\\/]preload-helper/, priority: 4 },
+  { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, tags: ['$initial'], priority: 3 },
+  { name: 'vendor', test: /node_modules[\\/]/, tags: ['$initial'], priority: 2 },
+  { name: 'app', test: (id) => APP_CODE.test(id) && !ENTRY_CODE.test(id), tags: ['$initial'], priority: 1 },
+];
 
 const OME_VERSION: string = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 
@@ -33,15 +49,7 @@ export default defineConfig(({ command }) => ({
       output: {
         // A CMS page loads ome.js by a fixed name, the other files keep a hash
         entryFileNames: (chunk) => (chunk.name === 'ome' ? 'ome.js' : 'assets/[name]-[hash].js'),
-        // Third-party code that every page needs gets its own file, which stays cached across
-        // releases of the app and between the node and a CMS page. Code only a lazy page uses,
-        // such as the menu of a select field, stays with that page.
-        codeSplitting: {
-          groups: [
-            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, tags: ['$initial'], priority: 1 },
-            { name: 'vendor', test: /node_modules[\\/]/, tags: ['$initial'] },
-          ],
-        },
+        codeSplitting: { groups: chunkGroups },
       },
     },
   },
