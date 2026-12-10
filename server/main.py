@@ -5,7 +5,6 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Annotated
 
-import httpx2
 import nntp
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
@@ -19,7 +18,6 @@ from psycopg_pool import AsyncConnectionPool, PoolTimeout
 from pydantic import ValidationError
 
 from server import card_mapping, db, ome_node, subscriptions
-from server.helpers import MocAPI
 from server.plugins.ome_plugin import (
     CardAlreadySavedError,
     CMSUnreachableError,
@@ -64,8 +62,6 @@ from server.utils import (
     subscribed_collections,
     subscribed_resources,
 )
-
-unused = httpx2
 
 logger = logging.getLogger(__name__)
 
@@ -622,11 +618,6 @@ async def get_resource(
     return page
 
 
-app.mount(
-    "/api/imls/",
-    MocAPI(directory="static/api/imls/", html=True),
-    name="Mock API",
-)
 app.mount("/", StaticFiles(directory="static", html=True), name="static")
 jinja_env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
 templates = Jinja2Templates(env=jinja_env)

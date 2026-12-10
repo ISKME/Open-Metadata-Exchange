@@ -61,7 +61,7 @@ lint.pylint.allow-magic-value-types = [ "int", "str" ]
 ignore-words-list = "astroid,formend,oen,thur"
 skip = """\
   *.csv,*.ctl,*.eml,*.har,*/ERIC_open_records.json,*/oapen_python_books.json,*/package-lock.json,*/whg.json,./fe*/node_\
-  modules/*,static/api/imls/v2/**/*.json\
+  modules/*\
   """
 
 [tool.pyproject-fmt]
