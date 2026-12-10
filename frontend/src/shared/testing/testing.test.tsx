@@ -2,13 +2,24 @@ import { screen } from '@testing-library/react';
 import { vi } from 'vitest';
 import { mockQuery } from './mockQuery';
 import { createTestQueryClient } from './queryClient';
-import { renderRoutes, urlOf } from './renderRoutes';
+import { renderRoutes, renderRoutesRecordingErrors, urlOf } from './renderRoutes';
 
 test('renderRoutes opens the URL with its history state, and urlOf reads it back', () => {
   const router = renderRoutes([{ path: '/search', element: <p>Search</p> }], '/search?q=cells', { from: 'home' });
   expect(screen.getByText('Search')).toBeTruthy();
   expect(urlOf(router)).toBe('/search?q=cells');
   expect(router.state.location.state).toEqual({ from: 'home' });
+});
+
+test('an error thrown while a route renders is recorded, so renderRoutes can fail the test on it', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const broken = new Error('broken page');
+  function Broken(): never {
+    throw broken;
+  }
+  const { routeErrors } = renderRoutesRecordingErrors([{ path: '/', element: <Broken /> }]);
+  expect(routeErrors).toEqual([broken]);
 });
 
 test('a test query client does not retry, unless the test asks for it', () => {
