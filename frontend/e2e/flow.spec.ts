@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { answerApi, answerSave, SAVED } from './support/api';
+import { answerApi, answerSave, neverAnswerApi, SAVED } from './support/api';
 import { attachScreenshot, expect, test } from './support/fixtures';
 import { chooseOption, expectNoPageNotFound, mainNavigation } from './support/page';
 
@@ -142,6 +142,13 @@ test.describe('Explore', () => {
 });
 
 test.describe('Old Browse URLs', () => {
+  // Only the redirect is pinned: the page it opens stays loading, so no request races the end of the test
+  test.use({ playRecordedApi: false });
+
+  test.beforeEach(async ({ page }) => {
+    await neverAnswerApi(page);
+  });
+
   test('/channels opens Explore', async ({ page }) => {
     await page.goto('/channels');
     await expect(page).toHaveURL(/\/explore$/);
