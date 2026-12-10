@@ -39,13 +39,12 @@ export function QueryStates<Data>({
       return <ErrorState title={failedTitle} message={loadErrorMessage(state.error)} onRetry={onRetry} />;
     case 'loaded': {
       const emptyState = empty?.(state.data);
-      if (emptyState) return <EmptyState {...emptyState} />;
       return (
         <>
           {reportRefreshFailure && state.refreshFailed && (
             <ErrorState title={refreshFailedTitle} message={loadErrorMessage(state.error)} onRetry={onRetry} />
           )}
-          {children(state.data)}
+          {emptyState ? <EmptyState {...emptyState} /> : children(state.data)}
         </>
       );
     }

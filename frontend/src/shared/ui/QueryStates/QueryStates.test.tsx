@@ -85,6 +85,12 @@ test('a query that does not report a failed refresh shows only its data', () => 
   expect(screen.getByText('a')).toBeTruthy();
 });
 
+test('a failed refresh of a list that was empty says so above the empty state', () => {
+  renderStates({ data: [], isError: true, error: down }, { empty: () => ({ title: 'Nothing here yet' }) });
+  expect(screen.getByRole('alert').textContent).toContain('The list could not be refreshed');
+  expect(screen.getByText('Nothing here yet')).toBeTruthy();
+});
+
 test('a failed refresh has a title of its own by default', () => {
   renderStates({ data: ['a'], isError: true, error: down });
   expect(screen.getByRole('alert').textContent).toContain('The list could not be refreshed');
