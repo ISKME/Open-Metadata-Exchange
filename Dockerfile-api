@@ -13,11 +13,11 @@
 # Use Astral's uv Debian Trixie Slim Python 3.13 base image
 FROM ghcr.io/astral-sh/uv:python3.13-trixie-slim
 
-RUN uv venv && uv pip install "fastapi[standard]" httpx2 jinja2 pydantic pynntp beautifulsoup4 dateparser pondpond && mkdir -p /app/server
+RUN uv venv && uv pip install "fastapi[standard]" httpx2 jinja2 jsonschema pydantic pynntp beautifulsoup4 dateparser pondpond && mkdir -p /app/server
 
 # .env is rendered at container start from the mounted config.json
 # (see docker-entrypoint.sh), so no credentials end up in the image.
-COPY ./tools/docker_tools/j2_related/render_config.py /usr/local/lib/ome/render_config.py
+COPY ./tools/docker_tools/j2_related/render_config.py ./tools/docker_tools/j2_related/check_config.py ./config.schema.json /usr/local/lib/ome/
 COPY ./server_config/api_server/docker-entrypoint.sh /docker-entrypoint.sh
 
 # Create a directory for the FastAPI app

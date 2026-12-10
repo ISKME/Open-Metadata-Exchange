@@ -93,8 +93,8 @@ streaming:                false
 
 ##  Peers.
 
-peer ISKME {
-     ip-name: nntp.dev.ome.oercommons.org
+peer widget {
+     ip-name: ome.widget.example
      port-number: 119
 }
 

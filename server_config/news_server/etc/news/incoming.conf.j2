@@ -161,12 +161,9 @@ peer ME {
 
 {% for peer in peers %}
 peer {{ peer.name }} {
-# This IP must match the IP address given by {% raw %} `docker inspect -f '{{.NetworkSettings.Networks.bridge.Gateway}}' <image-name>`{% endraw %}
-# in case of docker level network bridging to join other docker images, it's best to get the IP by running:
-# docker exec -it <CONTAINER_ID_OF_THE_NNTP_SERVER> ip route show
-# and add that IP here
-# hostname should probably look like "nntp.dev.ome.oercommons.org, 172.21.0.1, 192.168.107.1"
-     hostname: "{{ peer.dns_name }}, {{ peer.incoming_ip }}"
+     # innd accepts a connection from the address behind dns_name. incoming_ip is for a peer
+     # whose connections come from another address, for example behind a NAT gateway.
+     hostname: "{{ peer.dns_name }}{% if peer.incoming_ip is defined %}, {{ peer.incoming_ip }}{% endif %}"
      streaming: true
 }
 {% endfor -%}

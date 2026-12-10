@@ -21,6 +21,7 @@ entrypoint, peers in `config.json`) without the API or the frontend.
 | `test_healthcheck.py` | Checks that the image turns healthy, and that its healthcheck fails while innd is throttled |
 | `test_restart.py` | Stops node-b cleanly and kills it hard, and checks that it starts again with its articles |
 | `test_innfeed_config.py` | Checks that the innfeed reconnect times from the config end up in `innfeed.conf` |
+| `test_wrong_config.py` | Checks that a node with a wrong peer in `config.json` stops and names the field |
 | `test_round_trip.py` | Posts an article on one node and checks that it arrives on the other, both ways |
 | `test_innfeed_config.py` | Checks that the innfeed reconnect times from the config end up in `innfeed.conf` |
 | `test_healthcheck.py` | Checks that the image turns healthy, and that its healthcheck fails while innd is throttled |

@@ -8,9 +8,7 @@
     "peers": [
         {
             "name": "k8s-b",
-            "dns_name": "inn.ome-b.svc.cluster.local",
-            "port": 119,
-            "incoming_ip": "inn.ome-b.svc.cluster.local"
+            "dns_name": "inn.ome-b.svc.cluster.local"
         },
         {
             "name": "compose-c",

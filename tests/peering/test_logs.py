@@ -9,7 +9,6 @@ Skipped by default. Run it with:
     uv run pytest tests/peering -m peering -v
 """
 
-import json
 import subprocess
 from pathlib import Path
 
@@ -46,12 +45,17 @@ def test_innd_messages_are_in_docker_logs(peering_nodes: PeeringNodes) -> None:
 
 
 def test_broken_config_says_why(peering_nodes: PeeringNodes, tmp_path: Path) -> None:
-    """A node with a broken peer name stops, and the logs name the file innd refuses."""
-    config = json.loads(NODE_A_CONFIG.read_text())
-    config["peers"][0]["name"] = "node b:typo"  # A space and a colon break newsfeeds
-    config_file = tmp_path / "config.json"
-    config_file.write_text(json.dumps(config))
-    result = run_node(peering_nodes.docker, config_file, "run", "--rm")
+    """A node with a broken INN config stops, and the logs name the file innd refuses.
+
+    A wrong config.json is refused before innd starts (test_wrong_config.py), so this
+    breaks the template instead: a space in the name of a feed.
+    """
+    template = tmp_path / "newsfeeds.j2"
+    template.write_text("ME:*::\nnode b:typo:*:Tm:innfeed!\n")
+    result = run_node(
+        peering_nodes.docker, NODE_A_CONFIG, "run", "--rm",
+        "-v", f"{template}:/etc/news/newsfeeds.j2:ro",
+    )  # fmt: skip
     output = result.stdout + result.stderr
     assert result.returncode == 1, output[-2000:]
     reasons = [line for line in output.splitlines() if "innd:" in line]

@@ -145,3 +145,19 @@ def test_no_python_cache_in_the_image() -> None:
         "run", "--rm", "--entrypoint", "find", IMAGE, "/app", "-name", "__pycache__"
     )
     assert not found, f"Python cache copied into the image: {found}"
+
+
+@pytest.mark.usefixtures("api")  # Builds the image
+def test_a_wrong_config_stops_the_api(tmp_path: Path) -> None:
+    """The API checks config.json too, with the same messages as the NNTP server."""
+    config = json.loads(TEST_CONFIG.read_text())
+    del config["hostname"]
+    config_file = tmp_path / "config.json"
+    config_file.write_text(json.dumps(config))
+    result = subprocess.run(  # noqa: S603 - fixed arguments, no shell
+        [DOCKER, "run", "--rm", "-e", "INN_SERVER_NAME=nntp-server",
+         "-v", f"{config_file}:/run/secrets/ome_config:ro", IMAGE],
+        capture_output=True, text=True, check=False, timeout=60,
+    )  # fmt: skip
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "hostname is missing." in result.stderr
