@@ -31,6 +31,11 @@ export function isHttpError(error: unknown): error is ApiError & { kind: 'http';
   return error instanceof ApiError && error.kind === 'http';
 }
 
+function detailOf(body: unknown): string | null {
+  if (typeof body !== 'object' || body === null || !('detail' in body)) return null;
+  return typeof body.detail === 'string' ? body.detail : null;
+}
+
 const NO_DATABASE = 503;
 // The node answers a route that needs its database with this text (NO_DATABASE in server/main.py).
 // A 503 of a proxy or of a node that restarts is not that, so it stays a failure to retry.
@@ -38,7 +43,7 @@ const NO_DATABASE_DETAIL = 'This node runs without a database';
 
 export function isNoDatabase(error: unknown): boolean {
   if (!isHttpError(error) || error.status !== NO_DATABASE) return false;
-  return (error.body as { detail?: unknown } | null)?.detail === NO_DATABASE_DETAIL;
+  return detailOf(error.body) === NO_DATABASE_DETAIL;
 }
 
 const NOT_FOUND = 404;
@@ -47,7 +52,7 @@ const NOT_FOUND = 404;
 // moved, does not mean the channel is gone.
 export function isChannelNotFound(error: unknown, channel: string): boolean {
   if (!isHttpError(error) || error.status !== NOT_FOUND) return false;
-  return (error.body as { detail?: unknown } | null)?.detail === `Channel ${channel} not found`;
+  return detailOf(error.body) === `Channel ${channel} not found`;
 }
 
 export function isServerError(error: unknown): error is ApiError & { kind: 'http'; status: number } {
@@ -180,7 +185,10 @@ function errorBody({ response, text }: Answer): unknown {
 function dataOf(request: string, answer: Answer): unknown {
   const { status } = answer.response;
   if (!answer.response.ok) {
-    throw new ApiError(`${request}: the server answered ${status}`, { kind: 'http', status, body: errorBody(answer) });
+    const body = errorBody(answer);
+    const detail = detailOf(body);
+    const message = `${request}: the server answered ${status}`;
+    throw new ApiError(detail ? `${message}: ${detail}` : message, { kind: 'http', status, body });
   }
   if (status === NO_CONTENT) return null;
   if (!isJson(answer.response)) throw notJson(request, answer);

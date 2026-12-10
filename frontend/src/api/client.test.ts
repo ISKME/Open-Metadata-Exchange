@@ -25,7 +25,12 @@ describe('a failed request', () => {
     const error = await get().catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ kind: 'http', status: 422, body: { detail: 'tenant' } });
-    expect((error as ApiError).message).toBe('GET /api/example: the server answered 422');
+    expect((error as ApiError).message).toBe('GET /api/example: the server answered 422: tenant');
+  });
+
+  test('an error status without a detail says only the status', async () => {
+    answer(502, '{"detail":{"reason":"upstream"}}');
+    await expect(get()).rejects.toThrow(/^GET \/api\/example: the server answered 502$/);
   });
 
   test('an error status keeps a body that is not JSON as text', async () => {
