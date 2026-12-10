@@ -21,6 +21,7 @@ import {
   CHANNELS_PER_PAGE,
   explorePath,
   exploreStateOf,
+  hasFilters,
   libraryOptions,
   onPage,
   pageCountOf,
@@ -78,7 +79,6 @@ function ExploreChannels({ channels, state, onChange }: ExploreProps) {
   const shown = shownChannels(channels, state);
   const { items, page } = onPage(shown, state.page);
   const pageCount = pageCountOf(shown.length);
-  const filtered = Boolean(state.text || state.library || state.subject);
   const statusRef = useRef<HTMLParagraphElement>(null);
 
   return (
@@ -94,7 +94,7 @@ function ExploreChannels({ channels, state, onChange }: ExploreProps) {
           title="No channels match these filters"
           message="Try other words, or clear the filters."
           action={
-            filtered && (
+            hasFilters(state) && (
               <Button variant="secondary" onClick={() => onChange({ text: '', library: ALL, subject: ALL })}>
                 Clear filters
               </Button>

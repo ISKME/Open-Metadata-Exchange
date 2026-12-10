@@ -17,7 +17,7 @@ import {
 import { searchStatus, sortOptions, useResources } from '@/entities/resource';
 import { SubscribeButton } from '@/features/SubscribeChannel';
 import { channelPath, channelSearchStateOf, routes, type ChannelSearchState } from '@/shared/config/routes';
-import { useDebouncedValue, capitalized, useUrlState } from '@/shared/lib';
+import { useDebouncedValue, useUrlState } from '@/shared/lib';
 import {
   AppLink,
   Breadcrumbs,
@@ -30,11 +30,10 @@ import {
   LoadingRows,
   SelectField,
   StatusLine,
-  withValue,
 } from '@/shared/ui';
 import { ResourceResults } from '@/widgets/ResourceList';
+import { ALL_SUBJECTS, isFiltering, noResultsOf, subjectOptionsOf } from './channelFilters';
 
-const ALL_SUBJECTS = '';
 const LOADING_ROWS = 3;
 // Each search reads the newest cards of every channel on the node, even with one channel
 // selected, so the filter waits for the typing to stop
@@ -58,15 +57,7 @@ function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
     channels: [slug],
   });
   const { data: result, isPending, isPlaceholderData } = resources;
-  const filtering = Boolean(query) || search.subjects.length > 0;
   const subject = search.subjects[0] ?? ALL_SUBJECTS;
-  const subjectOptions = withValue(
-    [
-      { value: ALL_SUBJECTS, label: 'All subjects' },
-      ...(result?.subjects ?? []).map(({ name }) => ({ value: name, label: capitalized(name) })),
-    ],
-    subject,
-  );
 
   return (
     <Stack spacing={5}>
@@ -89,7 +80,7 @@ function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
             <SelectField
               label="Subject"
               value={subject}
-              options={subjectOptions}
+              options={subjectOptionsOf(result, subject)}
               onChange={(value) => onChange({ subjects: value ? [value] : [] })}
             />
             <SelectField
@@ -117,11 +108,7 @@ function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
           pathOf={pathOf}
           pagesLabel="Pages of resources"
           onNavigate={() => statusRef.current?.focus()}
-          noResults={
-            filtering
-              ? { hint: 'Try other words, or another subject.' }
-              : { title: 'This channel has no resources yet' }
-          }
+          noResults={noResultsOf(isFiltering(query, search.subjects))}
           list={{ titleAs: 'h3', withChannel: false, withSave: !nodeChannel }}
         />
       </Stack>

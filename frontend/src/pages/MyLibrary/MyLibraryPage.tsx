@@ -4,7 +4,7 @@ import { Navigate, useParams } from 'react-router';
 import { useNodeLibrary } from '@/entities/channel';
 import { LIBRARY_SECTIONS, MY_LIBRARY_START, myLibraryPath, type LibrarySection } from '@/shared/config/routes';
 import { AppLink, EmptyState, PageHeader, TabLinks, VisuallyHidden } from '@/shared/ui';
-import { librarySectionOf, sectionLabel } from './librarySections';
+import { libraryDescription, librarySectionOf, sectionLabel } from './librarySections';
 import { SavedSection } from './SavedSection';
 import { SharedSection } from './SharedSection';
 import { SubscribedSection } from './SubscribedSection';
@@ -32,14 +32,10 @@ function MyLibrarySection({ section }: { section: LibrarySection }) {
     label: sectionLabel(key, library?.name),
     to: myLibraryPath(key),
   }));
-  const owner = library?.name ?? 'your library';
 
   return (
     <Stack spacing={5}>
-      <PageHeader
-        title="My Library"
-        description={`What ${owner} saved from OME, the channels it follows and what it shares.`}
-      />
+      <PageHeader title="My Library" description={libraryDescription(library?.name)} />
       <TabLinks label="My Library" links={links} active={section} />
       <Stack component="section" aria-labelledby={panelId} spacing={4}>
         <VisuallyHidden component="h2" id={panelId}>

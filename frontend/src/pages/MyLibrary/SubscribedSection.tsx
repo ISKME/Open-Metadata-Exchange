@@ -1,7 +1,7 @@
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useEffect, useRef } from 'react';
-import { ChannelLogo, ChannelRow, displayName, useChannels, type Channel } from '@/entities/channel';
+import { ChannelLogo, ChannelRow, displayName, useChannels } from '@/entities/channel';
 import {
   NO_DATABASE_MESSAGE,
   SubscribeButton,
@@ -9,19 +9,10 @@ import {
   subscribedSummary,
   useSubscriptions,
   type SubscribedRow,
-  type Subscription,
 } from '@/features/SubscribeChannel';
 import { routes } from '@/shared/config/routes';
-import {
-  AppLink,
-  EmptyState,
-  ListRow,
-  LoadingRows,
-  QueryStates,
-  RowList,
-  StatusLine,
-  type QueryView,
-} from '@/shared/ui';
+import { AppLink, EmptyState, ListRow, LoadingRows, QueryStates, RowList, StatusLine } from '@/shared/ui';
+import { subscribedQuery, type Subscribed } from './subscribedQuery';
 
 const LOADING_ROWS = 3;
 
@@ -60,24 +51,6 @@ function SubscriptionRow({ row }: { row: SubscribedRow }) {
       )}
     </ListRow>
   );
-}
-
-interface Subscribed {
-  subscriptions: Subscription[];
-  channels: Channel[] | undefined;
-}
-
-// The list of channels only adds names and logos, so the section shows without it
-function subscribedQuery(
-  subscriptions: QueryView<Subscription[]>,
-  channels: QueryView<Channel[]>,
-): QueryView<Subscribed> {
-  return {
-    data: subscriptions.data && { subscriptions: subscriptions.data, channels: channels.data },
-    isPending: subscriptions.isPending || (channels.isPending && !channels.isError),
-    isError: subscriptions.isError || channels.isError,
-    error: subscriptions.error ?? channels.error,
-  };
 }
 
 export function SubscribedSection() {

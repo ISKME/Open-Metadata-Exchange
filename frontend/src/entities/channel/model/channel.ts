@@ -59,7 +59,6 @@ export function libraryCrumb(channel: Channel | undefined): Crumb | null {
   return { label: channel.library, to: libraryPath(channel.library) };
 }
 
-// The way back to a channel: where the reader came from, then the library of the channel when it has one
 export function channelParents(channel: Channel | undefined, first: Crumb = exploreCrumb): Crumb[] {
   const library = libraryCrumb(channel);
   return library ? [first, library] : [first];

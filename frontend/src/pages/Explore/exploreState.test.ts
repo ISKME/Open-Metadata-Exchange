@@ -5,6 +5,7 @@ import {
   CHANNELS_PER_PAGE,
   explorePath,
   exploreStateOf,
+  hasFilters,
   libraryOptions,
   onPage,
   pageCountOf,
@@ -133,4 +134,12 @@ describe('activeFilterCount', () => {
     expect(activeFilterCount({ ...EVERYTHING, library: 'OpenStax' })).toBe(1);
     expect(activeFilterCount({ ...EVERYTHING, library: 'OpenStax', subject: 'Biology' })).toBe(2);
   });
+});
+
+test('hasFilters is true with words, a library or a subject, and not for the sort alone', () => {
+  const none = exploreStateOf('?sort=name');
+  expect(hasFilters(none)).toBe(false);
+  expect(hasFilters({ ...none, text: 'stax' })).toBe(true);
+  expect(hasFilters({ ...none, library: 'OpenStax' })).toBe(true);
+  expect(hasFilters({ ...none, subject: 'biology' })).toBe(true);
 });

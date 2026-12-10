@@ -53,6 +53,10 @@ export function explorePath({ text, library, subject, sort, page }: ExploreState
   return search ? `${routes.explore}?${search}` : routes.explore;
 }
 
+export function hasFilters({ text, library, subject }: ExploreState): boolean {
+  return Boolean(text || library || subject);
+}
+
 export function activeFilterCount({ library, subject }: ExploreState): number {
   return [library, subject].filter((value) => value !== ALL).length;
 }
