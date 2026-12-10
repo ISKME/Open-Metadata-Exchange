@@ -6,10 +6,11 @@ function optionsOf(container: HTMLElement, nodeUrl: string) {
   return { embedded: true as const, basePath, apiUrl, nonce: nonce || undefined };
 }
 
+const FAILURE_TEXT = 'OME could not load. Reload the page.';
+
 function showFailure(container: HTMLElement, error: unknown): void {
   console.error(error);
-  const reason = error instanceof Error ? error.message : String(error);
-  container.textContent = `OME could not start: ${reason}`;
+  container.textContent = FAILURE_TEXT;
 }
 
 interface Run {
