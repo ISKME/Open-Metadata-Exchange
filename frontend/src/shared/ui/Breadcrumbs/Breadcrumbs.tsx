@@ -3,8 +3,13 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { AppLink } from '../AppLink/AppLink';
 
+export interface Crumb {
+  label: string;
+  to: string;
+}
+
 export interface BreadcrumbsProps {
-  parents: { label: string; to: string }[];
+  parents: Crumb[];
   current: string;
 }
 

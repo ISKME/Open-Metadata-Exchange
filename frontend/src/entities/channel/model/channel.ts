@@ -1,7 +1,8 @@
 import type { Schemas } from '@/api';
-import { libraryPath } from '@/shared/config/routes';
+import { libraryPath, routes } from '@/shared/config/routes';
 import { counted, shortDate } from '@/shared/lib';
 import { tile } from '@/shared/theme/tokens';
+import type { Crumb } from '@/shared/ui';
 
 export type Channel = Schemas['ChannelSummaryData'];
 
@@ -51,9 +52,17 @@ export function hasLibrary(channel: Channel): boolean {
   return channel.library.trim() !== '';
 }
 
-export function libraryCrumb(channel: Channel | undefined): { label: string; to: string } | null {
+export const exploreCrumb: Crumb = { label: 'Explore', to: routes.explore };
+
+export function libraryCrumb(channel: Channel | undefined): Crumb | null {
   if (!channel || !hasLibrary(channel)) return null;
   return { label: channel.library, to: libraryPath(channel.library) };
+}
+
+// The way back to a channel: where the reader came from, then the library of the channel when it has one
+export function channelParents(channel: Channel | undefined, first: Crumb = exploreCrumb): Crumb[] {
+  const library = libraryCrumb(channel);
+  return library ? [first, library] : [first];
 }
 
 export function displayName({ name, slug }: Pick<Channel, 'name' | 'slug'>): string {

@@ -4,18 +4,10 @@ import Typography from '@mui/material/Typography';
 import { useId } from 'react';
 import { Navigate, useLocation, useParams } from 'react-router';
 import { loadErrorMessage } from '@/api';
-import {
-  ChannelLogo,
-  displayName,
-  libraryCrumb,
-  NodeLibraryLabel,
-  useChannels,
-  useIsNodeChannel,
-  type Channel,
-} from '@/entities/channel';
+import { ChannelLogo, NodeLibraryLabel, useChannels, useIsNodeChannel, type Channel } from '@/entities/channel';
 import { resourceIdOf, resourcePath, useResourceDetail, type ResourceDetail } from '@/entities/resource';
 import { SaveButton } from '@/features/SaveResource';
-import { channelPath, fromSearchOf, routes } from '@/shared/config/routes';
+import { channelPath } from '@/shared/config/routes';
 import {
   AppLink,
   Breadcrumbs,
@@ -30,9 +22,9 @@ import {
   type Detail,
 } from '@/shared/ui';
 import { publishedLine, textDetails, updatesText } from './resourceDetails';
+import { channelNameOf, otherResourcesLabel, resourceParents } from './resourceNavigation';
 import { resourceStateOf } from './resourceState';
 
-const UNKNOWN_CHANNEL = 'Channel';
 // Not a comma: authors come as "Last, First"
 const VALUE_SEPARATOR = ' · ';
 
@@ -93,7 +85,7 @@ function ResourceUpdates({ resource }: { resource: ResourceDetail }) {
 }
 
 function ResourceView({ resource, channel }: { resource: ResourceDetail; channel: Channel | undefined }) {
-  const channelName = channel ? displayName(channel) : UNKNOWN_CHANNEL;
+  const channelName = channelNameOf(channel);
   const nodeChannel = useIsNodeChannel(resource.channel);
   return (
     <>
@@ -128,11 +120,6 @@ function ResourceView({ resource, channel }: { resource: ResourceDetail; channel
   );
 }
 
-function firstCrumb(locationState: unknown) {
-  const fromSearch = fromSearchOf(locationState);
-  return fromSearch ? { label: 'Search results', to: fromSearch } : { label: 'Explore', to: routes.explore };
-}
-
 export function ResourcePage() {
   const { channel: slug = '', id: segment = '' } = useParams();
   const { pathname, search, hash, state: locationState } = useLocation();
@@ -141,10 +128,6 @@ export function ResourcePage() {
   const state = resourceStateOf(id, { data, isPending, error });
   const { data: channels } = useChannels();
   const channel = channels?.find((known) => known.slug === slug);
-  const library = libraryCrumb(channel);
-  const otherResources = channel
-    ? `See the other resources of ${displayName(channel)}`
-    : 'See the other resources of this channel';
 
   function content() {
     if (state.kind === 'loaded') return <ResourceView resource={state.resource} channel={channel} />;
@@ -154,7 +137,7 @@ export function ResourcePage() {
           titleAs="h1"
           title="This resource is not on this node"
           message="It may have been removed from its channel, or the link may be wrong."
-          action={<AppLink to={channelPath(slug)}>{otherResources}</AppLink>}
+          action={<AppLink to={channelPath(slug)}>{otherResourcesLabel(channel)}</AppLink>}
         />
       );
     }
@@ -177,14 +160,7 @@ export function ResourcePage() {
 
   return (
     <Stack spacing={5}>
-      <Breadcrumbs
-        parents={[
-          firstCrumb(locationState),
-          ...(library ? [library] : []),
-          { label: channel ? displayName(channel) : UNKNOWN_CHANNEL, to: channelPath(slug) },
-        ]}
-        current={data?.title ?? 'Resource'}
-      />
+      <Breadcrumbs parents={resourceParents(locationState, slug, channel)} current={data?.title ?? 'Resource'} />
       {content()}
     </Stack>
   );

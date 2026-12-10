@@ -8,7 +8,7 @@ import {
   ChannelLogo,
   ChannelMeta,
   displayName,
-  libraryCrumb,
+  channelParents,
   NodeLibraryNote,
   useChannelLookup,
   useIsNodeChannel,
@@ -143,12 +143,6 @@ function ChannelHeader({ channel }: { channel: Channel }) {
       {nodeChannel && <NodeLibraryNote>The library of this node shares its resources in this channel.</NodeLibraryNote>}
     </>
   );
-}
-
-function channelParents(channel: Channel | undefined) {
-  const explore = { label: 'Explore', to: routes.explore };
-  const library = libraryCrumb(channel);
-  return library ? [explore, library] : [explore];
 }
 
 export function ChannelPage() {

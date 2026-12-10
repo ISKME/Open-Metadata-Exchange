@@ -3,7 +3,7 @@ import Typography from '@mui/material/Typography';
 import { useId } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { loadErrorMessage } from '@/api';
-import { ChannelLogo, NodeLibraryNote, useChannelLookup, useNodeLibrary } from '@/entities/channel';
+import { ChannelLogo, exploreCrumb, NodeLibraryNote, useChannelLookup, useNodeLibrary } from '@/entities/channel';
 import { libraryPath, routes } from '@/shared/config/routes';
 import { AppLink, Breadcrumbs, EmptyState, EntityHeader, EntityHeaderSkeleton, ErrorState } from '@/shared/ui';
 import { ChannelRows } from '@/widgets/ChannelList';
@@ -65,10 +65,7 @@ export function LibraryPage() {
 
   return (
     <Stack spacing={5}>
-      <Breadcrumbs
-        parents={[{ label: 'Explore', to: routes.explore }]}
-        current={match?.kind === 'found' ? match.library.name : 'Library'}
-      />
+      <Breadcrumbs parents={[exploreCrumb]} current={match?.kind === 'found' ? match.library.name : 'Library'} />
       {content()}
     </Stack>
   );

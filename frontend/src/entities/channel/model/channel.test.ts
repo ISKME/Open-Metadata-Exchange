@@ -5,6 +5,7 @@ import {
   displayName,
   initials,
   isNodeChannel,
+  channelParents,
   libraryCrumb,
   nodeLibraryOf,
   resourceCount,
@@ -97,6 +98,16 @@ test('isNodeChannel is true only for the channel the library of this node shares
   expect(isNodeChannel('ome.odisee', node)).toBe(true);
   expect(isNodeChannel('ome.openstax', node)).toBe(false);
   expect(isNodeChannel('ome.odisee', undefined)).toBe(false);
+});
+
+test('channelParents starts at Explore, or at the given crumb, and adds the library when there is one', () => {
+  const search = { label: 'Search results', to: '/search?q=cells' };
+  expect(channelParents(openstax)).toEqual([
+    { label: 'Explore', to: '/explore' },
+    { label: 'Odisee', to: '/libraries/Odisee' },
+  ]);
+  expect(channelParents({ ...openstax, library: '' }, search)).toEqual([search]);
+  expect(channelParents(undefined)).toEqual([{ label: 'Explore', to: '/explore' }]);
 });
 
 test('libraryCrumb leads to the library of a channel, and is left out without one', () => {
