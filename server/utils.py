@@ -40,6 +40,8 @@ from server.schemas import (
     SearchParams,
     SearchSort,
     SortOption,
+    SubscribedChannel,
+    SubscribedChannels,
     UserInfo,
 )
 from server.subscriptions import Subscription
@@ -67,6 +69,12 @@ OME_GROUP_PREFIX = "ome."
 def known_channels() -> dict[str, tuple[str, OMEPlugin]]:
     """The channels the loaded plugins declare, by slug, with description and plugin."""
     return {slug: (description, p) for slug, description, p in get_channels()}
+
+
+def description_of(channel: str) -> str:
+    """The description a plugin gives the channel, or its newsgroup name."""
+    description, _plugin = known_channels().get(channel, (channel, None))
+    return description
 
 
 def plugin_of(channel: str) -> OMEPlugin | None:
@@ -320,78 +328,24 @@ def get_channel_summary(
     )
 
 
-def subscribed_collections(
-    subscriptions: list[Subscription],
-    *,
-    page: int = 1,
-    per_page: int = 9,
-    search: str = "",
-    channels: list[str] | None = None,
-) -> BrowseResponse:
-    """The subscribed channels as the "Subscribed Content" tab of My Library reads them.
+def subscribed_channel_page(
+    subscriptions: list[Subscription], *, page: int, per_page: int
+) -> SubscribedChannels:
+    """The channels this library subscribes to, for My Library.
 
-    `search` keeps the channels whose name contains it, `channels` keeps only those
-    channels (the `tenant` filter of the tab). A channel that is gone from INN
-    shows with 0 resources, so the librarian can still unsubscribe.
+    A channel that is gone from INN still shows, so the librarian can unsubscribe.
     """
-    plugin = site_plugin
-    known = known_channels()
-
-    def name_of(channel: str) -> str:
-        # A channel of another node has no plugin here: show its newsgroup name
-        return known[channel][0] if channel in known else channel
-
-    kept = [
-        subscription
-        for subscription in subscriptions
-        if (not channels or subscription.channel in channels)
-        and search.casefold()
-        in f"{subscription.channel} {name_of(subscription.channel)}".casefold()
-    ]
-    start = (page - 1) * per_page
-    items = []
-    for subscription in kept[start : start + per_page]:
-        channel = subscription.channel
-        channel_plugin = plugin_of(channel)
-        try:
-            num_resources = channel_summary(channel).estimated_total_articles
-        except ChannelNotFoundError:
-            num_resources = 0
-        items.append(
-            ResourceSummaryData(
-                id=0,
-                name=name_of(channel),
-                abstract="",
-                isShared=True,
-                educationLevels=[],
-                micrositeName=channel_plugin.site_name if channel_plugin else channel,
-                micrositeSlug=channel,
-                channel=channel,
-                numAlerts=0,
-                numResources=num_resources,
-                numSubscribers=0,
-                subscribed=True,
-                thumbnail=logo_of(channel_plugin) or "",
-                updatedOn=subscription.since,
-            )
+    first = (page - 1) * per_page
+    items = [
+        SubscribedChannel(
+            slug=subscription.channel,
+            name=description_of(subscription.channel),
+            since=subscription.since,
         )
-    return BrowseResponse(
-        collections=Collections(
-            items=items,
-            filters=[],
-            sortBy="timestamp",
-            sortByOptions=sort_options,
-            pagination=PaginationOptions(
-                count=len(kept),
-                numPages=math.ceil(len(kept) / per_page),
-                page=page,
-                perPage=per_page,
-                perPageOptions=[9, 18, 36],
-            ),
-        ),
-        response=tenant_response(plugin),
-        userInfo=user_info(plugin),
-        clientInfo=client_info(plugin),
+        for subscription in subscriptions[first : first + per_page]
+    ]
+    return SubscribedChannels(
+        items=items, pagination=pagination(len(subscriptions), page, per_page)
     )
 
 
@@ -662,6 +616,16 @@ def saved_resources(
     return answer
 
 
+def pagination(count: int, page: int, per_page: int) -> PaginationOptions:
+    return PaginationOptions(
+        count=count,
+        numPages=max(1, math.ceil(count / per_page)),
+        page=page,
+        perPage=per_page,
+        perPageOptions=[per_page],
+    )
+
+
 def resources_response(
     posts: list[Post],
     shown: ResourcesPage,
@@ -680,13 +644,7 @@ def resources_response(
             filters=filters,
             sortBy=shown.sort,
             sortByOptions=list(SORTS.values()),
-            pagination=PaginationOptions(
-                count=len(posts),
-                numPages=max(1, math.ceil(len(posts) / shown.per_page)),
-                page=shown.page,
-                perPage=shown.per_page,
-                perPageOptions=[shown.per_page],
-            ),
+            pagination=pagination(len(posts), shown.page, shown.per_page),
         ),
         response=ResponseCode(code=200, message=SUCCESS),
         userInfo=user_info(plugin),

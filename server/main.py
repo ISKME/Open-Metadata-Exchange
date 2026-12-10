@@ -47,6 +47,7 @@ from server.schemas import (
     ResourcePageResponse,
     SaveResponse,
     SearchParams,
+    SubscribedChannels,
     SubscriptionState,
 )
 from server.subscriptions import Subscription
@@ -60,7 +61,7 @@ from server.utils import (
     post_to_page,
     saved_resources,
     search_resources,
-    subscribed_collections,
+    subscribed_channel_page,
     subscribed_resources,
 )
 
@@ -485,39 +486,23 @@ async def explore_oer_exchange(
     return await asyncio.to_thread(explore_summary, subscribed)
 
 
-@app.get("/api/imls/v2/collections/subscribed")
+@app.get("/api/imls/v2/channels/subscribed", responses={503: SUBSCRIBE_RESPONSES[503]})
 async def subscribed(
     pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
     page: Annotated[int, Query(ge=1)] = 1,
     per_page: Annotated[int, Query(ge=1, le=100)] = 9,
-    search: Annotated[str, Query(alias="f.search", max_length=200)] = "",
-    tenant: Annotated[list[str] | None, Query()] = None,
-) -> BrowseResponse:
-    """The channels this library subscribes to, for "Subscribed Content"."""
+) -> SubscribedChannels:
+    """The channels this library subscribes to, for My Library."""
     found = await read_subscriptions(require_db(pool))
-    return await asyncio.to_thread(
-        subscribed_collections,
-        found,
-        page=page,
-        per_page=per_page,
-        search=search,
-        channels=tenant,
-    )
+    return subscribed_channel_page(found, page=page, per_page=per_page)
 
 
-@app.post(
-    "/api/imls/v2/collections/{channel}/{_id}/subscribe",
-    responses=SUBSCRIBE_RESPONSES,
-)
+@app.post("/api/imls/v2/channels/{channel}/subscribe", responses=SUBSCRIBE_RESPONSES)
 async def subscribe(
     channel: ChannelInPath,
-    _id: int,
     pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
 ) -> SubscriptionState:
-    """Subscribe this library to a channel of the network.
-
-    `_id` is in the path because the frontend sends it; a channel is enough.
-    """
+    """Subscribe this library to a channel of the network."""
     pool = require_db(pool)
     try:
         await asyncio.to_thread(ome_node.channel_summary, channel)
@@ -529,12 +514,11 @@ async def subscribe(
 
 
 @app.post(
-    "/api/imls/v2/collections/{channel}/{_id}/unsubscribe",
+    "/api/imls/v2/channels/{channel}/unsubscribe",
     responses={503: SUBSCRIBE_RESPONSES[503]},
 )
 async def unsubscribe(
     channel: ChannelInPath,
-    _id: int,
     pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
 ) -> SubscriptionState:
     """Stop the subscription to a channel. Also fine when there was none,

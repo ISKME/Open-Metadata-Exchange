@@ -158,7 +158,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/imls/v2/collections/subscribed": {
+    "/api/imls/v2/channels/subscribed": {
         parameters: {
             query?: never;
             header?: never;
@@ -167,9 +167,9 @@ export interface paths {
         };
         /**
          * Subscribed
-         * @description The channels this library subscribes to, for "Subscribed Content".
+         * @description The channels this library subscribes to, for My Library.
          */
-        get: operations["subscribed_api_imls_v2_collections_subscribed_get"];
+        get: operations["subscribed_api_imls_v2_channels_subscribed_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -178,7 +178,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/imls/v2/collections/{channel}/{_id}/subscribe": {
+    "/api/imls/v2/channels/{channel}/subscribe": {
         parameters: {
             query?: never;
             header?: never;
@@ -190,17 +190,15 @@ export interface paths {
         /**
          * Subscribe
          * @description Subscribe this library to a channel of the network.
-         *
-         *     `_id` is in the path because the frontend sends it; a channel is enough.
          */
-        post: operations["subscribe_api_imls_v2_collections__channel____id__subscribe_post"];
+        post: operations["subscribe_api_imls_v2_channels__channel__subscribe_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/imls/v2/collections/{channel}/{_id}/unsubscribe": {
+    "/api/imls/v2/channels/{channel}/unsubscribe": {
         parameters: {
             query?: never;
             header?: never;
@@ -214,7 +212,7 @@ export interface paths {
          * @description Stop the subscription to a channel. Also fine when there was none,
          *     so a second click or a channel that is gone from INN gives no error.
          */
-        post: operations["unsubscribe_api_imls_v2_collections__channel____id__unsubscribe_post"];
+        post: operations["unsubscribe_api_imls_v2_channels__channel__unsubscribe_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -789,6 +787,27 @@ export interface components {
             /** Slug */
             slug: string;
         };
+        /** SubscribedChannel */
+        SubscribedChannel: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+        };
+        /**
+         * SubscribedChannels
+         * @description `GET /api/imls/v2/channels/subscribed`, the newest subscription first.
+         */
+        SubscribedChannels: {
+            /** Items */
+            items: components["schemas"]["SubscribedChannel"][];
+            pagination: components["schemas"]["PaginationOptions"];
+        };
         /**
          * SubscriptionState
          * @description 200 of subscribe and unsubscribe: `since` is None when not subscribed.
@@ -1132,13 +1151,11 @@ export interface operations {
             };
         };
     };
-    subscribed_api_imls_v2_collections_subscribed_get: {
+    subscribed_api_imls_v2_channels_subscribed_get: {
         parameters: {
             query?: {
                 page?: number;
                 per_page?: number;
-                "f.search"?: string;
-                tenant?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -1152,7 +1169,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BrowseResponse"];
+                    "application/json": components["schemas"]["SubscribedChannels"];
                 };
             };
             /** @description Validation Error */
@@ -1164,15 +1181,28 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description The node runs without a database (no DATABASE_URL) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "This node runs without a database"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
-    subscribe_api_imls_v2_collections__channel____id__subscribe_post: {
+    subscribe_api_imls_v2_channels__channel__subscribe_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 channel: string;
-                _id: number;
             };
             cookie?: never;
         };
@@ -1226,13 +1256,12 @@ export interface operations {
             };
         };
     };
-    unsubscribe_api_imls_v2_collections__channel____id__unsubscribe_post: {
+    unsubscribe_api_imls_v2_channels__channel__unsubscribe_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 channel: string;
-                _id: number;
             };
             cookie?: never;
         };

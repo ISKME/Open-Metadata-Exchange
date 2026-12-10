@@ -219,13 +219,11 @@ const REBUILT_PAGES: RebuiltPage[] = [
     path: '/my-library/subscribed',
     prepare: async (page) => {
       await page.routeFromHAR(desktopRecording('my-library-an-old-sub-page-moves-to-its-section'), { url: '**/api/**' });
-      await page.route('**/api/imls/v2/collections/subscribed**', (route) =>
+      await page.route('**/api/imls/v2/channels/subscribed**', (route) =>
         route.fulfill({
           json: {
-            collections: {
-              items: [{ micrositeSlug: 'ome.openstax', name: 'OpenStax', updatedOn: '2026-12-09T21:00:00Z' }],
-              pagination: { numPages: 1 },
-            },
+            items: [{ slug: 'ome.openstax', name: 'OpenStax', since: '2026-12-09T21:00:00Z' }],
+            pagination: { numPages: 1 },
           },
         }),
       );

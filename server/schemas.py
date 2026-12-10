@@ -345,6 +345,19 @@ class CollectionDetails(BaseModel):
     )
 
 
+class SubscribedChannel(BaseModel):
+    slug: str
+    name: str
+    since: datetime
+
+
+class SubscribedChannels(BaseModel):
+    """`GET /api/imls/v2/channels/subscribed`, the newest subscription first."""
+
+    items: list[SubscribedChannel]
+    pagination: PaginationOptions
+
+
 class ExploreSummary(BaseModel):
     sections: list[ExploreSection]
     response: ResponseCode

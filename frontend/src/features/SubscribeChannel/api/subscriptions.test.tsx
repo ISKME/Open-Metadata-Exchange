@@ -46,7 +46,7 @@ test('subscribing posts to the channel and marks it subscribed everywhere', asyn
   act(() => result.current.subscribe.setSubscribed(true));
 
   await waitFor(() => expect(result.current.subscribe.state).toEqual({ kind: 'done', subscribed: true }));
-  expect(post).toHaveBeenCalledWith('/api/imls/v2/collections/ome.openstax/0/subscribe');
+  expect(post).toHaveBeenCalledWith('/api/imls/v2/channels/ome.openstax/subscribe');
   expect(result.current.channels.data?.map(({ slug, subscribed }) => [slug, subscribed])).toEqual([
     [openstax.slug, true],
     [oapen.slug, false],
@@ -64,16 +64,14 @@ test('a failed unsubscribe says what failed and keeps the channel subscribed', a
   await waitFor(() =>
     expect(result.current.subscribe.state).toEqual({ kind: 'failed', message: 'Unsubscribing failed. Try again.' }),
   );
-  expect(post).toHaveBeenCalledWith('/api/imls/v2/collections/ome.openstax/0/unsubscribe');
+  expect(post).toHaveBeenCalledWith('/api/imls/v2/channels/ome.openstax/unsubscribe');
 });
 
 test('the subscriptions are read page after page', async () => {
   const page = (slug: string, numPages: number) => ({
     data: {
-      collections: {
-        items: [{ micrositeSlug: slug, name: slug, updatedOn: '2026-12-09T21:00:00Z' }],
-        pagination: { numPages },
-      },
+      items: [{ slug, name: slug, since: '2026-12-09T21:00:00Z' }],
+      pagination: { numPages },
     },
   });
   get.mockResolvedValueOnce(page('ome.a', 2)).mockResolvedValueOnce(page('ome.b', 2));
@@ -82,13 +80,11 @@ test('the subscriptions are read page after page', async () => {
   expect(get).toHaveBeenCalledTimes(2);
 });
 
-const SUBSCRIBED_URL = '/api/imls/v2/collections/subscribed';
+const SUBSCRIBED_URL = '/api/imls/v2/channels/subscribed';
 const listOf = (...slugs: string[]) => ({
   data: {
-    collections: {
-      items: slugs.map((slug) => ({ micrositeSlug: slug, name: slug, updatedOn: '2026-12-09T21:00:00Z' })),
-      pagination: { numPages: 1 },
-    },
+    items: slugs.map((slug) => ({ slug, name: slug, since: '2026-12-09T21:00:00Z' })),
+    pagination: { numPages: 1 },
   },
 });
 const noResources = {

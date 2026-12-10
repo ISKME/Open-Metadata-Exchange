@@ -10,7 +10,7 @@ const GONE = 404;
 
 function subscriptionUrl(slug: string, subscribe: boolean): string {
   const action = subscribe ? 'subscribe' : 'unsubscribe';
-  return `/api/imls/v2/collections/${encodeURIComponent(slug)}/0/${action}`;
+  return `/api/imls/v2/channels/${encodeURIComponent(slug)}/${action}`;
 }
 
 export function useSubscribe(slug: string) {
@@ -43,14 +43,6 @@ export function useSubscribe(slug: string) {
   return { state, setSubscribed: (subscribe: boolean) => mutation.mutate(subscribe) };
 }
 
-function subscriptionsOf(answer: Schemas['BrowseResponse']): Subscription[] {
-  return answer.collections.items.map(({ micrositeSlug, name, updatedOn }) => ({
-    slug: micrositeSlug,
-    name,
-    since: updatedOn,
-  }));
-}
-
 export function useSubscriptions() {
   const client = useApiClient();
   return useQuery({
@@ -58,12 +50,12 @@ export function useSubscriptions() {
     queryFn: async ({ signal }) => {
       const found: Subscription[] = [];
       for (let page = 1; ; page += 1) {
-        const { data } = await client.get<Schemas['BrowseResponse']>('/api/imls/v2/collections/subscribed', {
+        const { data } = await client.get<Schemas['SubscribedChannels']>('/api/imls/v2/channels/subscribed', {
           params: { page, per_page: MOST_PER_PAGE },
           signal,
         });
-        found.push(...subscriptionsOf(data));
-        if (page >= data.collections.pagination.numPages) return found;
+        found.push(...data.items);
+        if (page >= data.pagination.numPages) return found;
       }
     },
     retry: retryUnlessNoDatabase,

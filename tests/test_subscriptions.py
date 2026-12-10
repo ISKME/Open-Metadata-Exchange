@@ -29,6 +29,7 @@ from tests.test_card_mapping import (
 
 ON_INN = {"ome.another-library": 7, "ome.third-library": 3}
 UNKNOWN = "ome.does-not-exist"
+FOREIGN = "ome.another-library"
 
 
 async def subscribe(conninfo: str, channel: str) -> Subscription:
@@ -127,46 +128,56 @@ def fake_inn(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(utils, "site_plugin", plugin)
 
 
-def url(channel: str, action: str = "") -> str:
-    """The URLs of the frontend: the channel, then an id it sends but nobody needs."""
-    return f"/api/imls/v2/collections/{channel}/0" + (f"/{action}" if action else "")
+SUBSCRIBED = "/api/imls/v2/channels/subscribed"
 
 
-def subscribed_list(**params: str | list[str]) -> dict:
-    response = client().get("/api/imls/v2/collections/subscribed", params=params)
+def url(channel: str, action: str) -> str:
+    return f"/api/imls/v2/channels/{channel}/{action}"
+
+
+def subscribed_list(**params: str) -> dict:
+    response = client().get(SUBSCRIBED, params=params)
     assert response.status_code == HTTPStatus.OK, response.text
-    return response.json()["collections"]
+    return response.json()
 
 
-def is_subscribed(channel: str) -> bool:
-    response = client().get(url(channel))
-    assert response.status_code == HTTPStatus.OK, response.text
-    return response.json()["collection"]["subscribed"]
+def slugs(subscribed: dict) -> list[str]:
+    return [item["slug"] for item in subscribed["items"]]
 
 
 @needs_database
-@pytest.mark.usefixtures("fake_inn")
+@pytest.mark.usefixtures("fake_inn", "explore_reads_on_inn")
 @pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
-def test_subscribe_shows_on_the_channel_and_in_my_library() -> None:
+def test_subscribe_shows_on_explore_and_in_my_library() -> None:
     with node_with_database():
         assert not is_subscribed("ome.another-library")
 
         response = client().post(url("ome.another-library", "subscribe"))
         assert response.status_code == HTTPStatus.OK, response.text
         assert response.json()["subscribed"] is True
-        assert response.json()["since"]
+        since = response.json()["since"]
+        assert since
 
         assert is_subscribed("ome.another-library")
-        collections = subscribed_list()
-        assert collections["pagination"]["count"] == 1
-        [item] = collections["items"]
-        assert item["micrositeSlug"] == "ome.another-library"
-        assert item["numResources"] == ON_INN["ome.another-library"]
-        assert item["subscribed"] is True
+        subscribed = subscribed_list()
+        assert subscribed["pagination"]["count"] == 1
+        [item] = subscribed["items"]
+        assert item == {"slug": FOREIGN, "name": FOREIGN, "since": since}
 
 
 @needs_database
 @pytest.mark.usefixtures("fake_inn")
+@pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
+def test_a_channel_of_a_plugin_shows_with_the_name_the_plugin_gives_it() -> None:
+    slug, description, _plugin = next(iter(utils.get_channels()))
+    with node_with_database() as database:
+        run(subscribe(database, slug))
+        [item] = subscribed_list()["items"]
+        assert (item["slug"], item["name"]) == (slug, description)
+
+
+@needs_database
+@pytest.mark.usefixtures("fake_inn", "explore_reads_on_inn")
 @pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
 def test_unsubscribe_removes_it_also_a_second_time() -> None:
     with node_with_database():
@@ -198,19 +209,12 @@ def test_an_unknown_channel_cannot_be_subscribed_to() -> None:
 @needs_database
 @pytest.mark.usefixtures("fake_inn")
 @pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
-def test_my_library_searches_filters_and_pages() -> None:
+def test_my_library_pages_the_newest_subscription_first() -> None:
     with node_with_database():
         for channel in ON_INN:
             client().post(url(channel, "subscribe"))
 
-        def slugs(collections: dict) -> list[str]:
-            return [item["micrositeSlug"] for item in collections["items"]]
-
-        assert sorted(slugs(subscribed_list())) == sorted(ON_INN)
-        assert slugs(subscribed_list(**{"f.search": "THIRD"})) == ["ome.third-library"]
-        assert slugs(subscribed_list(tenant=["ome.another-library"])) == [
-            "ome.another-library"
-        ]
+        assert slugs(subscribed_list()) == list(reversed(ON_INN))
         first_page = subscribed_list(per_page="1", page="1")
         second_page = subscribed_list(per_page="1", page="2")
         assert first_page["pagination"]["count"] == len(ON_INN)
@@ -224,8 +228,7 @@ def test_my_library_searches_filters_and_pages() -> None:
 def test_a_channel_gone_from_inn_still_shows_so_it_can_be_unsubscribed() -> None:
     with node_with_database() as database:
         run(subscribe(database, "ome.gone-library"))
-        [item] = subscribed_list()["items"]
-        assert (item["micrositeSlug"], item["numResources"]) == ("ome.gone-library", 0)
+        assert slugs(subscribed_list()) == ["ome.gone-library"]
         response = client().post(url("ome.gone-library", "unsubscribe"))
         assert response.status_code == HTTPStatus.OK
         assert run(everything(database)) == []
@@ -246,12 +249,10 @@ def test_without_a_database_subscribing_answers_503() -> None:
     for response in (
         client().post(url("ome.another-library", "subscribe")),
         client().post(url("ome.another-library", "unsubscribe")),
-        client().get("/api/imls/v2/collections/subscribed"),
+        client().get(SUBSCRIBED),
     ):
         assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
         assert response.json() == {"detail": "This node runs without a database"}
-    # The channel page keeps working, with nothing subscribed
-    assert not is_subscribed("ome.another-library")
 
 
 @pytest.fixture
@@ -269,6 +270,10 @@ def explore_subscribed() -> dict[str, bool]:
     assert response.status_code == HTTPStatus.OK, response.text
     [channels] = [s for s in response.json()["sections"] if s["type"] == "Microsites"]
     return {channel["slug"]: channel["subscribed"] for channel in channels["data"]}
+
+
+def is_subscribed(channel: str) -> bool:
+    return explore_subscribed()[channel]
 
 
 @needs_database
@@ -298,10 +303,9 @@ def test_explore_keeps_working_when_the_database_does_not_answer() -> None:
 @pytest.mark.parametrize(
     ("method", "path"),
     [
-        ("GET", url("ome.another-library")),
         ("POST", url("ome.another-library", "subscribe")),
         ("POST", url("ome.another-library", "unsubscribe")),
-        ("GET", "/api/imls/v2/collections/subscribed"),
+        ("GET", SUBSCRIBED),
         ("GET", "/api/imls/v2/resources/saved"),
         ("GET", "/api/imls/v2/resources/subscribed"),
     ],
