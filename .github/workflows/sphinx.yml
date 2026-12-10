@@ -1,11 +1,11 @@
 name: sphinx
 
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
+  # Builds on every pull request, so a broken docs build shows before the merge.
+  # deploy_docs never runs for a pull request, only for a push to "main" or a manual run.
   push:
     branches: [ "main" ]
   pull_request:
-    branches: [ "main" ]
   # Or manually from the Actions tab
   workflow_dispatch:
 
