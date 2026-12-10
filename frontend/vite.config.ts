@@ -51,6 +51,15 @@ export default defineConfig(({ command }) => ({
       output: {
         // A CMS page loads ome.js by a fixed name, the other files keep a hash
         entryFileNames: (chunk) => (chunk.name === 'ome' ? 'ome.js' : 'assets/[name]-[hash].js'),
+        // Third-party code that every page needs gets its own file, which stays cached across
+        // releases of the app and between the node and a CMS page. Code only a lazy page uses,
+        // such as the menu of a select field, stays with that page.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, tags: ['$initial'], priority: 1 },
+            { name: 'vendor', test: /node_modules[\\/]/, tags: ['$initial'] },
+          ],
+        },
       },
     },
   },
