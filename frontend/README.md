@@ -46,7 +46,8 @@ REACT_APP_API_URL=http://localhost:5001 npm run start
 
 `REACT_APP_API_URL` is the only environment variable that the build config reads
 (`vite.config.ts`). It is not part of the build: the built app calls the API on the node
-that serves it. Only `npm run start` shows the component gallery on `/dev/components`.
+that serves it. Only the dev server of `npm run start` shows the component gallery on
+`/dev/components`. A build leaves it out, also `npm run build:dev`.
 
 ## Test
 
@@ -92,8 +93,9 @@ npm run build:prod
 
 Vite writes the build to `build/`: `index.html`, `ome.js` and the other files in `assets/` with
 a hash in their name. The code every page needs is split into a few files (`react`, `vendor`,
-`app`). Home, Search and the page for an unknown path are in that code, every other page has a
-file of its own that loads when it opens. The source maps are built but not linked from the
+`app`). Home, Search and the page for an unknown path are in that code. The code of every other
+page is in a file that loads when the page opens. Some pages share a file, such as the
+accessibility and privacy statements. The source maps are built but not linked from the
 code.
 
 The build expects to be served under `/static/`. `Dockerfile-fe` copies it into nginx under
