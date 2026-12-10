@@ -138,18 +138,6 @@ function nodeFolderUrl(apiUrl: string): URL {
   return new URL(apiUrl.endsWith('/') ? apiUrl : `${apiUrl}/`, window.location.href);
 }
 
-let oldPagesImages: number | null = null;
-
-export function setOldPagesApiUrl(apiUrl: string): void {
-  axios.defaults.baseURL = apiUrl;
-  const nodeUrl = nodeFolderUrl(apiUrl);
-  if (oldPagesImages !== null) axios.interceptors.response.eject(oldPagesImages);
-  oldPagesImages = axios.interceptors.response.use((response) => ({
-    ...response,
-    data: imagesFromNode(response.data, nodeUrl),
-  }));
-}
-
 // The tenant comes from the hostname of the node, so no tenant header is sent.
 export function createApiClient(baseURL: string): AxiosInstance {
   const client = axios.create({

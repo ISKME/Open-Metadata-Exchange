@@ -1,6 +1,5 @@
 import { StrictMode, startTransition } from 'react';
 import { createRoot } from 'react-dom/client';
-import { setOldPagesApiUrl } from '@/api';
 import { App } from './App';
 import type { LayoutOptions } from './layout/AppLayout';
 
@@ -43,7 +42,6 @@ export function mountOme(container: HTMLElement, options: MountOptions = {}): ()
   }
   if (nonce !== undefined && typeof nonce !== 'string') throw new Error(`mountOme: nonce must be text, got "${nonce}"`);
   const layout = layoutFrom(options);
-  setOldPagesApiUrl(apiUrl);
   const root = createRoot(container);
   // A transition lets React split the first render into short tasks, so the main thread stays free
   // for a tap and the page stays under the total blocking time budget of Lighthouse
