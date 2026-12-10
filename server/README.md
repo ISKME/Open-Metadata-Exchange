@@ -41,10 +41,12 @@ FastAPI connects to INN when it starts. It reads the address from `NNTP_SERVER` 
 of the host, not on 119, so FastAPI on the host needs an INN of its own on port 119, or a
 forward from port 119 to 1119.
 
+Copy `.env.example` to `.env` and set `NNTP_SERVER`, `CMS_PLUGIN` and, if you have a
+database, `OME_DATABASE_URL`. `uv run` only reads `.env` with `--env-file`:
+
 ```bash
 uv sync --group dev
-CMS_PLUGIN=server.plugins.qubes.plugin.QubesPlugin \
-    uv run fastapi dev --host=0.0.0.0 --port=5001 server/main.py
+uv run --env-file .env fastapi dev --host=0.0.0.0 --port=5001 server/main.py
 open http://localhost:5001
 open http://localhost:5001/docs
 ```
