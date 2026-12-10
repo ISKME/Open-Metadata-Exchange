@@ -14,7 +14,7 @@ nodes: two in the cluster and one Docker Compose node outside it
 | Volumes `nntp-db`, `nntp-spool` | PersistentVolumeClaims `db-inn-0` (1 Gi), `spool-inn-0` (5 Gi) | Articles, history and the backlog for the peers survive a restart or a new pod. |
 | Secret `ome_config` from `config.json` | Secret `ome-config`, mounted at `/run/secrets/ome_config` | Same file, same path; never in the image. |
 | `healthcheck` of the image | Startup and readiness probe, same command; liveness probe only checks that innd answers | Ready only while innd accepts articles. Throttled (full disk) or paused, the pod gets no traffic but is not restarted: a restart would not fix it and would lose innfeed's backlog. |
-| Port `1119:119` | Service `inn-peers` (NodePort, or LoadBalancer on a cloud) | How peers outside the cluster reach the node. |
+| Port `119:119` | Service `inn-peers` (NodePort, or LoadBalancer on a cloud) | How peers outside the cluster reach the node. |
 | Network `ome_net` | Service `inn` (headless) | How peers inside the same cluster reach it: `inn.<namespace>.svc.cluster.local`. |
 
 ## Start a node

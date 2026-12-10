@@ -8,6 +8,14 @@ Distributed / Decentralized Network for Open Metadata Exchange
 [![ome_ci](https://github.com/ISKME/Open-Metadata-Exchange/actions/workflows/ci.yml/badge.svg)](https://github.com/ISKME/Open-Metadata-Exchange/actions/workflows/ci.yml)
 [![ome_docs](https://github.com/ISKME/Open-Metadata-Exchange/actions/workflows/sphinx.yml/badge.svg)](https://github.com/ISKME/Open-Metadata-Exchange/actions/workflows/sphinx.yml)
 
+## Install a node
+
+To run an OME node that peers with other nodes, follow [INSTALL.md](INSTALL.md). It uses
+[`deploy/compose.yaml`](deploy/compose.yaml) and the published images. Which compose file is for
+what: [deploy/README.md](deploy/README.md).
+
+The rest of this page is for development: it builds the images from the source.
+
 ## High-level "what connects to what"
 
 ```mermaid

@@ -1,83 +1,32 @@
-# Firewall: open the NNTP port only for your peers
+# Firewall: why and special cases
 
-> **Temporary page.** It helps partners who run a node today and have trouble with the firewall.
-> It will move into the installation guide, where `ome-node` will set up this firewall for you.
->
-> Tested on Ubuntu 26.04 LTS with Docker 29.10 and UFW, including a reboot. Not yet tested on
-> older releases such as Ubuntu 22.04, or behind NAT.
+Step 4 of [INSTALL.md](INSTALL.md) sets up the firewall of a node: follow it there. This page
+explains why the node needs its own rule, and covers the cases that step 4 does not: a server
+behind a router, changing the peers, port 80, and other systems. Later, the installer will set up
+this firewall for you. Replace the words in CAPITALS by your own values.
+
+> Tested on Ubuntu 26.04 LTS with Docker 29.10 and UFW, including a reboot, and on the nodes of the
+> Odisee OME team, which wrote this page.
+> Not yet tested on older releases such as Ubuntu 22.04, or behind NAT.
 
 ## Why your firewall does not protect the NNTP port
 
-INN listens on port 119 inside its container, and Docker publishes that port on the host (119 or
-1119, see step 1) with DNAT. That traffic takes the *forward* path through the host, while UFW
-and firewalld filter the *input* path. So `ufw deny 119` has no effect: anyone who reaches the
-published port talks to INN.
+INN listens on port 119 inside its container, and Docker publishes that port on the host (port
+119, unless you changed `OME_NNTP_PORT`) with DNAT. That traffic takes the *forward* path through
+the host, while UFW and firewalld filter the *input* path. So `ufw deny 119` has no effect: anyone
+who reaches the published port talks to INN.
 
-The rule below looks at port 119 in the container, so it works whatever port the host publishes.
+Peering has no password: INN accepts articles from every address in its list of peers. That is
+why only the peers may reach port 119.
 
-The steps below add one small nftables table, `inet ome_nntp`, that rejects every connection to
-the NNTP port that does not come from one of your peers. The same table runs on our own nodes,
-so every node has the same rule, whatever its distribution or firewall.
+## What the rule looks like
 
-## What you need
-
-1. Linux with nftables: Ubuntu 20.04 or later, Debian 11 or later, RHEL/Rocky 8 or later.
-   Check with `sudo nft --version`. Docker Desktop and Synology have no nftables: there, allow
-   the NNTP port only for your peers on your router.
-2. The IPv4 address of each peer. Look it up from the `dns_name` of the peer in your
-   `config.json` (replace `nntp.example.org`):
-
-   ```shell
-   dig +short nntp.example.org
-   ```
-
-   It prints the address. No output means that the name does not exist.
-
-## 1. Publish the NNTP port on IPv4 only
-
-If peers reach your server directly (it has its own address that they connect to), publish port
-119 itself. In `docker-compose.yml`, service `nntp-server`:
-
-```yaml
-    ports:
-      - "0.0.0.0:119:119"
-```
-
-Keep the quotes. `0.0.0.0` publishes the port on IPv4 only. Docker sends IPv6 connections to a published port
-through a proxy instead of DNAT, so the rule below would not see them, and INN would think they
-come from the Docker network.
-
-Is your server behind a router with NAT? Then read the next section first.
-
-### Behind a router with NAT (not tested by us yet)
-
-Our team has not tried this setup yet; we will test it and update this section.
-
-1. Let the router forward port 119 to port 1119 of your server (as `INSTALL.md` describes), and
-   publish `"0.0.0.0:1119:119"`.
-2. Find out which address your server sees. On the server run:
-
-   ```shell
-   sudo tcpdump -n -c 1 -i any 'tcp port 1119 and tcp[tcpflags] & tcp-syn != 0'
-   ```
-
-   and connect from a host **outside** your network: `nc -vz <your-public-address> 119`.
-   Never test from inside your own network: then the server always sees your router.
-3. Look at the source address that tcpdump prints:
-
-   | You see | Meaning | What to do |
-   | --- | --- | --- |
-   | the public address of the outside host | the router passes addresses on | use the rule on this page with the addresses of your peers |
-   | an address of your router or network | the router replaces the address, so the server cannot tell peers apart | allow port 119 only for your peers **on the router** itself; the rule on this page cannot help |
-
-## 2. Write the rule
-
-Create `/etc/nftables/ome-nntp-peers.nft` (`sudo mkdir -p /etc/nftables` first) and put the
-addresses of your peers in `elements`:
+Step 4 of INSTALL.md writes `/etc/nftables/ome-nntp-peers.nft`. With two peers, it looks like
+this (the two addresses are examples):
 
 ```text
 #!/usr/sbin/nft -f
-# Only the NNTP peers may reach port 119 of the NNTP container.
+# Only the NNTP peers may reach port 119 of the NNTP container. See FIREWALL.md.
 
 # Replace the whole table in one step: create it if needed, delete it, add it again.
 table inet ome_nntp
@@ -100,100 +49,123 @@ table inet ome_nntp {
 }
 ```
 
-Check the file with `sudo nft -c -f /etc/nftables/ome-nntp-peers.nft`. No output means it is valid.
+What each part does:
 
-## 3. Load the rule at boot, before Docker
+1. **Its own table**, `inet ome_nntp`. It does not touch the rules of Docker, UFW or firewalld,
+   and the same table runs on the nodes of the Odisee OME team, whatever their distribution or
+   firewall.
+2. **The set `peers`**: the IPv4 addresses of your peers. Without peers, there is no `elements`
+   line, so the set is empty and nobody can reach port 119. An empty `elements = { }` is not valid.
+3. **The chain `forward`** runs before Docker and firewalld. It refuses every connection to port
+   119 of the container that does not come from a peer, and every IPv6 connection.
+4. **Port 119 in the container**: the rule works whatever port the host publishes.
 
-Create `/etc/systemd/system/ome-nntp-firewall.service`:
+**Why IPv4 only.** `deploy/compose.yaml` publishes the port as `0.0.0.0:119`, so on IPv4 only.
+Docker sends IPv6 connections to a published port through a proxy instead of DNAT, so the rule
+would not see them, and INN would think they come from the Docker network. Keep the `0.0.0.0`.
 
-```ini
-[Unit]
-Description=OME: only the NNTP peers may reach port 119 (nftables table ome_nntp)
-After=firewalld.service ufw.service
-Before=docker.service
+**Why not the `nftables` service** of Debian or Ubuntu: its `/etc/nftables.conf` starts with
+`flush ruleset`, which also removes the rules of Docker and UFW. The service
+`ome-nntp-firewall` of step 4 loads only this table.
 
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-ExecStart=/usr/sbin/nft -f /etc/nftables/ome-nntp-peers.nft
-ExecReload=/usr/sbin/nft -f /etc/nftables/ome-nntp-peers.nft
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Make Docker wait for it. Create `/etc/systemd/system/docker.service.d/ome-nntp-firewall.conf`
-(`sudo mkdir -p /etc/systemd/system/docker.service.d` first):
-
-```ini
-[Unit]
-Requires=ome-nntp-firewall.service
-After=ome-nntp-firewall.service
-```
-
-If the rule cannot be loaded, Docker does not start either, so the port is never open without
-the rule. Then load everything:
-
-```shell
-sudo systemctl daemon-reload
-sudo systemctl enable --now ome-nntp-firewall
-sudo systemctl restart docker
-```
-
-Restarting Docker stops your containers. Start them again from the folder with
-`docker-compose.yml`:
-
-```shell
-sudo docker compose up -d
-```
-
-Do not use the `nftables` service of Ubuntu or Debian for this: its `/etc/nftables.conf` starts
-with `flush ruleset`, which also removes the rules of Docker and UFW.
-
-## 4. Check it
-
-```shell
-sudo nft list table inet ome_nntp
-```
-
-`ufw status` does not show this rule: it is in its own table.
-
-Then test from another host outside your server, on the address and port your peers use
-(port 119, also behind NAT). Test both ways:
-
-1. **A host that is not in `elements`** must be refused. Without a peer at hand, put a wrong
-   address in `elements` first.
-2. **A host that is in `elements`** must get through. Add its address (see "Change the peers")
-   and test again.
-
-```shell
-nc -vz <your-address> 119                       # or, without nc (RHEL, Rocky):
-curl -v --max-time 5 telnet://<your-address>:119
-```
-
-| Result | Meaning |
-| --- | --- |
-| `Connection refused`, at once | the rule refuses this host |
-| `200 ... InterNetNews ... ready` | the host gets through (stop `curl` with Ctrl+C) |
-| a time-out | something else blocks it: check that the NNTP container runs (`sudo docker compose ps`) |
-
-After a reboot, start the stack again with `sudo docker compose up -d`: `docker-compose.yml` has
-no restart policy yet. If `nntp-server` stops at once, recreate it with
-`sudo docker compose up -d --force-recreate nntp-server` (fixed by
-[ISKME/Open-Metadata-Exchange#457](https://github.com/ISKME/Open-Metadata-Exchange/pull/457)).
+**A server at a cloud provider** counts as reachable directly, even when the provider gives the
+server a private address and translates its public address to it: the server still sees the
+real address of each peer, so the rule works.
 
 ## Change the peers
 
-Edit `elements` in `/etc/nftables/ome-nntp-peers.nft`, then:
+Do this when you add a peer (step 7 of INSTALL.md), remove one, or when the address of a peer
+changes.
+
+1. Open the rule: `sudo nano /etc/nftables/ome-nntp-peers.nft`
+2. Change the line `elements`, under `type ipv4_addr`. The whole line, with one peer:
+
+   ```text
+           elements = { PEER_IP }
+   ```
+
+   With two peers, a comma in between:
+
+   ```text
+           elements = { PEER_IP, SECOND_PEER_IP }
+   ```
+
+   No peers left? Remove the whole line.
+3. Save with Ctrl+O and Enter, close with Ctrl+X.
+4. Check the file and load it:
+
+   ```shell
+   sudo nft -c -f /etc/nftables/ome-nntp-peers.nft && sudo systemctl reload ome-nntp-firewall
+   ```
+
+   No output means it worked.
+5. At a cloud provider: change its firewall for port 119 the same way.
+
+To find the address of a peer from its DNS name: `getent ahostsv4 PEER_DNS_NAME`.
+
+## Behind a router with NAT (not tested yet)
+
+This setup is not tested yet. This section will be updated after a test.
+
+1. Let the router forward port 119 to port 119 of your server.
+2. Find out which address your server sees. On the server run:
+
+   ```shell
+   sudo tcpdump -n -c 1 -i any 'tcp port 119 and tcp[tcpflags] & tcp-syn != 0'
+   ```
+
+   and connect from a host **outside** your network: `curl -v --max-time 5 telnet://YOUR_PUBLIC_ADDRESS:119`.
+   Never test from inside your own network: then the server always sees your router.
+3. Look at the source address that tcpdump prints:
+
+   | You see | Meaning | What to do |
+   | --- | --- | --- |
+   | the public address of the outside host | the router passes addresses on | use the rule of step 4 with the addresses of your peers |
+   | an address of your router or network | the router replaces the address, so the server cannot tell peers apart | allow port 119 only for your peers **on the router** itself; the rule of step 4 cannot help |
+
+## Check it from outside
+
+Test from a computer outside your server, on the address and port your peers use:
 
 ```shell
-sudo systemctl reload ome-nntp-firewall
+curl -v --max-time 5 telnet://YOUR_DNS_NAME:119
 ```
 
-Do this also when the IP address of a peer changes.
+On Windows, in PowerShell: `Test-NetConnection YOUR_DNS_NAME -Port 119`.
 
-## The other published ports
+| Result | Meaning |
+| --- | --- |
+| `Connection refused`, at once | The rule refuses this computer. Right for a stranger; for a peer, check its address in `elements` |
+| `200 ... InterNetNews ... ready`, or `TcpTestSucceeded : True` | This computer gets through. Right for a peer; for a stranger, check step 4 |
+| A time-out | Something else blocks it, such as the firewall of your cloud provider, or the node does not run (`cd /opt/ome && sudo docker compose ps`) |
 
-`docker-compose.yml` also publishes the API (`5001`) and the frontend (`4000`), and UFW does not
-protect them either. If you do not need them from outside, publish them on the host only, for
-example `127.0.0.1:4000:80`.
+After a reboot, the rule is loaded before Docker, and Docker starts the node again by itself.
+
+## Port 80: the website and the API
+
+`deploy/compose.yaml` also publishes port 80, for the website and the API. Docker opens it past
+UFW and firewalld too, so `ufw deny 80` has no effect either.
+
+Port 80 must not be reachable from the internet: the website has no HTTPS yet, and the API has no
+login of its own. Pick the line that fits your server:
+
+| Your server | What to do |
+| --- | --- |
+| At a cloud provider | In the firewall of the provider, do not allow port 80 from the internet. Reach the website through an SSH tunnel (step 6 of INSTALL.md). |
+| In your own building, behind a router | Do not forward port 80 on the router. The library's network reaches the website; the internet does not. |
+| Reachable from the internet with no firewall in front | Publish port 80 on one address of the server only: see below. |
+
+To publish port 80 on one address only, create a file `.env` next to `compose.yaml` with one of
+these lines, then run `sudo docker compose up -d` in `/opt/ome`:
+
+- `OME_HTTP_PORT=127.0.0.1:80`: only the server itself. Reach the website through an SSH tunnel.
+- `OME_HTTP_PORT=10.0.0.5:80`: only through the internal address of the server (replace
+  `10.0.0.5` by yours, from `hostname -I`).
+
+## Other systems
+
+1. **RHEL or Rocky Linux:** install nftables with `sudo dnf install -y nftables`. The rest of step 4
+   is the same.
+2. **Docker Desktop and Synology** have no nftables: allow port 119 only for your peers on your
+   router. These are not supported for a node that peers (see INSTALL.md, "Other platforms and
+   tools").
