@@ -91,13 +91,6 @@ class Metadata(BaseModel):
         return spdx_license
 
 
-class Card(BaseModel):
-    number: int
-    headers: dict
-    subject: str
-    body: Metadata | str
-
-
 class NewsgroupPost(BaseModel):
     id: int
     channel: str

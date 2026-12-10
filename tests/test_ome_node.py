@@ -53,38 +53,6 @@ def test_pynntp_client() -> None:
         )
 
 
-@pytest.mark.xfail(reason="ome_node.get_client() was removed.", strict=True)
-def test_channels() -> None:
-    """
-    Ensure that the default channels are all disabled.
-    """
-    assert not list(ome_node.channels())
-
-
-@pytest.mark.usefixtures("enable_a_default_newsgroup")
-@pytest.mark.xfail(reason="enable_a_default_newsgroup() is broken.", strict=True)
-def test_one_channel() -> None:
-    """
-    Let's enable the channel 'local.test' so we can use it for the remaining tests.
-    """
-    for channel in ome_node.channels():
-        assert channel.name == "local.test"
-        assert channel.description == "Local test group"
-
-
-@pytest.mark.usefixtures("enable_a_default_newsgroup")
-@pytest.mark.xfail(reason="enable_a_default_newsgroup() is broken.", strict=True)
-def test_channel_summary() -> None:
-    nntp_client = ome_node.get_client()
-    for channel in ome_node.channels():
-        channel_summary = ome_node.channel_summary(channel.name)
-        total, first, last, group = nntp_client.group(channel_summary.name)
-        assert channel_summary.name == group == "local.test"
-        assert channel_summary.estimated_total_articles == total == 0
-        assert channel_summary.first_article == first == 1
-        assert channel_summary.last_article == last == 0
-
-
 jane_austen_novels = {
     "Sense and Sensibility": 1811,
     "Pride and Prejudice": 1813,
@@ -182,25 +150,6 @@ def test_create_post(metadata: schemas.Metadata) -> None:
     )
 
 
-@pytest.mark.skipif(
-    not hasattr(ome_node, "channel_cards"),
-    reason="channel_cards was removed",
-)
-@pytest.mark.usefixtures("enable_a_default_newsgroup")
-def test_channel_cards() -> None:
-    cards = list(ome_node.channel_cards("local.test", 1, 100))
-    assert len(cards) == len(sue_grafton_books)
-    first_card = cards[0]
-    assert first_card.number == 1
-    assert first_card.body.title == "A is for Alibi"
-    assert first_card.body.url == "https://en.wikipedia.org/wiki/A_is_for_Alibi"
-    last_card = cards[-1]
-    assert last_card.number == len(sue_grafton_books) == 25
-    assert last_card.body.title == "Y is for Yesterday"
-    assert last_card.body.url == "https://en.wikipedia.org/wiki/Y_is_for_Yesterday"
-
-
-# @pytest.mark.usefixtures("enable_a_default_newsgroup")
 @pytest.mark.parametrize("metadata", sample_metadata_boston())
 def test_utils_get_channels(metadata: schemas.Metadata) -> None:
     assert isinstance(metadata, schemas.Metadata)
@@ -233,15 +182,3 @@ def test_utils_get_channels_filters() -> None:
     assert dict(plugin.newsgroups) == {"ome.collage_photos": description}
     assert plugin.site_name == "Collage Photos"
     assert plugin.librarian_contact == "info@iskme.org"
-
-
-# def test_utils_get_latest_articles(metadata: schemas.Metadata) -> None:
-# def test_utils_get_active_channels() -> None:
-# def test_utils_explore_summary() -> ExploreSummary:
-# def test_utils_post_to_summary(post: Post) -> ResourceSummaryData:
-# def test_utils_post_to_details(post: Post) -> ResourceDetailData:
-# def test_utils_browse_results(
-#     sortby: str = "timestamp", per_page: int = 3
-# ) -> BrowseResponse:
-# def test_utils_get_channel_summary(
-# def test_utils_get_channel_resources(

@@ -34,7 +34,6 @@ from server.schemas import (
     AlreadySavedResponse,
     Attachment,
     BrowseResponse,
-    Card,
     CardRef,
     Channel,
     ChannelResourcesResponse,
@@ -154,18 +153,6 @@ async def get_channel_synopsis(name: ChannelInPath) -> ChannelSummaryResponse:
         raise channel_not_found(name) from error
 
 
-@app.get("/api/channel/{name}/cards")
-async def get_channel_cards(
-    name: str, page: int = 1, page_size: int = 10
-) -> list[Card]:
-    """
-    http://localhost:5001/api/channel/ome.eric/cards?page=2&page_size=25
-    """
-    start = (page - 1) * page_size + 1
-    end = start + page_size - 1
-    return ome_node.channel_cards(name, start, end)
-
-
 def node_db(request: Request) -> AsyncConnectionPool | None:
     """The pool of the node database, or None when the node runs without one."""
     return getattr(request.app.state, "db", None)
@@ -270,11 +257,6 @@ async def create_post(
         async with pool.connection() as conn:
             await card_mapping.remember(conn, sent, item, channel, "published")
     return bool(sent)
-
-
-@app.post("/api/channel/{name}/import")
-async def import_post(name: str, card: CardRef) -> bool:
-    return ome_node.import_post(name, card.id)
 
 
 def current_plugin() -> OMEPlugin:
