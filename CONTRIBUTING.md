@@ -38,19 +38,26 @@ This project requires that a current version of `Docker Desktop` is properly ins
 
 ## Python tests
 
-CI runs the tests in `.github/workflows/ci.yml`, on Linux, with INN and PostgreSQL as services
-on the runner:
+CI runs the tests in two jobs of `.github/workflows/ci.yml`, on Linux. The job
+`inn-docker_uv` has INN and PostgreSQL as services on the runner, and runs:
 
 ```bash
 uv run pytest --iterations=8 --parallel-threads=auto --ignore-gil-enabled
+```
+
+This runs each test in several threads at once, 8 times in each thread
+([pytest-run-parallel](https://github.com/Quansight-Labs/pytest-run-parallel)), to find code
+that is not safe in threads.
+
+The job `peering` has no services. It runs the peering tests, which start two INN nodes of
+their own in Docker that must exchange an article (see
+[tests/peering/README.md](tests/peering/README.md)):
+
+```bash
 uv run pytest tests/peering -m peering -v
 ```
 
-The first command runs each test in several threads at once, 8 times in each thread
-([pytest-run-parallel](https://github.com/Quansight-Labs/pytest-run-parallel)), to find code
-that is not safe in threads. The second runs the peering tests: two INN nodes
-in Docker that must exchange an article, see [tests/peering/README.md](tests/peering/README.md).
-A plain `uv run pytest` skips them.
+A plain `uv run pytest` skips the peering tests.
 
 ### What a test needs
 
