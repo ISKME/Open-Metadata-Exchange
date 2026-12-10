@@ -29,14 +29,36 @@ test('a test query client does not retry, unless the test asks for it', () => {
   expect(retrying.getDefaultOptions().queries?.retry).toBe(2);
 });
 
-test('mockQuery answers as a loaded query with the given fields on top', () => {
-  const useAnswer = vi.fn((): { data: string | undefined; isPending: boolean; isError: boolean } => ({
+describe('mockQuery', () => {
+  const useAnswer = vi.fn((): { data: string | undefined; isPending: boolean; isError: boolean; error: unknown } => ({
     data: undefined,
-    isPending: true,
+    isPending: false,
     isError: false,
+    error: null,
   }));
-  mockQuery(useAnswer, { data: 'loaded' });
-  expect(useAnswer()).toMatchObject({ data: 'loaded', isPending: false, isError: false, error: null });
+
+  test('without data or an error the query is still pending', () => {
+    mockQuery(useAnswer, {});
+    expect(useAnswer()).toMatchObject({ data: undefined, isPending: true, isError: false, error: null });
+  });
+
+  test('with data the query has loaded', () => {
+    mockQuery(useAnswer, { data: 'loaded' });
+    expect(useAnswer()).toMatchObject({ data: 'loaded', isPending: false, isError: false, error: null });
+  });
+
+  test('with an error the query has failed, and keeps the data it may still have', () => {
+    const down = new Error('down');
+    mockQuery(useAnswer, { error: down });
+    expect(useAnswer()).toMatchObject({ data: undefined, isPending: false, isError: true, error: down });
+    mockQuery(useAnswer, { data: 'old', error: down });
+    expect(useAnswer()).toMatchObject({ data: 'old', isPending: false, isError: true });
+  });
+
+  test('fields the test gives win', () => {
+    mockQuery(useAnswer, { data: 'loaded', isPending: true });
+    expect(useAnswer()).toMatchObject({ data: 'loaded', isPending: true });
+  });
 });
 
 test('the mocked API client rejects a call the test did not answer', async () => {
