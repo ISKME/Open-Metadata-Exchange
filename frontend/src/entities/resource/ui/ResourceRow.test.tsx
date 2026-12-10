@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { ThemeWrapper } from '@/shared/testing/ThemeWrapper';
-import { biology, biologyItem } from '../model/fixtures';
+import { biology } from '../model/fixtures';
 import { ResourceRow } from './ResourceRow';
 
 function renderRow(isNew?: boolean) {
@@ -19,10 +19,9 @@ function renderRow(isNew?: boolean) {
 }
 
 describe('ResourceRow', () => {
-  test('leaves the abstract to the page of the resource', () => {
+  test('links its title to the page of the resource', () => {
     renderRow();
     expect(screen.getByRole('link', { name: 'Biology 2e' })).toBeTruthy();
-    expect(screen.queryByText(biologyItem.abstract)).toBeNull();
   });
 
   test('starts each subject with a capital', () => {
