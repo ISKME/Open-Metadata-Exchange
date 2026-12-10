@@ -1,5 +1,3 @@
-"""Unknown channels and bad channel names on the channel routes."""
-
 import re
 from http import HTTPStatus
 

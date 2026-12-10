@@ -467,7 +467,10 @@ async def subscribed(
     params: Annotated[SubscribedChannelsParams, Query()],
     pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
 ) -> SubscribedChannels:
-    """The channels this library subscribes to, for My Library."""
+    """Paged, the newest subscription first.
+
+    A channel that is gone from INN still shows, so the librarian can unsubscribe.
+    """
     found = await read_subscriptions(require_db(pool))
     return await asyncio.to_thread(
         subscribed_channel_page, found, page=params.page, per_page=params.per_page

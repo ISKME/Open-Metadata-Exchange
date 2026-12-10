@@ -1,5 +1,3 @@
-"""get_last_n_posts reads no more articles than it was asked for."""
-
 from typing import Self
 
 import pytest

@@ -318,7 +318,7 @@ class SubscribedChannel(BaseModel):
 
 
 class SubscribedChannels(BaseModel):
-    """`GET /api/imls/v2/channels/subscribed`, the newest subscription first."""
+    """The newest subscription first."""
 
     items: list[SubscribedChannel]
     pagination: PaginationOptions

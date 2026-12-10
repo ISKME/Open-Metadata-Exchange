@@ -116,7 +116,9 @@ export interface paths {
         };
         /**
          * Subscribed
-         * @description The channels this library subscribes to, for My Library.
+         * @description Paged, the newest subscription first.
+         *
+         *     A channel that is gone from INN still shows, so the librarian can unsubscribe.
          */
         get: operations["subscribed_api_imls_v2_channels_subscribed_get"];
         put?: never;
@@ -633,7 +635,7 @@ export interface components {
         };
         /**
          * SubscribedChannels
-         * @description `GET /api/imls/v2/channels/subscribed`, the newest subscription first.
+         * @description The newest subscription first.
          */
         SubscribedChannels: {
             /** Items */

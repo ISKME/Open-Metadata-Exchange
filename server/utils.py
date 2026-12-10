@@ -190,9 +190,7 @@ def post_to_details(post: Post) -> ResourceDetailData:
 def subscribed_channel_page(
     subscriptions: list[Subscription], *, page: int, per_page: int
 ) -> SubscribedChannels:
-    """The channels this library subscribes to, for My Library.
-
-    A channel that is gone from INN still shows, so the librarian can unsubscribe.
+    """A channel that is gone from INN still shows, so the librarian can unsubscribe.
     A channel of another node has no plugin here and shows its newsgroup name.
     """
     names = {slug: description for slug, description, _plugin in get_channels()}
