@@ -11,14 +11,18 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ENV_EXAMPLE = REPO_ROOT / ".env.example"
 
-# Where a variable of `.env` is read: the Python code (os.getenv), the template
-# of the FastAPI .env (env("...")) and the interpolation of Docker Compose.
-READERS = (
+PYTHON_FILES = (
     *sorted((REPO_ROOT / "server").rglob("*.py")),
     *sorted((REPO_ROOT / "scripts").glob("*.py")),
-    REPO_ROOT / "env.j2",
-    REPO_ROOT / "docker-compose.yml",
 )
+# A real read of KEY, not a mention in a comment or a string. The scripts read
+# their settings with os.getenv into a dict named env, hence env["KEY"].
+PYTHON_READ = (
+    r"""(?:getenv|environ\.get)\(\s*["']{key}["']"""
+    r"""|(?:environ|\benv)\[\s*["']{key}["']\]"""
+)
+TEMPLATE_READ = r"""\benv\(\s*["']{key}["']\s*\)"""
+COMPOSE_READ = r"\$\{{{key}\b"
 
 _ENV_EXAMPLE_REQUIRED_KEYS = (
     "NNTP_SERVER",
@@ -40,8 +44,17 @@ def documented_keys() -> list[str]:
     return KEY_LINE.findall(ENV_EXAMPLE.read_text(encoding="utf-8"))
 
 
-def code_that_reads_env() -> str:
-    return "\n".join(path.read_text(encoding="utf-8") for path in READERS)
+def text_of(*paths: Path) -> str:
+    return "\n".join(path.read_text(encoding="utf-8") for path in paths)
+
+
+def is_read(key: str) -> bool:
+    readers = (
+        (PYTHON_READ, text_of(*PYTHON_FILES)),
+        (TEMPLATE_READ, text_of(REPO_ROOT / "env.j2")),
+        (COMPOSE_READ, text_of(REPO_ROOT / "docker-compose.yml")),
+    )
+    return any(re.search(pattern.format(key=key), text) for pattern, text in readers)
 
 
 def test_env_example_exists() -> None:
@@ -54,8 +67,7 @@ def test_env_example_documents_key(key: str) -> None:
 
 
 def test_every_key_of_env_example_is_read() -> None:
-    code = code_that_reads_env()
-    unread = [key for key in documented_keys() if not re.search(rf"\b{key}\b", code)]
+    unread = [key for key in documented_keys() if not is_read(key)]
     assert not unread, f".env.example sets keys that no code reads: {unread}"
 
 
