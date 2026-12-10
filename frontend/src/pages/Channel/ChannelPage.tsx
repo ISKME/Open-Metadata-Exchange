@@ -31,6 +31,7 @@ import {
   Pagination,
   QueryStates,
   SelectField,
+  StatusLine,
   withValue,
 } from '@/shared/ui';
 import { NoResources, ResourceList } from '@/widgets/ResourceList';
@@ -50,7 +51,7 @@ interface ChannelResourcesProps {
 function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
   const nodeChannel = useIsNodeChannel(slug);
   const headingId = useId();
-  const statusRef = useRef<HTMLElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const query = useDebouncedValue(search.query, FILTER_DELAY_MS);
   const pathOf = (page: number) => channelPath(slug, { ...search, page });
   const resources = useResources({
@@ -130,9 +131,9 @@ function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
         <Typography variant="h2" id={headingId}>
           Resources
         </Typography>
-        <Typography ref={statusRef} role="status" variant="body2" color="text.secondary" tabIndex={-1}>
+        <StatusLine ref={statusRef}>
           {searchStatus({ query, result, searching: isPending || isPlaceholderData })}
-        </Typography>
+        </StatusLine>
         <QueryStates
           query={resources}
           onRetry={() => void resources.refetch()}

@@ -1,6 +1,5 @@
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { channelCount, useChannels, type Channel } from '@/entities/channel';
@@ -13,6 +12,7 @@ import {
   PageHeader,
   Pagination,
   SelectField,
+  StatusLine,
   withValue,
 } from '@/shared/ui';
 import { ChannelRows, ChannelsLoader } from '@/widgets/ChannelList';
@@ -80,14 +80,14 @@ function ExploreChannels({ channels, state, onChange }: ExploreProps) {
   const { items, page } = onPage(shown, state.page);
   const pageCount = pageCountOf(shown.length);
   const filtered = Boolean(state.text || state.library || state.subject);
-  const statusRef = useRef<HTMLElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
 
   return (
     <Stack spacing={4}>
-      <Typography ref={statusRef} role="status" variant="body2" color="text.secondary" tabIndex={-1}>
+      <StatusLine ref={statusRef}>
         {channelCount(shown.length)}
         {pageSuffix(page, pageCount)}
-      </Typography>
+      </StatusLine>
       {items.length > 0 ? (
         <ChannelRows channels={items} withLibrary />
       ) : (

@@ -6,7 +6,7 @@ import type { FetchedResources } from '@/entities/resource';
 import { useSavedResources } from '@/features/SaveResource';
 import { myLibraryPath, pageOf, routes } from '@/shared/config/routes';
 import { counted } from '@/shared/lib';
-import { AppLink, LoadingRows, Pagination, QueryStates, type EmptyStateProps } from '@/shared/ui';
+import { AppLink, LoadingRows, Pagination, QueryStates, StatusLine, type EmptyStateProps } from '@/shared/ui';
 import { ResourceList } from '@/widgets/ResourceList';
 
 const SAVED_ROWS = 10;
@@ -36,14 +36,12 @@ function emptySaved({ result, notOnNode }: FetchedResources): EmptyStateProps | 
 export function SavedSection() {
   const [params] = useSearchParams();
   const page = pageOf(params);
-  const statusRef = useRef<HTMLElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const query = useSavedResources(page, SAVED_ROWS);
 
   const savedList = ({ result, notOnNode }: FetchedResources) => (
     <>
-      <Typography ref={statusRef} role="status" tabIndex={-1} variant="body2" color="text.secondary">
-        {counted(result.total, 'resource', 'resources')} saved
-      </Typography>
+      <StatusLine ref={statusRef}>{counted(result.total, 'resource', 'resources')} saved</StatusLine>
       {notOnNode > 0 && <Typography variant="body2">{notOnNodeMessage(notOnNode)}</Typography>}
       <ResourceList result={result} titleAs="h3" />
       <Pagination

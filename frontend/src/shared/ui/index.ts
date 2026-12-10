@@ -18,6 +18,7 @@ export { bothQueries, queryStateOf, type QueryState, type QueryView } from './Qu
 export { RowList, type RowListProps } from './RowList/RowList';
 export { SearchField, type SearchFieldProps } from './SearchField/SearchField';
 export { SelectField, withValue, type SelectFieldProps, type SelectOption } from './SelectField/SelectField';
+export { StatusLine, type StatusLineProps } from './StatusLine/StatusLine';
 export { EmptyState, ErrorState, type EmptyStateProps, type ErrorStateProps } from './StateBlock/StateBlock';
 export { TabLinks, type TabLink, type TabLinksProps } from './TabLinks/TabLinks';
 export { TagList } from './TagList/TagList';

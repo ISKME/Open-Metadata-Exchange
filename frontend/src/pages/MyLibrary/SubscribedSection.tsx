@@ -19,7 +19,7 @@ import {
   LoadingRows,
   QueryStates,
   RowList,
-  visuallyHiddenSx,
+  StatusLine,
   type QueryView,
 } from '@/shared/ui';
 
@@ -29,7 +29,7 @@ const LOADING_ROWS = 3;
 // gives the new count, so it does not fall back to the start of the page and a screen reader
 // says what changed.
 function useFocusWhenFewer(count: number | undefined) {
-  const statusRef = useRef<HTMLElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const previousRef = useRef(count);
   useEffect(() => {
     if (count !== undefined && previousRef.current !== undefined && count < previousRef.current) {
@@ -91,16 +91,9 @@ export function SubscribedSection() {
 
   const subscribedList = ({ subscriptions: subscribed, channels: onNode }: Subscribed) => (
     <>
-      <Typography
-        ref={statusRef}
-        role="status"
-        tabIndex={-1}
-        variant="body2"
-        color="text.secondary"
-        sx={subscribed.length === 0 ? visuallyHiddenSx : undefined}
-      >
+      <StatusLine ref={statusRef} visuallyHidden={subscribed.length === 0}>
         {subscribedSummary(subscribed.length)}
-      </Typography>
+      </StatusLine>
       {subscribed.length === 0 ? (
         <EmptyState
           title="No subscriptions yet"

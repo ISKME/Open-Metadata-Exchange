@@ -1,7 +1,6 @@
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { useRef, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { searchStatus, sortOptions, useResources, type SearchResult } from '@/entities/resource';
@@ -18,6 +17,7 @@ import {
   QueryStates,
   SearchField,
   SelectField,
+  StatusLine,
   panelSx,
 } from '@/shared/ui';
 import { NoResources, ResourceList } from '@/widgets/ResourceList';
@@ -82,11 +82,9 @@ function SearchResults({
   const statusRef = useRef<HTMLParagraphElement>(null);
   const active = activeFilters(search, result);
 
-  const focusStatus = () => statusRef.current?.focus();
-
   function change(next: SearchState) {
     onChange(next);
-    focusStatus();
+    statusRef.current?.focus();
   }
 
   function noResultsHelp() {
@@ -123,7 +121,7 @@ function SearchResults({
         page={search.page}
         pageCount={loaded.pageCount}
         pathOf={(page) => searchPath({ ...search, page })}
-        onNavigate={focusStatus}
+        onNavigate={() => statusRef.current?.focus()}
       />
     </>
   );
@@ -150,9 +148,9 @@ function SearchResults({
           spacing={4}
           sx={{ justifyContent: 'space-between', alignItems: 'center', minBlockSize: targetSize }}
         >
-          <Typography ref={statusRef} role="status" variant="subtitle1" component="p" tabIndex={-1}>
+          <StatusLine ref={statusRef} look="prominent">
             {searchStatus({ query: search.query, result, searching })}
-          </Typography>
+          </StatusLine>
           <Box sx={{ display: { xs: 'none', md: 'block' }, flexShrink: 0, minInlineSize: SORT_WIDTH }}>
             <SortSelect search={search} onChange={onChange} labelBeside />
           </Box>
