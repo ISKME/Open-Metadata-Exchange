@@ -13,15 +13,20 @@ import {
   FilterGroup,
   FilterPanel,
   PageHeader,
-  Pagination,
-  QueryStates,
   SearchField,
   SelectField,
   StatusLine,
   panelSx,
 } from '@/shared/ui';
-import { NoResources, ResourceList } from '@/widgets/ResourceList';
-import { activeFilterCount, activeFilters, channelOptions, subjectOptions, withoutFilters } from './searchFilters';
+import { ResourceResults } from '@/widgets/ResourceList';
+import {
+  activeFilterCount,
+  activeFilters,
+  channelOptions,
+  noResultsHint,
+  subjectOptions,
+  withoutFilters,
+} from './searchFilters';
 
 interface SearchControlsProps {
   search: SearchState;
@@ -71,6 +76,19 @@ function Filters({ search, result, onChange }: SearchControlsProps) {
   );
 }
 
+function NoResultsActions({ filtered, onClearFilters }: { filtered: boolean; onClearFilters: () => void }) {
+  return (
+    <>
+      {filtered && (
+        <Button variant="secondary" onClick={onClearFilters}>
+          Search without filters
+        </Button>
+      )}
+      <AppLink to={routes.explore}>Explore channels</AppLink>
+    </>
+  );
+}
+
 function SearchResults({
   search,
   onChange,
@@ -81,50 +99,12 @@ function SearchResults({
   const searching = isPending || isPlaceholderData;
   const statusRef = useRef<HTMLParagraphElement>(null);
   const active = activeFilters(search, result);
+  const filtered = activeFilterCount(search) > 0;
 
   function change(next: SearchState) {
     onChange(next);
     statusRef.current?.focus();
   }
-
-  function noResultsHelp() {
-    const filtered = activeFilterCount(search) > 0;
-    return {
-      hint: filtered ? 'Try other words, or search without the filters.' : 'Try other words, or explore the channels.',
-      action: (
-        <>
-          {filtered && (
-            <Button variant="secondary" onClick={() => change(withoutFilters(search))}>
-              Search without filters
-            </Button>
-          )}
-          <AppLink to={routes.explore}>Explore channels</AppLink>
-        </>
-      ),
-    };
-  }
-
-  const results = (loaded: SearchResult) => (
-    <>
-      {loaded.resources.length === 0 ? (
-        <NoResources
-          page={search.page}
-          pageCount={loaded.pageCount}
-          pathOf={(page) => searchPath({ ...search, page })}
-          {...noResultsHelp()}
-        />
-      ) : (
-        <ResourceList result={loaded} linkState={fromSearchState(search)} />
-      )}
-      <Pagination
-        label="Pages of results"
-        page={search.page}
-        pageCount={loaded.pageCount}
-        pathOf={(page) => searchPath({ ...search, page })}
-        onNavigate={() => statusRef.current?.focus()}
-      />
-    </>
-  );
 
   return (
     <Box
@@ -165,7 +145,7 @@ function SearchResults({
             </Button>
           </Stack>
         )}
-        <QueryStates
+        <ResourceResults
           query={resources}
           onRetry={() => void resources.refetch()}
           loading={
@@ -175,9 +155,16 @@ function SearchResults({
           }
           failedTitle="The search could not be done"
           refreshFailedTitle="The results could not be refreshed"
-        >
-          {results}
-        </QueryStates>
+          page={search.page}
+          pathOf={(page) => searchPath({ ...search, page })}
+          pagesLabel="Pages of results"
+          onNavigate={() => statusRef.current?.focus()}
+          noResults={{
+            hint: noResultsHint(filtered),
+            action: <NoResultsActions filtered={filtered} onClearFilters={() => change(withoutFilters(search))} />,
+          }}
+          list={{ linkState: fromSearchState(search) }}
+        />
       </Stack>
     </Box>
   );

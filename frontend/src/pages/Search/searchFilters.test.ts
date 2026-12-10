@@ -1,6 +1,13 @@
 import { resultOf } from '@/entities/resource/model/fixtures';
 import type { SearchState } from '@/shared/config/routes';
-import { activeFilterCount, activeFilters, channelOptions, subjectOptions, withoutFilters } from './searchFilters';
+import {
+  activeFilterCount,
+  activeFilters,
+  channelOptions,
+  noResultsHint,
+  subjectOptions,
+  withoutFilters,
+} from './searchFilters';
 
 const search: SearchState = {
   query: 'python',
@@ -44,4 +51,9 @@ describe('activeFilterCount', () => {
     expect(activeFilterCount(search)).toBe(3);
     expect(activeFilterCount({ ...search, channels: [], subjects: [] })).toBe(0);
   });
+});
+
+test('noResultsHint offers a search without the filters only when there are filters', () => {
+  expect(noResultsHint(true)).toBe('Try other words, or search without the filters.');
+  expect(noResultsHint(false)).toBe('Try other words, or explore the channels.');
 });

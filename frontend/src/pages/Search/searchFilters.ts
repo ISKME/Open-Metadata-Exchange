@@ -41,6 +41,11 @@ export function activeFilters(search: SearchState, result: SearchResult | undefi
   return [...channels, ...subjects];
 }
 
+export function noResultsHint(filtered: boolean): string {
+  if (filtered) return 'Try other words, or search without the filters.';
+  return 'Try other words, or explore the channels.';
+}
+
 export function withoutFilters(search: SearchState): SearchState {
   return { ...search, channels: [], subjects: [], page: 1 };
 }

@@ -14,7 +14,7 @@ import {
   useIsNodeChannel,
   type Channel,
 } from '@/entities/channel';
-import { searchStatus, sortOptions, useResources, type SearchResult } from '@/entities/resource';
+import { searchStatus, sortOptions, useResources } from '@/entities/resource';
 import { SubscribeButton } from '@/features/SubscribeChannel';
 import { channelPath, channelSearchStateOf, routes, type ChannelSearchState } from '@/shared/config/routes';
 import { useDebouncedValue, capitalized, useUrlState } from '@/shared/lib';
@@ -28,13 +28,11 @@ import {
   FilterField,
   FilterPanel,
   LoadingRows,
-  Pagination,
-  QueryStates,
   SelectField,
   StatusLine,
   withValue,
 } from '@/shared/ui';
-import { NoResources, ResourceList } from '@/widgets/ResourceList';
+import { ResourceResults } from '@/widgets/ResourceList';
 
 const ALL_SUBJECTS = '';
 const LOADING_ROWS = 3;
@@ -68,30 +66,6 @@ function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
       ...(result?.subjects ?? []).map(({ name }) => ({ value: name, label: capitalized(name) })),
     ],
     subject,
-  );
-
-  const resourceList = (loaded: SearchResult) => (
-    <>
-      {loaded.resources.length === 0 ? (
-        <NoResources
-          page={search.page}
-          pageCount={loaded.pageCount}
-          pathOf={pathOf}
-          {...(filtering
-            ? { hint: 'Try other words, or another subject.' }
-            : { title: 'This channel has no resources yet' })}
-        />
-      ) : (
-        <ResourceList result={loaded} titleAs="h3" withChannel={false} withSave={!nodeChannel} />
-      )}
-      <Pagination
-        label="Pages of resources"
-        page={search.page}
-        pageCount={loaded.pageCount}
-        pathOf={pathOf}
-        onNavigate={() => statusRef.current?.focus()}
-      />
-    </>
   );
 
   return (
@@ -134,14 +108,22 @@ function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
         <StatusLine ref={statusRef}>
           {searchStatus({ query, result, searching: isPending || isPlaceholderData })}
         </StatusLine>
-        <QueryStates
+        <ResourceResults
           query={resources}
           onRetry={() => void resources.refetch()}
           loading={<LoadingRows title="Loading the resources…" rows={LOADING_ROWS} lines={3} />}
           failedTitle="The resources could not be loaded"
-        >
-          {resourceList}
-        </QueryStates>
+          page={search.page}
+          pathOf={pathOf}
+          pagesLabel="Pages of resources"
+          onNavigate={() => statusRef.current?.focus()}
+          noResults={
+            filtering
+              ? { hint: 'Try other words, or another subject.' }
+              : { title: 'This channel has no resources yet' }
+          }
+          list={{ titleAs: 'h3', withChannel: false, withSave: !nodeChannel }}
+        />
       </Stack>
     </Stack>
   );
