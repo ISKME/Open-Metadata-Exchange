@@ -36,8 +36,10 @@ _ENV_EXAMPLE_REQUIRED_KEYS = (
     "DSPACE_DEPOSIT_PASSWORD",
 )
 
-# KEY=value, also when commented out as an example: # KEY=value
-KEY_LINE = re.compile(r"^#?\s?(?P<key>[A-Z][A-Z0-9_]*)=", re.MULTILINE)
+# KEY=value or export KEY=value, also when commented out as an example: # KEY=value
+KEY_LINE = re.compile(
+    r"^\s*(?:#\s*)?(?:export\s+)?(?P<key>[A-Z][A-Z0-9_]*)=", re.MULTILINE
+)
 
 
 def documented_keys() -> list[str]:
@@ -48,9 +50,14 @@ def text_of(*paths: Path) -> str:
     return "\n".join(path.read_text(encoding="utf-8") for path in paths)
 
 
+def python_without_comment_lines(*paths: Path) -> str:
+    lines = text_of(*paths).splitlines()
+    return "\n".join(line for line in lines if not line.lstrip().startswith("#"))
+
+
 def is_read(key: str) -> bool:
     readers = (
-        (PYTHON_READ, text_of(*PYTHON_FILES)),
+        (PYTHON_READ, python_without_comment_lines(*PYTHON_FILES)),
         (TEMPLATE_READ, text_of(REPO_ROOT / "env.j2")),
         (COMPOSE_READ, text_of(REPO_ROOT / "docker-compose.yml")),
     )
