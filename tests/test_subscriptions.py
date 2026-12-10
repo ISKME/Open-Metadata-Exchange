@@ -9,6 +9,7 @@ test, because CI repeats the body of a test with the same fixtures
 
 import logging
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from http import HTTPStatus
 
 import psycopg
@@ -37,6 +38,14 @@ async def subscribe(conninfo: str, channel: str) -> Subscription:
     """Subscribe on a connection of its own, like one request of the node."""
     async with await psycopg.AsyncConnection.connect(conninfo, autocommit=True) as c:
         return await subscriptions.subscribe(c, channel)
+
+
+async def subscribe_since(conninfo: str, channel: str, since: datetime) -> None:
+    async with await psycopg.AsyncConnection.connect(conninfo, autocommit=True) as c:
+        await c.execute(
+            "INSERT INTO subscriptions (channel, since) VALUES (%s, %s)",
+            [channel, since],
+        )
 
 
 async def unsubscribe(conninfo: str, channel: str) -> bool:
@@ -102,6 +111,44 @@ def test_a_subscription_survives_a_restart() -> None:
         after = run(with_new_pool(database, None))
         assert after == before
         assert [s.channel for s in after] == ["ome.another-library"]
+
+
+# ---------- the page of My Library ----------
+
+
+def day(number: int) -> datetime:
+    return datetime(2026, 12, number, tzinfo=UTC)
+
+
+def page_slugs(found: list[Subscription], page: int, per_page: int) -> list[str]:
+    answer = utils.subscribed_channel_page(found, page=page, per_page=per_page)
+    return [item.slug for item in answer.items]
+
+
+def test_a_plugin_channel_shows_its_description_and_another_its_slug() -> None:
+    slug, description, _plugin = next(iter(utils.get_channels()))
+    found = [
+        Subscription(channel=slug, since=day(2)),
+        Subscription(channel=FOREIGN, since=day(1)),
+    ]
+    answer = utils.subscribed_channel_page(found, page=1, per_page=10)
+    assert [(item.slug, item.name) for item in answer.items] == [
+        (slug, description),
+        (FOREIGN, FOREIGN),
+    ]
+    assert answer.items[1].since == day(1)
+
+
+def test_a_page_holds_the_subscriptions_after_the_pages_before_it() -> None:
+    found = [Subscription(channel=f"ome.library{n}", since=day(n)) for n in (3, 2, 1)]
+    assert page_slugs(found, page=2, per_page=1) == ["ome.library2"]
+    assert page_slugs(found, page=4, per_page=1) == []
+
+
+def test_no_subscriptions_give_one_empty_page() -> None:
+    answer = utils.subscribed_channel_page([], page=1, per_page=9)
+    assert answer.items == []
+    assert (answer.pagination.count, answer.pagination.numPages) == (0, 1)
 
 
 # ---------- the routes ----------
@@ -240,19 +287,19 @@ def test_the_subscribed_list_refuses_an_unknown_or_bad_parameter(
 
 
 @needs_database
-@pytest.mark.usefixtures("fake_inn")
 @pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
 def test_my_library_pages_the_newest_subscription_first() -> None:
-    with node_with_database():
-        for channel in ON_INN:
-            client().post(url(channel, "subscribe"))
+    newest_first = ["ome.another-library", "ome.third-library"]
+    with node_with_database() as database:
+        run(subscribe_since(database, "ome.third-library", day(1)))
+        run(subscribe_since(database, "ome.another-library", day(2)))
 
-        assert slugs(subscribed_list()) == list(reversed(ON_INN))
+        assert slugs(subscribed_list()) == newest_first
         first_page = subscribed_list(per_page="1", page="1")
         second_page = subscribed_list(per_page="1", page="2")
-        assert first_page["pagination"]["count"] == len(ON_INN)
-        assert first_page["pagination"]["numPages"] == len(ON_INN)
-        assert sorted(slugs(first_page) + slugs(second_page)) == sorted(ON_INN)
+        assert first_page["pagination"]["count"] == len(newest_first)
+        assert first_page["pagination"]["numPages"] == len(newest_first)
+        assert slugs(first_page) + slugs(second_page) == newest_first
 
 
 @needs_database
