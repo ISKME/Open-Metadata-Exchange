@@ -86,9 +86,13 @@ openssl rand -base64 24 > ome_db_password
 ```sh
 docker compose up -d ome-db                                   # start
 docker compose exec ome-db psql -U ome -d ome                 # inspect, \dt lists the tables
-docker compose down && docker compose up -d                   # the data stays
-docker compose rm -sf ome-db && docker volume rm "$(docker volume ls -q | grep '_ome_pgdata$')"   # reset: empty database
+docker compose down && docker compose up -d                   # the database stays
+docker compose rm -sf ome-db \
+  && docker volume rm "$(docker compose config | sed -n 's/^name: //p')_ome_pgdata"   # reset: empty database
 ```
+
+The reset only removes the volume `ome_pgdata` of this compose project, named after the
+project (`docker compose config` shows the name on its first line).
 
 `ome-db` publishes no port. FastAPI reaches it over the compose network, and
 `psql` runs inside the container. The tests use a throwaway database of their
@@ -168,9 +172,13 @@ It needs about 2 GB of free Docker memory and port 8080. Put the DSpace variable
 ```sh
 docker compose --profile dev up -d     # start OME and DSpace
 docker compose --profile dev --profile dspace-ui up -d   # also the DSpace UI
-docker compose --profile "*" down      # stop everything, the data stays
-docker compose --profile "*" down -v   # stop and delete all DSpace data
+docker compose --profile "*" down      # stop everything, the volumes stay
+docker compose --profile "*" down -v   # stop and delete all volumes
 ```
+
+`down -v` deletes every volume of the project: the DSpace data and also the node database
+(`ome_pgdata`). The INN articles have no volume: they are gone after every `down`, with or
+without `-v`.
 
 ### Admin, collection and deposit account
 
