@@ -1,4 +1,4 @@
-"""A channel that INN does not have cannot be subscribed to."""
+"""Unknown channels and bad channel names on the channel routes."""
 
 import re
 from http import HTTPStatus
@@ -9,8 +9,6 @@ from fastapi.testclient import TestClient
 
 from server import ome_node, utils
 from server.main import NEWSGROUP_NAME, NEWSGROUP_NAME_MAX_LENGTH, app
-from tests.test_card_mapping import client as database_client
-from tests.test_card_mapping import needs_database, node_with_database
 
 UNKNOWN = "ome.does-not-exist"
 LONGEST = "ome." + "a" * (NEWSGROUP_NAME_MAX_LENGTH - len("ome."))
@@ -29,16 +27,6 @@ def test_a_missing_group_on_inn_raises_channel_not_found() -> None:
 
 def test_a_group_on_inn_gives_its_summary() -> None:
     assert ome_node.channel_summary("local.test").name == "local.test"
-
-
-@needs_database
-@pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
-@pytest.mark.parametrize("name", [UNKNOWN, LONGEST])
-def test_subscribing_to_an_unknown_channel_gives_404(name: str) -> None:
-    with node_with_database():
-        response = database_client().post(SUBSCRIBE.format(channel=name))
-    assert response.status_code == HTTPStatus.NOT_FOUND
-    assert response.json() == {"detail": f"Channel {name} not found"}
 
 
 @pytest.mark.parametrize("path", CHANNEL_ROUTES)

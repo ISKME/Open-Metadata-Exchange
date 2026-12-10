@@ -16,7 +16,7 @@ import pytest
 from psycopg_pool import AsyncConnectionPool
 
 from server import ome_node, subscriptions, utils
-from server.main import app, node_db
+from server.main import NEWSGROUP_NAME_MAX_LENGTH, app, node_db
 from server.schemas import ChannelSummary
 from server.subscriptions import Subscription
 from tests.test_card_mapping import (
@@ -30,6 +30,7 @@ from tests.test_card_mapping import (
 ON_INN = {"ome.another-library": 7, "ome.third-library": 3}
 UNKNOWN = "ome.does-not-exist"
 FOREIGN = "ome.another-library"
+LONGEST = "ome." + "a" * (NEWSGROUP_NAME_MAX_LENGTH - len("ome."))
 
 
 async def subscribe(conninfo: str, channel: str) -> Subscription:
@@ -198,11 +199,12 @@ def test_unsubscribe_removes_it_also_a_second_time() -> None:
 @needs_database
 @pytest.mark.usefixtures("fake_inn")
 @pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
-def test_an_unknown_channel_cannot_be_subscribed_to() -> None:
+@pytest.mark.parametrize("name", [UNKNOWN, LONGEST])
+def test_an_unknown_channel_cannot_be_subscribed_to(name: str) -> None:
     with node_with_database() as database:
-        response = client().post(url(UNKNOWN, "subscribe"))
+        response = client().post(url(name, "subscribe"))
         assert response.status_code == HTTPStatus.NOT_FOUND
-        assert response.json() == {"detail": f"Channel {UNKNOWN} not found"}
+        assert response.json() == {"detail": f"Channel {name} not found"}
         assert run(everything(database)) == []
 
 
