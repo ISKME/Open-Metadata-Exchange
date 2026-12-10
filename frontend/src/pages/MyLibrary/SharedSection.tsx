@@ -3,7 +3,7 @@ import Typography from '@mui/material/Typography';
 import { useEffect } from 'react';
 import { resourceCount, useChannels, useNodeLibrary, type NodeLibrary } from '@/entities/channel';
 import { useResources, type SearchResult } from '@/entities/resource';
-import { channelPath, libraryPath } from '@/shared/config/routes';
+import { channelPath, libraryPath, searchStateOf } from '@/shared/config/routes';
 import { AppLink, EmptyState, ErrorState, LoadingRows, QueryStates } from '@/shared/ui';
 import { ResourceList } from '@/widgets/ResourceList';
 import { sharedViewOf } from './sharedView';
@@ -66,10 +66,7 @@ function SharedResources({ library, result }: { library: NodeLibrary; result: Se
 }
 
 function SharedOf({ library }: { library: NodeLibrary }) {
-  const query = useResources(
-    { query: '', channels: [library.channel], subjects: [], sort: 'newest', page: 1 },
-    SHARED_ROWS,
-  );
+  const query = useResources({ ...searchStateOf(''), channels: [library.channel] }, SHARED_ROWS);
   return (
     <QueryStates
       query={query}
