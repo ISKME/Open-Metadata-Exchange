@@ -1,12 +1,9 @@
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, test, type Request } from '@playwright/test';
+import { ome } from './support/page';
 
-// Not with ./fixtures: they block every /api/ call, also those of DSpace
+// Not with ./support/fixtures: they block every /api/ call, also those of DSpace
 test.skip(!process.env.E2E_DSPACE_URL, 'Needs the DSpace UI: set E2E_DSPACE_URL');
 test.use({ baseURL: process.env.E2E_DSPACE_URL });
-
-function ome(page: Page) {
-  return page.getByRole('region', { name: 'OME', exact: true });
-}
 
 let problems: string[] = [];
 

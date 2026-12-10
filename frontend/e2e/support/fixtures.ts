@@ -2,18 +2,9 @@ import {
   test as base, expect, type Page, type Request, type TestInfo,
 } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
+import { desktopRecording, recordingOfTest } from './recordings';
 
 const RECORD = Boolean(process.env.E2E_API_URL);
-
-export function desktopRecording(name: string): string {
-  return path.join(import.meta.dirname, 'har', 'desktop', `${name}.har`);
-}
-
-function harFile(testInfo: TestInfo): string {
-  const name = testInfo.titlePath.slice(1).join(' ').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  return path.join(import.meta.dirname, 'har', testInfo.project.name, `${name}.har`);
-}
 
 function isLocal(url: URL): boolean {
   return url.hostname === 'localhost';
@@ -119,7 +110,7 @@ export const test = base.extend<{
     if (playRecordedApi && recordingOf) {
       await playRecordingAcrossOrigins(page, desktopRecording(recordingOf));
     } else if (playRecordedApi) {
-      await page.routeFromHAR(harFile(testInfo), {
+      await page.routeFromHAR(recordingOfTest(testInfo), {
         url: '**/api/**',
         update: RECORD,
         updateContent: 'embed',

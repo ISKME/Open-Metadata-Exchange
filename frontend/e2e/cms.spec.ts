@@ -1,13 +1,10 @@
-import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { answerSave, neverAnswerApi } from './support/api';
+import { expect, test } from './support/fixtures';
+import { ome } from './support/page';
 
 const OME_PAGE = '/library/ome';
 const LOADER_BUDGET_BYTES = 10_000;
 const FAILURE_TEXT = 'OME could not load. Reload the page.';
-
-function ome(page: Page) {
-  return page.getByRole('region', { name: 'OME', exact: true });
-}
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -89,18 +86,17 @@ test.describe(() => {
   test.use({ recordingOf: 'channel-save-sends-the-card-to-the-save-route-and-shows-it-is-saved' });
 
   test('Save reaches the node', async ({ page }) => {
-    let savedBody: unknown;
-    await page.route('**/api/channel/ome.openstax/save', async (route) => {
-      savedBody = route.request().postDataJSON();
-      await route.fulfill({
+    const savedBody = await answerSave(page, {
+      channel: 'ome.openstax',
+      answer: {
         json: { status: 'saved', cms_id: '1', cms_url: 'https://repo.example.org/items/1' },
         headers: { 'access-control-allow-origin': '*' },
-      });
+      },
     });
     await page.goto(`${OME_PAGE}/channels/ome.openstax`);
     await ome(page).getByRole('button', { name: 'Save to My Library: Biology 2e' }).click();
     await expect(ome(page).getByRole('link', { name: /^Saved/ })).toHaveAttribute('href', 'https://repo.example.org/items/1');
-    expect(savedBody).toEqual({ id: 1 });
+    expect(savedBody()).toEqual({ id: 1 });
   });
 });
 
@@ -112,7 +108,7 @@ test.describe(() => {
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text());
     });
-    await page.route('**/api/**', () => {});
+    await neverAnswerApi(page);
     await page.goto(OME_PAGE);
     await expect(ome(page)).toBeVisible();
     await page.evaluate(() => {
