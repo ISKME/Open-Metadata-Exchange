@@ -19,6 +19,7 @@ import {
   SearchField,
   SelectField,
   TabLinks,
+  VisuallyHidden,
   withValue,
 } from '.';
 
@@ -358,5 +359,18 @@ describe('TabLinks', () => {
     if (!home) throw new Error('Expected a link to Home');
     await userEvent.click(home);
     expect(button().getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
+describe('VisuallyHidden', () => {
+  test('keeps its text and role for a screen reader', () => {
+    renderWithTheme(
+      <>
+        <VisuallyHidden component="h2">Saved resources</VisuallyHidden>
+        <VisuallyHidden role="status">Subscribed</VisuallyHidden>
+      </>,
+    );
+    expect(screen.getByRole('heading', { level: 2, name: 'Saved resources' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Subscribed');
   });
 });

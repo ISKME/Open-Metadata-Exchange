@@ -1,10 +1,9 @@
 import NorthEast from '@mui/icons-material/NorthEast';
-import Box from '@mui/material/Box';
 import MuiButton from '@mui/material/Button';
 import Link from '@mui/material/Link';
-import { visuallyHidden } from '@mui/utils';
 import type { ReactNode } from 'react';
 import type { WebAddress } from '@/shared/lib';
+import { VisuallyHidden } from '../VisuallyHidden/VisuallyHidden';
 
 interface ExternalLinkProps {
   href: WebAddress;
@@ -12,12 +11,7 @@ interface ExternalLinkProps {
 }
 
 function NewTabNote() {
-  return (
-    <Box component="span" sx={visuallyHidden}>
-      {' '}
-      (new tab)
-    </Box>
-  );
+  return <VisuallyHidden> (new tab)</VisuallyHidden>;
 }
 
 export function ExternalLink({ href, children }: ExternalLinkProps) {

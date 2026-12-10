@@ -1,9 +1,8 @@
-import Box from '@mui/material/Box';
 import Skeleton from '@mui/material/Skeleton';
-import { visuallyHidden } from '@mui/utils';
 import { radius, targetSize, tileSize } from '@/shared/theme/tokens';
 import { ListRow } from '../ListRow/ListRow';
 import { RowList } from '../RowList/RowList';
+import { VisuallyHidden } from '../VisuallyHidden/VisuallyHidden';
 
 const BUTTON_WIDTH = 104;
 
@@ -18,9 +17,7 @@ export function LoadingRows({ title, rows, lines }: LoadingRowsProps) {
   const lineKeys = Array.from({ length: lines }, (_, index) => index);
   return (
     <div role="status">
-      <Box component="span" sx={visuallyHidden}>
-        {title}
-      </Box>
+      <VisuallyHidden>{title}</VisuallyHidden>
       <RowList aria-hidden>
         {rowKeys.map((row) => (
           <li key={row}>

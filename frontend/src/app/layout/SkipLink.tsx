@@ -1,7 +1,7 @@
 import Link from '@mui/material/Link';
-import { visuallyHidden } from '@mui/utils';
 import type { MouseEvent } from 'react';
 import { focusRing } from '@/shared/theme';
+import { visuallyHiddenSx } from '@/shared/ui';
 
 // Moves focus itself, so the URL and the router stay as they are
 export function SkipLink({ targetId }: { targetId: string }) {
@@ -15,7 +15,7 @@ export function SkipLink({ targetId }: { targetId: string }) {
       href={`#${targetId}`}
       onClick={skip}
       sx={(theme) => ({
-        '&:not(:focus)': visuallyHidden,
+        '&:not(:focus)': visuallyHiddenSx,
         alignSelf: 'flex-start',
         padding: theme.spacing(3, 4),
         backgroundColor: theme.palette.ome.surface,

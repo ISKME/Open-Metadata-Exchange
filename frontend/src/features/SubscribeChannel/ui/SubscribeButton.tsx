@@ -1,8 +1,7 @@
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { visuallyHidden } from '@mui/utils';
 import { displayName, NodeLibraryLabel, useIsNodeChannel, type Channel } from '@/entities/channel';
-import { Button } from '@/shared/ui';
+import { Button, VisuallyHidden } from '@/shared/ui';
 import { useSubscribe } from '../api/subscriptions';
 import { buttonName, buttonText, doneMessage } from '../model/subscribeState';
 
@@ -28,9 +27,7 @@ export function SubscribeButton({ channel }: { channel: Pick<Channel, 'name' | '
       >
         {buttonText(subscribed, state)}
       </Button>
-      <Typography role="status" sx={visuallyHidden}>
-        {state.kind === 'done' ? doneMessage(state.subscribed, name) : ''}
-      </Typography>
+      <VisuallyHidden role="status">{state.kind === 'done' ? doneMessage(state.subscribed, name) : ''}</VisuallyHidden>
       {state.kind === 'failed' && (
         <Typography role="alert" variant="body2" color="error" sx={messageSx}>
           {state.message}

@@ -20,4 +20,5 @@ export { EmptyState, ErrorState, type EmptyStateProps, type ErrorStateProps } fr
 export { TabLinks, type TabLink, type TabLinksProps } from './TabLinks/TabLinks';
 export { TagList } from './TagList/TagList';
 export { TaskLink, type TaskLinkProps } from './TaskLink/TaskLink';
+export { VisuallyHidden, visuallyHiddenSx, type VisuallyHiddenProps } from './VisuallyHidden/VisuallyHidden';
 export { panelSx } from './panelSx';

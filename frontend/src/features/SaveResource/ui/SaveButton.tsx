@@ -1,12 +1,10 @@
 import BookmarkBorder from '@mui/icons-material/BookmarkBorder';
-import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { visuallyHidden } from '@mui/utils';
 import { useEffect, useRef, type Ref } from 'react';
 import { NodeLibraryLabel, useIsNodeChannel } from '@/entities/channel';
 import type { Resource } from '@/entities/resource';
-import { Button, DoneLabel } from '@/shared/ui';
+import { Button, DoneLabel, VisuallyHidden } from '@/shared/ui';
 import { useSaveResource } from '../api/useSaveResource';
 import type { SaveState } from '../model/saveState';
 import type { SaveTarget } from '../model/saveTarget';
@@ -27,9 +25,7 @@ function Saved({ cmsUrl, ref }: SavedProps) {
   return (
     <Button ref={ref} done href={cmsUrl} target="_blank" rel="noopener">
       Saved
-      <Box component="span" sx={visuallyHidden}>
-        , open it in your library (new tab)
-      </Box>
+      <VisuallyHidden>, open it in your library (new tab)</VisuallyHidden>
     </Button>
   );
 }

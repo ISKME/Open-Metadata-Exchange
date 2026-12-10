@@ -1,6 +1,5 @@
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { visuallyHidden } from '@mui/utils';
 import { useEffect, useRef } from 'react';
 import { isNoDatabase, loadErrorMessage } from '@/api';
 import { ChannelLogo, ChannelRow, displayName, useChannels } from '@/entities/channel';
@@ -13,7 +12,7 @@ import {
   type SubscribedRow,
 } from '@/features/SubscribeChannel';
 import { routes } from '@/shared/config/routes';
-import { AppLink, EmptyState, ErrorState, ListRow, LoadingRows, RowList } from '@/shared/ui';
+import { AppLink, EmptyState, ErrorState, ListRow, LoadingRows, RowList, visuallyHiddenSx } from '@/shared/ui';
 
 const LOADING_ROWS = 3;
 
@@ -95,7 +94,7 @@ export function SubscribedSection() {
         tabIndex={-1}
         variant="body2"
         color="text.secondary"
-        sx={count === 0 ? visuallyHidden : undefined}
+        sx={count === 0 ? visuallyHiddenSx : undefined}
       >
         {subscribedSummary(count)}
       </Typography>
