@@ -48,7 +48,7 @@ test('when a page cannot be loaded, the error screen links to Home under /imls',
 
 // nginx caches /imls/assets/ for a year as immutable, which is only safe for a name that changes with its content
 test('every file the node caches for a year has a hash in its name', () => {
-  const assets = readdirSync(path.join(__dirname, '..', 'build', 'assets'));
+  const assets = readdirSync(path.join(import.meta.dirname, '..', 'build', 'assets'));
   expect(assets.length).toBeGreaterThan(0);
   expect(assets.filter((file) => !/-[\w-]{8,}\.js(\.map)?$/.test(file))).toEqual([]);
 });
