@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { queryKeys, useApiClient, type Schemas } from '@/api';
+import { queryKeys, useApiClient } from '@/api';
 import type { SearchState } from '@/shared/config/routes';
-import { searchRequest, searchResultOf } from '../model/resource';
+import { searchRequest } from '../model/resource';
+import { fetchResourceList } from './fetchResourceList';
 
 export function useResources(search: SearchState, perPage?: number) {
   const client = useApiClient();
@@ -9,8 +10,8 @@ export function useResources(search: SearchState, perPage?: number) {
     queryKey: [...queryKeys.resources, search, perPage],
     queryFn: async ({ signal }) => {
       const { url, params } = searchRequest(search, perPage);
-      const { data } = await client.get<Schemas['ChannelResourcesResponse']>(url, { params, signal });
-      return searchResultOf(data);
+      const { result } = await fetchResourceList(client, url, { params, signal });
+      return result;
     },
     placeholderData: keepPreviousData,
   });

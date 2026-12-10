@@ -82,6 +82,15 @@ export function searchResultOf(answer: Schemas['ChannelResourcesResponse']): Sea
   };
 }
 
+export interface ResourceList {
+  result: SearchResult;
+  notOnNode: number;
+}
+
+export function resourceListOf(answer: Schemas['ChannelResourcesResponse']): ResourceList {
+  return { result: searchResultOf(answer), notOnNode: answer.resources.notOnNode ?? 0 };
+}
+
 // The title is only there for a reader: the number at the end finds the resource, so a link keeps
 // working when the title changes, and an old link with the number alone works too
 export function resourcePath({ channel, id, title }: Pick<Resource, 'channel' | 'id' | 'title'>): string {

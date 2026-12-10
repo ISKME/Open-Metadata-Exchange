@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys, retryUnlessNoDatabase, useApiClient, type Schemas } from '@/api';
 import { markSubscribed, refreshChannels } from '@/entities/channel';
-import { searchResultOf } from '@/entities/resource';
+import { fetchResourceList } from '@/entities/resource';
 import { failureMessage, isGoneOnSubscribe, type SubscribeState } from '../model/subscribeState';
 import type { Subscription } from '../model/subscription';
 
@@ -67,11 +67,11 @@ export function useSubscribedResources(perPage: number) {
   return useQuery({
     queryKey: [...queryKeys.subscribedResources, perPage],
     queryFn: async ({ signal }) => {
-      const { data } = await client.get<Schemas['ChannelResourcesResponse']>('/api/imls/v2/resources/subscribed', {
+      const { result } = await fetchResourceList(client, '/api/imls/v2/resources/subscribed', {
         params: { per_page: perPage },
         signal,
       });
-      return searchResultOf(data);
+      return result;
     },
     placeholderData: keepPreviousData,
     retry: retryUnlessNoDatabase,

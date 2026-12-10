@@ -1,12 +1,13 @@
+export { fetchResourceList } from './api/fetchResourceList';
 export { useResourceDetail } from './api/useResourceDetail';
 export { useResources } from './api/useResources';
 export {
   resourceIdOf,
   resourcePath,
-  searchResultOf,
   searchStatus,
   sortOptions,
   type ChannelOption,
+  type ResourceList,
   type Resource,
   type SearchResult,
   type SubjectOption,

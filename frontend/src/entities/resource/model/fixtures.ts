@@ -83,3 +83,35 @@ export const biologyPage: Schemas['ResourcePageResponse'] = {
     messageId: '<biology-2e@openstax.test>',
   },
 };
+
+export const channelFilter: Schemas['Filter'] = {
+  name: 'Channel',
+  keyword: 'channel',
+  items: [
+    { name: 'OpenStax', slug: 'ome.openstax', isSelected: true, numResources: 2, level: 0, icons: [] },
+    { name: 'Odisee', slug: 'ome.odisee', isSelected: false, numResources: 0, level: 0, icons: [] },
+  ],
+};
+
+export const subjectFilter: Schemas['Filter'] = {
+  name: 'Subject',
+  keyword: 'subject',
+  items: [{ name: 'Biology', slug: 'Biology', isSelected: false, numResources: 3, level: 0, icons: [] }],
+};
+
+export function resourcesAnswer(
+  filters: Schemas['Filter'][] = [channelFilter, subjectFilter],
+  items: Schemas['ResourceDetailData'][] = [],
+  count = items.length,
+  notOnNode?: number,
+): Schemas['ChannelResourcesResponse'] {
+  const resources = {
+    items,
+    filters,
+    sortBy: 'newest',
+    sortByOptions: [],
+    pagination: { count, numPages: 2, page: 2, perPage: 30, perPageOptions: [30] },
+  };
+  const answer = notOnNode === undefined ? { resources } : { resources: { ...resources, notOnNode } };
+  return answer as unknown as Schemas['ChannelResourcesResponse'];
+}
