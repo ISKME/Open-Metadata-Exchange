@@ -42,6 +42,15 @@ export function isNoDatabase(error: unknown): boolean {
   return (error.body as { detail?: unknown } | null)?.detail === NO_DATABASE_DETAIL;
 }
 
+const NOT_FOUND = 404;
+
+// The text of channel_not_found in server/main.py. Another 404, of a proxy or of a route that
+// moved, does not mean the channel is gone.
+export function isChannelNotFound(error: unknown, channel: string): boolean {
+  if (!isHttpError(error) || error.status !== NOT_FOUND) return false;
+  return (error.body as { detail?: unknown } | null)?.detail === `Channel ${channel} not found`;
+}
+
 export function isServerError(error: unknown): error is ApiError & { kind: 'http'; status: number } {
   return isHttpError(error) && error.status >= FIRST_SERVER_ERROR;
 }

@@ -1,4 +1,4 @@
-import { isHttpError, isNoDatabase } from '@/api';
+import { isChannelNotFound, isNoDatabase } from '@/api';
 
 export type SubscribeState =
   | { kind: 'idle' }
@@ -9,14 +9,16 @@ export type SubscribeState =
 export const NO_DATABASE_MESSAGE =
   'This node cannot keep subscriptions. Ask the administrator of the node to add its database.';
 
-const FAILURES: Record<number, string> = {
-  404: 'This channel is no longer on this node.',
-};
+export const CHANNEL_GONE_MESSAGE = 'This channel is no longer on this node.';
 
-export function failureMessage(error: unknown, subscribing: boolean): string {
+// Unsubscribing never checks that the channel is on INN, so only a subscribe can find it gone.
+export function isGoneOnSubscribe(error: unknown, subscribing: boolean, channel: string): boolean {
+  return subscribing && isChannelNotFound(error, channel);
+}
+
+export function failureMessage(error: unknown, subscribing: boolean, channel: string): string {
   if (isNoDatabase(error)) return NO_DATABASE_MESSAGE;
-  const known = isHttpError(error) ? FAILURES[error.status] : undefined;
-  if (known) return known;
+  if (isGoneOnSubscribe(error, subscribing, channel)) return CHANNEL_GONE_MESSAGE;
   return subscribing ? 'Subscribing failed. Try again.' : 'Unsubscribing failed. Try again.';
 }
 

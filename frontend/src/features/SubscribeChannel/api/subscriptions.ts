@@ -1,12 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { isHttpError, queryKeys, retryUnlessNoDatabase, useApiClient, type Schemas } from '@/api';
+import { queryKeys, retryUnlessNoDatabase, useApiClient, type Schemas } from '@/api';
 import { markSubscribed, refreshChannels } from '@/entities/channel';
 import { searchResultOf } from '@/entities/resource';
-import { failureMessage, type SubscribeState } from '../model/subscribeState';
+import { failureMessage, isGoneOnSubscribe, type SubscribeState } from '../model/subscribeState';
 import type { Subscription } from '../model/subscription';
 
 const MOST_PER_PAGE = 100;
-const GONE = 404;
 
 function subscriptionUrl(slug: string, subscribe: boolean): string {
   const action = subscribe ? 'subscribe' : 'unsubscribe';
@@ -30,15 +29,16 @@ export function useSubscribe(slug: string) {
       }
       void queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions });
     },
-    onError: (error) => {
-      if (isHttpError(error) && error.status === GONE) refreshChannels(queryClient);
+    onError: (error, subscribe) => {
+      if (isGoneOnSubscribe(error, subscribe, slug)) refreshChannels(queryClient);
     },
   });
 
   let state: SubscribeState = { kind: 'idle' };
   if (mutation.isPending) state = { kind: 'pending', subscribing: mutation.variables };
   else if (mutation.isSuccess) state = { kind: 'done', subscribed: mutation.data };
-  else if (mutation.isError) state = { kind: 'failed', message: failureMessage(mutation.error, mutation.variables) };
+  else if (mutation.isError)
+    state = { kind: 'failed', message: failureMessage(mutation.error, mutation.variables, slug) };
 
   return { state, setSubscribed: (subscribe: boolean) => mutation.mutate(subscribe) };
 }
