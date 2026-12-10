@@ -1,12 +1,13 @@
 import { resultOf } from '@/entities/resource/model/fixtures';
 import type { SearchState } from '@/shared/config/routes';
+import { withChange } from '@/shared/lib';
 import {
   activeFilterCount,
   activeFilters,
   channelOptions,
+  NO_FILTERS,
   noResultsHint,
   subjectOptions,
-  withoutFilters,
 } from './searchFilters';
 
 const search: SearchState = {
@@ -35,15 +36,21 @@ test('without a result there are no options yet', () => {
   expect(subjectOptions(undefined)).toEqual([]);
 });
 
-test('each active filter knows the search without it, on the first page', () => {
+test('each active filter knows the change that removes it', () => {
   const filters = activeFilters(search, resultOf([]));
   expect(filters.map(({ label }) => label)).toEqual(['OpenStax', 'ome.gone', 'Biology']);
-  expect(filters[0]?.without).toEqual({ ...search, channels: ['ome.gone'], page: 1 });
-  expect(filters[2]?.without).toEqual({ ...search, subjects: [], page: 1 });
+  expect(filters[0]?.without).toEqual({ channels: ['ome.gone'] });
+  expect(filters[2]?.without).toEqual({ subjects: [] });
 });
 
-test('clearing the filters keeps the query and the sort', () => {
-  expect(withoutFilters(search)).toEqual({ query: 'python', channels: [], subjects: [], sort: 'title', page: 1 });
+test('clearing the filters keeps the query and the sort, on the first page', () => {
+  expect(withChange(search, NO_FILTERS)).toEqual({
+    query: 'python',
+    channels: [],
+    subjects: [],
+    sort: 'title',
+    page: 1,
+  });
 });
 
 describe('activeFilterCount', () => {

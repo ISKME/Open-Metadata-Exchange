@@ -19,7 +19,7 @@ export function subjectOptions(result: SearchResult | undefined): FilterOption[]
 export interface ActiveFilterItem {
   key: string;
   label: string;
-  without: SearchState;
+  without: Partial<SearchState>;
 }
 
 export function activeFilterCount(search: SearchState): number {
@@ -31,12 +31,12 @@ export function activeFilters(search: SearchState, result: SearchResult | undefi
   const channels = search.channels.map((slug) => ({
     key: `channel:${slug}`,
     label: names.get(slug) ?? slug,
-    without: { ...search, page: 1, channels: search.channels.filter((other) => other !== slug) },
+    without: { channels: search.channels.filter((other) => other !== slug) },
   }));
   const subjects = search.subjects.map((subject) => ({
     key: `subject:${subject}`,
     label: capitalized(subject),
-    without: { ...search, page: 1, subjects: search.subjects.filter((other) => other !== subject) },
+    without: { subjects: search.subjects.filter((other) => other !== subject) },
   }));
   return [...channels, ...subjects];
 }
@@ -46,6 +46,4 @@ export function noResultsHint(filtered: boolean): string {
   return 'Try other words, or explore the channels.';
 }
 
-export function withoutFilters(search: SearchState): SearchState {
-  return { ...search, channels: [], subjects: [], page: 1 };
-}
+export const NO_FILTERS: Partial<SearchState> = { channels: [], subjects: [] };

@@ -14,7 +14,7 @@ export function useUrlState<State extends Paged>(stateOf: (search: string) => St
   const { search } = useLocation();
   const navigate = useNavigate();
   const state = stateOf(search);
-  const go = (next: State, options?: NavigateOptions) => void navigate(pathOf(next), options);
-  const update = (change: Partial<State>, options?: NavigateOptions) => go(withChange(state, change), options);
-  return { state, go, update };
+  const update = (change: Partial<State>, options?: NavigateOptions) =>
+    void navigate(pathOf(withChange(state, change)), options);
+  return { state, update };
 }

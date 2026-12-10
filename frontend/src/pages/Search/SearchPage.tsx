@@ -23,15 +23,15 @@ import {
   activeFilterCount,
   activeFilters,
   channelOptions,
+  NO_FILTERS,
   noResultsHint,
   subjectOptions,
-  withoutFilters,
 } from './searchFilters';
 
 interface SearchControlsProps {
   search: SearchState;
   result: SearchResult | undefined;
-  onChange: (next: SearchState) => void;
+  onChange: (change: Partial<SearchState>) => void;
 }
 
 const SORT_WIDTH = 240;
@@ -47,7 +47,7 @@ function SortSelect({
       labelBeside={labelBeside}
       value={search.sort}
       options={sortOptions}
-      onChange={(sort) => onChange({ ...search, sort, page: 1 })}
+      onChange={(sort) => onChange({ sort })}
     />
   );
 }
@@ -63,13 +63,13 @@ function Filters({ search, result, onChange }: SearchControlsProps) {
           legend="Channel"
           options={channelOptions(result)}
           selected={search.channels}
-          onChange={(channels) => onChange({ ...search, channels, page: 1 })}
+          onChange={(channels) => onChange({ channels })}
         />
         <FilterGroup
           legend="Subject area"
           options={subjectOptions(result)}
           selected={search.subjects}
-          onChange={(subjects) => onChange({ ...search, subjects, page: 1 })}
+          onChange={(subjects) => onChange({ subjects })}
         />
       </Stack>
     </FilterPanel>
@@ -101,7 +101,7 @@ function SearchResults({
   const active = activeFilters(search, result);
   const filtered = activeFilterCount(search) > 0;
 
-  function change(next: SearchState) {
+  function change(next: Partial<SearchState>) {
     onChange(next);
     statusRef.current?.focus();
   }
@@ -140,7 +140,7 @@ function SearchResults({
             {active.map((filter) => (
               <ActiveFilter key={filter.key} label={filter.label} onRemove={() => change(filter.without)} />
             ))}
-            <Button variant="ghost" onClick={() => change(withoutFilters(search))}>
+            <Button variant="ghost" onClick={() => change(NO_FILTERS)}>
               Clear filters
             </Button>
           </Stack>
@@ -161,7 +161,7 @@ function SearchResults({
           onNavigate={() => statusRef.current?.focus()}
           noResults={{
             hint: noResultsHint(filtered),
-            action: <NoResultsActions filtered={filtered} onClearFilters={() => change(withoutFilters(search))} />,
+            action: <NoResultsActions filtered={filtered} onClearFilters={() => change(NO_FILTERS)} />,
           }}
           list={{ linkState: fromSearchState(search) }}
         />
@@ -171,14 +171,14 @@ function SearchResults({
 }
 
 export function SearchPage() {
-  const { state, go, update } = useUrlState(searchStateOf, searchPath);
+  const { state, update } = useUrlState(searchStateOf, searchPath);
 
   return (
     <Stack spacing={6}>
       <PageHeader title="Search" description="Resources from every channel on the exchange." />
       <SearchResults
         search={state}
-        onChange={go}
+        onChange={update}
         searchField={
           <SearchField label="Search resources on OME" query={state.query} onSearch={(query) => update({ query })} />
         }

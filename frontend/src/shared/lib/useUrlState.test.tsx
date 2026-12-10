@@ -15,7 +15,7 @@ const stateOf = (search: string): ListState => {
 const pathOf = ({ sort, page }: ListState) => `/list?sort=${sort}&page=${page}`;
 
 function List() {
-  const { state, go, update } = useUrlState(stateOf, pathOf);
+  const { state, update } = useUrlState(stateOf, pathOf);
   return (
     <>
       <p>
@@ -27,7 +27,7 @@ function List() {
       <button type="button" onClick={() => update({ sort: 'oldest' }, { replace: true })}>
         Sort oldest first in place
       </button>
-      <button type="button" onClick={() => go({ ...state, page: state.page + 1 })}>
+      <button type="button" onClick={() => update({ page: state.page + 1 })}>
         Next page
       </button>
     </>
@@ -48,7 +48,7 @@ test('reads the state from the URL', () => {
   expect(screen.getByText('newest on page 3')).toBeTruthy();
 });
 
-test('a change goes to its URL on the first page, and go keeps the page it is given', async () => {
+test('a change goes to its URL on the first page, unless it names a page', async () => {
   const router = renderList();
   await userEvent.click(screen.getByRole('button', { name: 'Sort by title' }));
   expect(urlOf(router)).toBe('/list?sort=title&page=1');
