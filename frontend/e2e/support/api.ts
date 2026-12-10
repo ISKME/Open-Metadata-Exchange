@@ -29,6 +29,7 @@ export function playRecording(page: Page, name: string, url = ANY_API): Promise<
   return page.routeFromHAR(desktopRecording(name), { url });
 }
 
+// On ANY_API it answers every call, so the check on unrecorded requests in fixtures.ts no longer runs
 export async function answerApi(page: Page, answer: Answer, url = ANY_API): Promise<void> {
   await page.route(url, (route) => route.fulfill(answer));
 }
