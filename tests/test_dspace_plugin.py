@@ -541,6 +541,7 @@ def test_dspace_setting_falls_back_to_the_default(
 @pytest.fixture
 def reload_plugin(
     monkeypatch: pytest.MonkeyPatch,
+    fresh_plugins: None,  # noqa: ARG001
 ) -> Iterator[Callable[[], type[DSpacePlugin]]]:
     """Load plugin.py again after the test sets its variables, and restore it after."""
     yield lambda: importlib.reload(dspace_plugin).DSpacePlugin

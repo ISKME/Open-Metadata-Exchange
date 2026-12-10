@@ -164,11 +164,7 @@ def test_the_channels_are_the_ome_groups_on_inn(
     (on_inn, description, plugin), (missing, _, _) = plugin_channels
     channels = list(utils.get_channels_on_this_node())
     # Not the groups of INN itself, and not a plugin's group that INN lacks.
-    # get_ome_plugins() loads the plugin files again on every call: compare names.
-    assert [(slug, d, p and p.__name__) for slug, d, p in channels] == [
-        (FOREIGN, FOREIGN, None),
-        (on_inn, description, plugin.__name__),
-    ]
+    assert channels == [(FOREIGN, FOREIGN, None), (on_inn, description, plugin)]
     assert missing not in [slug for slug, _description, _plugin in channels]
 
 

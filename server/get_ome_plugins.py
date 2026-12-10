@@ -5,6 +5,7 @@ For each plugin.py file in server/plugins/* directory read attributes such as mi
 or newsgroups of each class that is a subclass of OMEPlugin.
 """
 
+import functools
 import importlib.util
 import inspect
 import os
@@ -15,27 +16,25 @@ from server.plugins.ome_plugin import OMEPlugin
 
 here = Path(__file__).parent
 plugins_dir = here.parent / "server" / "plugins"
+GENERIC_PLUGIN = "server.plugins.ome_plugin.OMEPlugin"
 
 
-def _load_plugin(plugin_name: str) -> OMEPlugin:
-    plugin_name = plugin_name.split(".")
-    plugin_module_name = ".".join(plugin_name[:-1])
-    plugin_class_name = plugin_name[-1]
+class PluginLoadError(RuntimeError):
+    """CMS_PLUGIN names a plugin class that this node cannot load."""
 
-    plugin_module = importlib.import_module(plugin_module_name)
-    plugin_class = getattr(plugin_module, plugin_class_name)
 
+def _load_plugin(dotted_name: str) -> OMEPlugin:
+    module_name, _, class_name = dotted_name.rpartition(".")
     try:
-        plugin = plugin_class()
-    except ModuleNotFoundError:
-        print(f"Failed to load plugin: {plugin_name}")
-        return _load_plugin("server.plugins.ome_plugin.OMEPlugin")
-    return plugin
+        plugin_class = getattr(importlib.import_module(module_name), class_name)
+        return plugin_class()
+    except (ImportError, AttributeError, ValueError) as error:
+        msg = f"CMS_PLUGIN={dotted_name} cannot be loaded: {error}"
+        raise PluginLoadError(msg) from error
 
 
 def load_plugin() -> OMEPlugin:
-    plugin = os.getenv("CMS_PLUGIN", "server.plugins.ome_plugin.OMEPlugin")
-    return _load_plugin(plugin)
+    return _load_plugin(os.getenv("CMS_PLUGIN") or GENERIC_PLUGIN)
 
 
 def get_ome_plugins_from_path(file_path: Path) -> Iterator[type[OMEPlugin]]:
@@ -55,11 +54,16 @@ def get_ome_plugins_from_path(file_path: Path) -> Iterator[type[OMEPlugin]]:
             yield plugin
 
 
-def get_ome_plugins() -> Iterator[type[OMEPlugin]]:
-    for directory in sorted(plugins_dir.iterdir()):
-        if directory.is_dir():
-            for file_path in directory.glob("plugin.py"):
-                yield from get_ome_plugins_from_path(file_path)
+@functools.cache
+def get_ome_plugins() -> tuple[type[OMEPlugin], ...]:
+    """The plugin classes of every server/plugins/*/plugin.py.
+
+    The routes ask for them on every request, so the files run only once.
+    """
+    plugin_files = sorted(plugins_dir.glob("*/plugin.py"))
+    return tuple(
+        plugin for path in plugin_files for plugin in get_ome_plugins_from_path(path)
+    )
 
 
 def get_newsgroups_from_plugins() -> dict[str, str]:
