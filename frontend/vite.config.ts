@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { ProxyOptions } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
@@ -8,18 +7,6 @@ const SRC = fileURLToPath(new URL('./src', import.meta.url));
 
 // The FastAPI server (`docker compose up fastapi-server` publishes it on 5001).
 const API_URL = process.env.REACT_APP_API_URL ?? 'http://localhost:5001';
-
-// Optional: send only the save route somewhere else, for example to the json-server mock
-// (`npm run start:dev:server`, see config/mock/saveToLibrary.js) while the rest of the API
-// still comes from FastAPI. First match wins, so the save rule comes before `/api`.
-const SAVE_API_URL = process.env.REACT_APP_SAVE_API_URL;
-
-function apiProxy(): Record<string, ProxyOptions> {
-  const proxy: Record<string, ProxyOptions> = {};
-  if (SAVE_API_URL) proxy['^/api/channel/[^/]+/save'] = { target: SAVE_API_URL, changeOrigin: true };
-  proxy['/api'] = { target: API_URL, changeOrigin: true };
-  return proxy;
-}
 
 const OME_VERSION: string = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 
@@ -35,7 +22,7 @@ export default defineConfig(({ command }) => ({
   },
   server: {
     port: 4000,
-    proxy: apiProxy(),
+    proxy: { '/api': { target: API_URL, changeOrigin: true } },
   },
   build: {
     outDir: 'build',
