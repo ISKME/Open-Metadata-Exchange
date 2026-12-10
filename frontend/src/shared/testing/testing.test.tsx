@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
 import { vi } from 'vitest';
+import { apiClient } from './mockApi';
 import { mockQuery } from './mockQuery';
 import { createTestQueryClient } from './queryClient';
 import { renderRoutes, renderRoutesRecordingErrors, urlOf } from './renderRoutes';
@@ -36,4 +37,11 @@ test('mockQuery answers as a loaded query with the given fields on top', () => {
   }));
   mockQuery(useAnswer, { data: 'loaded' });
   expect(useAnswer()).toMatchObject({ data: 'loaded', isPending: false, isError: false, error: null });
+});
+
+test('the mocked API client rejects a call the test did not answer', async () => {
+  await expect(apiClient.get('/api/imls/v2/resources/')).rejects.toThrow(
+    'unexpected API call to /api/imls/v2/resources/',
+  );
+  await expect(apiClient.post('/api/save')).rejects.toThrow('unexpected API call to /api/save');
 });

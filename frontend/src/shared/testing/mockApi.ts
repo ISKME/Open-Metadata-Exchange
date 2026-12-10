@@ -1,7 +1,9 @@
 import { vi } from 'vitest';
 import type * as Api from '@/api';
 
-export const apiClient = { get: vi.fn(), post: vi.fn() };
+const unexpectedCall = (url: string): Promise<unknown> => Promise.reject(new Error(`unexpected API call to ${url}`));
+
+export const apiClient = { get: vi.fn(unexpectedCall), post: vi.fn(unexpectedCall) };
 
 beforeEach(() => {
   apiClient.get.mockReset();
