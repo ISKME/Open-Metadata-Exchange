@@ -34,7 +34,7 @@ def _load_plugin(plugin_name: str) -> OMEPlugin:
 
 
 def load_plugin() -> OMEPlugin:
-    plugin = os.getenv("CMS_PLUGIN", "server.plugins.ome_plugin.OMEPlugin")
+    plugin = os.getenv("CMS_PLUGIN") or "server.plugins.ome_plugin.OMEPlugin"
     return _load_plugin(plugin)
 
 

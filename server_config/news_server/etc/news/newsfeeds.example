@@ -97,7 +97,7 @@ innfeed!\
 # is specified.  It is useful not to forget that pattern since control
 # messages for local.* would still be sent with "*,@local.*" only.
 
-ISKME\
+widget\
     :*,!junk,!control,!control.*/!foo\
     :Tm:innfeed!
 

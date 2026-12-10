@@ -1,12 +1,10 @@
 {
-    "organization": "Internet Archive",
-    "hostname": "nntp.ome.internetarchive.org",
+    "organization": "ACME Library",
+    "hostname": "ome.acme.example",
     "peers": [
 	{
-	    "name": "ISKME",
-	    "dns_name": "nntp.dev.ome.oercommons.org",
-	    "port": 119,
-	    "incoming_ip": "172.21.0.1"
+	    "name": "widget",
+	    "dns_name": "ome.widget.example"
 	}
     ],
 

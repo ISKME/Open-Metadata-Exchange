@@ -23,6 +23,7 @@ if [ ! -f "${OME_CONFIG}" ]; then
 	echo "Config not found at ${OME_CONFIG}; mount config.json there." >&2
 	exit 1
 fi
+python3 /usr/local/lib/ome/check_config.py "${OME_CONFIG}" || exit 1
 find /etc/news /usr/local/bin -name '*.j2' -exec \
 	python3 /usr/local/lib/ome/render_config.py "${OME_CONFIG}" {} + || exit 1
 chown root:news /etc/news -R

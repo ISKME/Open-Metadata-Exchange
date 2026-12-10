@@ -23,7 +23,7 @@ of the cluster.
 - Image `ghcr.io/odisee-ome-2627/ome-nntp:stable`, the public image a partner pulls. Not changed.
 - Configs: `node-a.json` and `node-b.json` in this folder (test passwords only). Each OME node
   knows the other by the name of its headless Service, `inn.<namespace>.svc.cluster.local`.
-  `incoming_ip` repeats that name, because the template still needs the key ([#377](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/377)).
+  The release `2026.11.24` still needed `port` and `incoming_ip` for every peer; later images do not.
 - Scenario B: OME node C runs with Docker Compose (`compose-c.yaml`, `node-c.json`) on the Docker
   network of the Kubernetes nodes (`kind`, fixed address `172.19.0.50`), so it reaches them the
   way a partner on the internet reaches a load balancer. C knows A by the worker's address and the
