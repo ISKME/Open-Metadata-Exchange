@@ -297,6 +297,16 @@ describe('MyLibraryPage', () => {
     consoleError.mockRestore();
   });
 
+  test('Shared says when the library of the node could not be loaded, and Try again asks for it again', async () => {
+    const refetch = vi.fn();
+    answering({ error: new ApiError('offline', { kind: 'network' }), isError: true, refetch });
+    renderLibrary('/my-library/shared');
+    expect(screen.getByText('What your library shares could not be loaded')).toBeTruthy();
+    expect(screen.getByText('Check your connection and try again.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
   test('Shared that could not be loaded says why and can try again', async () => {
     const refetch = vi.fn();
     answering({ data: odisee }, { error: new ApiError('offline', { kind: 'network' }), isError: true, refetch });
