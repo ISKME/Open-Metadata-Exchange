@@ -1,4 +1,4 @@
-import { ApiError } from '@/api';
+import { ApiError, isNoDatabase } from '@/api';
 import { bothQueries, queryStateOf, type QueryView } from './queryState';
 
 const down = new ApiError('down', { kind: 'network' });
@@ -50,5 +50,19 @@ describe('bothQueries', () => {
     const failed = bothQueries(view({ isError: true, error: down }), view({ isError: true, error: other }));
     expect(failed).toMatchObject({ isError: true, error: down });
     expect(bothQueries(view({}), view({ isError: true, error: other }))).toMatchObject({ isError: true, error: other });
+  });
+
+  test('takes the error of the query that has no data before the one that only failed to refresh', () => {
+    const noDatabase = new ApiError('no database', {
+      kind: 'http',
+      status: 503,
+      body: { detail: 'This node runs without a database' },
+    });
+    const failed = bothQueries(
+      view({ data: 1, isError: true, error: down }),
+      view<string>({ isError: true, error: noDatabase }),
+    );
+    expect(failed.error).toBe(noDatabase);
+    expect(isNoDatabase(failed.error)).toBe(true);
   });
 });

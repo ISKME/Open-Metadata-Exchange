@@ -16,6 +16,12 @@ export function queryStateOf<Data>({ data, isPending, isError, error }: QueryVie
   return { kind: 'loaded', data, refreshFailed: isError, error };
 }
 
+// The query without data decides what the page shows, so its error goes first
+function errorOf(first: QueryView<unknown>, second: QueryView<unknown>): unknown {
+  const withoutData = [first, second].find(({ isError, data }) => isError && data === undefined);
+  return withoutData?.error ?? first.error ?? second.error;
+}
+
 export function bothQueries<First, Second>(
   first: QueryView<First>,
   second: QueryView<Second>,
@@ -26,6 +32,6 @@ export function bothQueries<First, Second>(
     data,
     isPending: first.isPending || second.isPending,
     isError: first.isError || second.isError,
-    error: first.error ?? second.error,
+    error: errorOf(first, second),
   };
 }
