@@ -2,7 +2,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useRef } from 'react';
 import { useSearchParams } from 'react-router';
-import type { ResourceList as SavedList } from '@/entities/resource';
+import type { FetchedResources } from '@/entities/resource';
 import { useSavedResources } from '@/features/SaveResource';
 import { myLibraryPath, pageOf, routes } from '@/shared/config/routes';
 import { counted } from '@/shared/lib';
@@ -29,7 +29,7 @@ const NOTHING_SAVED: EmptyStateProps = {
   action: <AppLink to={routes.search}>Search for resources</AppLink>,
 };
 
-function emptySaved({ result, notOnNode }: SavedList): EmptyStateProps | null {
+function emptySaved({ result, notOnNode }: FetchedResources): EmptyStateProps | null {
   return result.total === 0 && notOnNode === 0 ? NOTHING_SAVED : null;
 }
 
@@ -39,7 +39,7 @@ export function SavedSection() {
   const statusRef = useRef<HTMLElement>(null);
   const query = useSavedResources(page, SAVED_ROWS);
 
-  const savedList = ({ result, notOnNode }: SavedList) => (
+  const savedList = ({ result, notOnNode }: FetchedResources) => (
     <>
       <Typography ref={statusRef} role="status" tabIndex={-1} variant="body2" color="text.secondary">
         {counted(result.total, 'resource', 'resources')} saved

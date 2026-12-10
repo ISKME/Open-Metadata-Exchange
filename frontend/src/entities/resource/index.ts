@@ -7,7 +7,7 @@ export {
   searchStatus,
   sortOptions,
   type ChannelOption,
-  type ResourceList,
+  type FetchedResources,
   type Resource,
   type SearchResult,
   type SubjectOption,

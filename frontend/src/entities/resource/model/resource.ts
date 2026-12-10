@@ -102,12 +102,12 @@ export function searchResultOf(answer: Schemas['ChannelResourcesResponse']): Sea
   };
 }
 
-export interface ResourceList {
+export interface FetchedResources {
   result: SearchResult;
   notOnNode: number;
 }
 
-export function resourceListOf(answer: Schemas['ChannelResourcesResponse']): ResourceList {
+export function resourceListOf(answer: Schemas['ChannelResourcesResponse']): FetchedResources {
   return { result: searchResultOf(answer), notOnNode: answer.resources.notOnNode ?? 0 };
 }
 
