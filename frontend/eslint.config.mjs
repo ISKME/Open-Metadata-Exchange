@@ -27,7 +27,7 @@ const IMPORT_WITH_ALIAS = {
   group: ['app/*', 'shared/*', 'pages/*', 'widgets/*', 'features/*', 'entities/*'],
   message: 'Import with @/.',
 };
-// From the top layer down, see the layers in STYLEGUIDE.md
+// Ordered from the top layer down because layerZones relies on it (see Layers in STYLEGUIDE.md)
 const LAYERS = ['app', 'pages', 'widgets', 'features', 'entities', 'shared', 'api'];
 const SLICED_LAYERS = ['pages', 'widgets', 'features', 'entities'];
 const sliceDirectories = (layer) =>

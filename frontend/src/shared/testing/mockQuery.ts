@@ -7,7 +7,6 @@ interface Answer {
   error?: unknown;
 }
 
-// A query with neither data nor an error is still waiting for its first answer
 function stateOf({ data, error }: Answer) {
   if (data === undefined && error === undefined) {
     return { status: 'pending', isPending: true, isFetching: true, isError: false, error: null };

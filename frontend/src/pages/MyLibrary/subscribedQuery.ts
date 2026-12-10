@@ -7,8 +7,8 @@ export interface Subscribed {
   channels: Channel[] | undefined;
 }
 
-// The section waits for the first answer of the channel list. When that list fails, the
-// subscriptions still show without the names and logos of their channels, below the error.
+// When the channel list fails, the subscriptions still show, without the names and logos of
+// their channels.
 export function subscribedQuery(
   subscriptions: QueryView<Subscription[]>,
   channels: QueryView<Channel[]>,

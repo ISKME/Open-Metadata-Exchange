@@ -75,7 +75,7 @@ The target is WCAG 2.2 level AA, see the accessibility statement on `/accessibil
 - An icon without text has a name for a screen reader. A decorative image has `alt=""`.
 - Motion follows `prefers-reduced-motion`.
 - Loading, empty and error states are part of every page, with a way to retry. A list query shows
-  them with `QueryStates`, and the count of a list is a `StatusLine` that takes the focus after a
+  them with `QueryStates`, and the count of a list is a `StatusLine` that the page focuses after a
   change.
 
 ## Tests

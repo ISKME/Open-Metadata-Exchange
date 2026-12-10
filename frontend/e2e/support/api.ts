@@ -29,14 +29,13 @@ export function playRecording(page: Page, name: string, url = ANY_API): Promise<
   return page.routeFromHAR(desktopRecording(name), { url });
 }
 
-// On ANY_API it answers every call, so the check on unrecorded requests in fixtures.ts no longer runs
+// On ANY_API it answers every call, so the check on unrecorded requests in fixtures.ts does not run
 export async function answerApi(page: Page, answer: Answer, url = ANY_API): Promise<void> {
   await page.route(url, (route) => route.fulfill(answer));
 }
 
-// Leaves every call open, so a page stays in its loading state. The call never reaches the check
-// on unrecorded requests in fixtures.ts, so a test that uses this also no longer fails on a call
-// that is missing from the recordings.
+// Leaves every call open, so a page stays in its loading state. The calls never reach the check on
+// unrecorded requests in fixtures.ts, so a call missing from the recordings does not fail the test.
 export async function neverAnswerApi(page: Page): Promise<void> {
   await page.route(ANY_API, () => {});
 }
