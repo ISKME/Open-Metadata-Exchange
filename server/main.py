@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Annotated
@@ -13,6 +13,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import Environment, FileSystemLoader
+from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool, PoolTimeout
 from pydantic import ValidationError
 
@@ -176,20 +177,36 @@ async def read_subscriptions(
         return await subscriptions.all_subscriptions(conn)
 
 
+async def ask_database[T](
+    pool: AsyncConnectionPool | None,
+    query: Callable[[AsyncConnection], Awaitable[T]],
+    when_down: str,
+) -> T | None:
+    """The answer of `query`, or None without a database or when it does not answer.
+
+    For the routes that also work without the database. `when_down` tells the log
+    what the route does without the answer.
+    """
+    if pool is None:
+        return None
+    try:
+        async with pool.connection() as conn:
+            return await query(conn)
+    except (psycopg.OperationalError, PoolTimeout) as error:
+        print(f"{when_down}: {error}", flush=True)
+        return None
+
+
 async def subscribed_channels(pool: AsyncConnectionPool | None) -> frozenset[str]:
     """The channels to mark as subscribed on Explore.
 
     Explore also lists every channel, so a node without a database, or with a
     database that does not answer, shows no channel as subscribed instead of failing.
     """
-    if pool is None:
-        return frozenset()
-    try:
-        found = await read_subscriptions(pool)
-    except (psycopg.OperationalError, PoolTimeout) as error:
-        print(f"Explore shows no subscriptions: {error}", flush=True)
-        return frozenset()
-    return frozenset(subscription.channel for subscription in found)
+    found = await ask_database(
+        pool, subscriptions.all_subscriptions, "Explore shows no subscriptions"
+    )
+    return frozenset(subscription.channel for subscription in found or [])
 
 
 def require_db(pool: AsyncConnectionPool | None) -> AsyncConnectionPool:
@@ -311,52 +328,48 @@ SAVE_RESPONSES = {
 }
 
 
-async def post_to_save(name: str, card_id: int) -> Post:
+UNREADABLE_CARD = "This card cannot be read by this node"
+
+
+async def read_post(channel: str, number: int) -> Post:
+    """The article, or 404 when INN does not have it and 422 when it is unreadable."""
     try:
-        return await asyncio.to_thread(ome_node.get_post, name, card_id)
+        return await asyncio.to_thread(ome_node.get_post, channel, number)
     except nntp.NNTPTemporaryError as error:
         if not ome_node.is_missing(error):
             raise
         raise HTTPException(
-            404, detail=f"Card {card_id} not found in {name}"
+            404, detail=f"Card {number} not found in {channel}"
         ) from error
     except ValidationError as error:  # an article from a peer this node cannot read
-        raise HTTPException(
-            422, detail="This card cannot be read by this node"
-        ) from error
+        raise HTTPException(422, detail=UNREADABLE_CARD) from error
 
 
 async def known_item(
     pool: AsyncConnectionPool | None, message_id: str
 ) -> SavedItem | None:
-    if pool is None or not message_id:
+    if not message_id:
         return None
-    try:
-        async with pool.connection() as conn:
-            known = await card_mapping.by_message_id(conn, message_id)
-    except (psycopg.OperationalError, PoolTimeout) as error:
-        print(
-            f"Save asks the CMS only, the database does not answer: {error}", flush=True
-        )
-        return None
-    return (
-        None if known is None else SavedItem(cms_id=known.cms_id, cms_url=known.cms_url)
+    known = await ask_database(
+        pool,
+        lambda conn: card_mapping.by_message_id(conn, message_id),
+        "Save asks the CMS only, the database does not answer",
     )
+    if known is None:
+        return None
+    return SavedItem(cms_id=known.cms_id, cms_url=known.cms_url)
 
 
 async def remember_saved(
     pool: AsyncConnectionPool | None, message_id: str, item: SavedItem, channel: str
 ) -> None:
-    if pool is None or not message_id:
+    if not message_id:
         return
-    try:
-        async with pool.connection() as conn:
-            await card_mapping.remember(conn, message_id, item, channel, "saved")
-    except (psycopg.OperationalError, PoolTimeout) as error:
-        print(
-            f"Saved {message_id} as {item.cms_id}, but could not note it: {error}",
-            flush=True,
-        )
+    await ask_database(
+        pool,
+        lambda conn: card_mapping.remember(conn, message_id, item, channel, "saved"),
+        f"Saved {message_id} as {item.cms_id}, but could not note it",
+    )
 
 
 @app.post("/api/channel/{name}/save", responses=SAVE_RESPONSES)
@@ -378,16 +391,14 @@ async def save_card(
     """
     if not can_save(plugin):
         raise HTTPException(501, detail="This plugin cannot save cards")
-    post = await post_to_save(name, card.id)
+    post = await read_post(name, card.id)
     known = await known_item(pool, post.message_id)
     if known is not None:
         raise HTTPException(409, detail=known.model_dump())
     try:
         card = card_of(post)
     except ValidationError as error:
-        raise HTTPException(
-            422, detail="This card cannot be read by this node"
-        ) from error
+        raise HTTPException(422, detail=UNREADABLE_CARD) from error
     try:
         saved = await asyncio.to_thread(plugin.save_resource, card, post.message_id)
     except CardAlreadySavedError as error:
@@ -484,10 +495,12 @@ async def channel_summary(
         summary = get_channel_summary(channel)
     except ome_node.ChannelNotFoundError as error:
         raise channel_not_found(channel) from error
-    if pool is not None:  # without a database, nothing is subscribed
-        async with pool.connection() as conn:
-            found = await subscriptions.find(conn, channel)
-        summary.collection.subscribed = found is not None
+    found = await ask_database(
+        pool,
+        lambda conn: subscriptions.find(conn, channel),
+        f"{channel} shows as not subscribed",
+    )
+    summary.collection.subscribed = found is not None
     return summary
 
 
@@ -509,14 +522,19 @@ async def mark_saved_cards(
     so that a list still loads. Save then still finds a saved card in the CMS.
     """
     message_ids = [card.messageId for card in cards if card.messageId]
-    if pool is None or not message_ids:
+    if not message_ids:
         return
-    try:
-        async with pool.connection() as conn:
-            urls = await card_mapping.saved_urls(conn, message_ids)
-    except (psycopg.OperationalError, PoolTimeout) as error:
-        print(f"Cards show as not saved: {error}", flush=True)
-        return
+    urls = await ask_database(
+        pool,
+        lambda conn: card_mapping.saved_urls(conn, message_ids),
+        "Cards show as not saved",
+    )
+    set_saved_urls(cards, urls or {})
+
+
+def set_saved_urls(
+    cards: Sequence[ResourceDetailData | ResourcePageData], urls: dict[str, str]
+) -> None:
     for card in cards:
         card.savedUrl = urls.get(card.messageId)
 
@@ -574,8 +592,7 @@ async def resources_saved(
         per_page=per_page,
     )
     urls = {row.message_id: row.cms_url for row in saved}
-    for card in resources.resources.items:
-        card.savedUrl = urls.get(card.messageId)
+    set_saved_urls(resources.resources.items, urls)
     return resources
 
 
@@ -599,19 +616,7 @@ async def get_resource(
     pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
 ) -> ResourcePageResponse:
     """One card for the resource page, with its channel for the save button."""
-    try:
-        post = await asyncio.to_thread(ome_node.get_post, channel, article)
-    except nntp.NNTPTemporaryError as error:
-        if not ome_node.is_missing(error):
-            raise
-        raise HTTPException(
-            404, detail=f"Card {article} not found in {channel}"
-        ) from error
-    except ValidationError as error:  # an article from a peer this node cannot read
-        raise HTTPException(
-            422, detail="This card cannot be read by this node"
-        ) from error
-    page = post_to_page(post)
+    page = post_to_page(await read_post(channel, article))
     await mark_saved_cards(pool, [page.resource])
     return page
 

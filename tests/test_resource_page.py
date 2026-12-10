@@ -1,15 +1,17 @@
 """The resource page of a card and its route."""
 
+import asyncio
 from datetime import UTC, datetime
 from http import HTTPStatus
 
 import nntp
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from server import ome_node, utils
-from server.main import app
+from server.main import app, read_post
 from server.plugins.ome_plugin import EducationResource
 from server.schemas import Attachment, NewsgroupPost, Post
 
@@ -174,3 +176,38 @@ def test_a_failing_news_server_is_no_missing_card(
     monkeypatch.setattr(ome_node, "get_post", failing)
     response = TestClient(app, raise_server_exceptions=False).get(PAGE_URL)
     assert response.status_code == HTTPStatus.INTERNAL_SERVER_ERROR
+
+
+@pytest.mark.parametrize("code", [ome_node.NO_SUCH_GROUP, ome_node.NO_SUCH_ARTICLE])
+@pytest.mark.thread_unsafe(reason="replaces ome_node.get_post for every thread")
+def test_read_post_turns_a_missing_group_or_article_into_404(
+    monkeypatch: pytest.MonkeyPatch, code: int
+) -> None:
+    def missing(_channel: str, _article: int) -> Post:
+        raise nntp.NNTPTemporaryError(code, "Missing")
+
+    monkeypatch.setattr(ome_node, "get_post", missing)
+    with pytest.raises(HTTPException) as raised:
+        asyncio.run(read_post(CHANNEL, 7))
+    assert raised.value.status_code == HTTPStatus.NOT_FOUND
+    assert raised.value.detail == f"Card 7 not found in {CHANNEL}"
+
+
+@pytest.mark.usefixtures("unreadable_article")
+@pytest.mark.thread_unsafe(reason="replaces ome_node.get_post for every thread")
+def test_read_post_turns_an_unreadable_article_into_422() -> None:
+    with pytest.raises(HTTPException) as raised:
+        asyncio.run(read_post(CHANNEL, 7))
+    assert raised.value.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+@pytest.mark.thread_unsafe(reason="replaces ome_node.get_post for every thread")
+def test_read_post_lets_other_news_server_errors_through(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def failing(_channel: str, _article: int) -> Post:
+        raise nntp.NNTPTemporaryError(400, "Service temporarily unavailable")
+
+    monkeypatch.setattr(ome_node, "get_post", failing)
+    with pytest.raises(nntp.NNTPTemporaryError):
+        asyncio.run(read_post(CHANNEL, 7))

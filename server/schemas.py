@@ -156,6 +156,17 @@ class AlreadySavedResponse(BaseModel):
     detail: SavedItem
 
 
+SavedUrl = Annotated[
+    str | None,
+    Field(
+        description=(
+            "URL of the card's item in this library's CMS. Null when no librarian "
+            "saved the card, or when the node database did not answer."
+        ),
+    ),
+]
+
+
 class ResourceSummaryData(BaseModel):
     id: int
     name: str
@@ -198,13 +209,7 @@ class ResourceDetailData(BaseModel):
     collections: list[str]
     subjects: list[str] = []
     messageId: str
-    savedUrl: str | None = Field(
-        default=None,
-        description=(
-            "URL of the card's item in this library's CMS. Null when no librarian "
-            "saved the card, or when the node database did not answer."
-        ),
-    )
+    savedUrl: SavedUrl = None
 
 
 class ChannelSummaryData(BaseModel):
@@ -261,13 +266,7 @@ class ResourcePageData(BaseModel):
     downloads_count: int = 0
     history: list[str] = []
     messageId: str
-    savedUrl: str | None = Field(
-        default=None,
-        description=(
-            "URL of the card's item in this library's CMS. Null when no librarian "
-            "saved the card, or when the node database did not answer."
-        ),
-    )
+    savedUrl: SavedUrl = None
 
 
 class ResourcePageResponse(BaseModel):
