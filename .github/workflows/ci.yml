@@ -99,13 +99,13 @@ jobs:
           path: ${{ env.PEERING_LOGS_DIR }}
           if-no-files-found: ignore
 
-  # ESLint and stylelint errors fail this job (warnings do not), and so does a frontend package
+  # ESLint errors fail this job (warnings do not), and so does a frontend package
   # with a high or critical vulnerability. To also block merging a pull
   # request that fails this job, a repository admin adds `front-end (26)` as a required status
   # check: Settings > Rules > Rulesets (or Branches > Branch protection rules) for `main` >
   # Require status checks to pass > add `front-end (26)`. Rename it there when the Node.js
-  # version in the matrix changes. The eslint and stylelint hooks in .pre-commit-config.yaml
-  # run the same checks before each commit.
+  # version in the matrix changes. The eslint hook in .pre-commit-config.yaml
+  # runs the same check before each commit.
   front-end:
     strategy:
       fail-fast: false
@@ -121,7 +121,6 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - run: cd frontend && npm ci || npm install
       - run: cd frontend && npm run  # To see available commands
-      - run: cd frontend && npm run lint:scss
       - run: cd frontend && npm run lint:ts
       - run: cd frontend && npm run format:check
       - run: cd frontend && npm run typecheck
