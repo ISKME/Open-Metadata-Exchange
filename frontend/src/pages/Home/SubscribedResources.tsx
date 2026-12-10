@@ -1,9 +1,9 @@
 import Stack from '@mui/material/Stack';
 import { resourceCount } from '@/entities/channel';
-import type { Resource, SearchResult } from '@/entities/resource';
+import type { SearchResult } from '@/entities/resource';
 import {
   allResourcesPath,
-  isNewSince,
+  newResourcesSince,
   NO_DATABASE_MESSAGE,
   useSubscribedResources,
   useSubscriptions,
@@ -44,14 +44,9 @@ export function SubscribedResources({ rows }: { rows: number }) {
 
   function newestResources([subscribed, result]: [Subscription[], SearchResult]) {
     const allPath = allResourcesPath(result);
-    const since = new Map(subscribed.map(({ slug, since }) => [slug, since]));
-    const isNew = (resource: Resource) => {
-      const subscribedAt = since.get(resource.channel);
-      return subscribedAt !== undefined && isNewSince(resource.timestamp, subscribedAt, visit);
-    };
     return (
       <>
-        <ResourceList result={result} titleAs="h3" isNew={isNew} />
+        <ResourceList result={result} titleAs="h3" isNew={newResourcesSince(subscribed, visit)} />
         {allPath && <AppLink to={allPath}>See all {resourceCount(result.total)}</AppLink>}
       </>
     );
