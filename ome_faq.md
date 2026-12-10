@@ -85,7 +85,7 @@ Further reading: [README.md](README.md), [server/README.md](server/README.md), [
 
 ### Which primary technologies are used?
 
-OME uses React on Node.js (frontend), FastAPI (backend), and INN/NNTP for metadata transport/storage.
+OME uses React (frontend), FastAPI with PostgreSQL (backend), and INN/NNTP for metadata transport/storage.
 
 ### What Python version should contributors target?
 
@@ -101,7 +101,7 @@ Further reading: [README.md](README.md), [docs/overview.md](docs/overview.md)
 
 ### What is the high-level request flow?
 
-Browser → FE2/Node.js server → FastAPI backend → InterNetNews (INN) → response back to the frontend.
+Browser → frontend (nginx) → FastAPI backend → InterNetNews (INN) → response back to the frontend. The backend also keeps the subscribed channels and saved cards of the node in its own PostgreSQL database.
 
 ### Is OME centralized or decentralized?
 
@@ -121,11 +121,11 @@ Further reading: [INSTALL.md](INSTALL.md), [README.md](README.md), [server/READM
 
 ### What is an OME node?
 
-An OME node is a Docker-based software bundle that enables a participant to publish, replicate, and consume metadata.  It runs an optional FE2 React/Node frontend, the FastAPI backend, and the InterNetNews (INN) server for the distribution of network news articles.
+An OME node is a Docker-based software bundle that enables a participant to publish, replicate, and consume metadata.  It runs an optional React frontend, the FastAPI backend with its PostgreSQL database, and the InterNetNews (INN) server for the distribution of network news articles.
 
 ### What does an OME node need in terms of compute resources, software, and firewall (connectivity)?
 
-OME Nodes need to run up to three different Docker containers (frontend, backend, NNTP), but they can be started and stopped together via `docker compose`.  The NNTP ports (119 and/or 563) for transferring resources to and from other network participants will need to be opened to those partners.  It is advisable to put the OME Node behind a firewall, but the software stack does not currently provide any firewall.
+OME Nodes need to run up to four different Docker containers (frontend, backend, database, NNTP), but they can be started and stopped together via `docker compose`.  The NNTP ports (119 and/or 563) for transferring resources to and from other network participants will need to be opened to those partners.  It is advisable to put the OME Node behind a firewall, but the software stack does not currently provide any firewall.
 
 ### What do I need to connect a node to peers?
 
@@ -155,19 +155,19 @@ While the ERIC plugin is one of the most advanced reference implementations, all
 
 ## Frontend
 
-Further reading: [README.md](README.md), [server/README.md](server/README.md)
+Further reading: [README.md](README.md), [frontend/README.md](frontend/README.md)
 
 ### What frontend stack does OME use?
 
-The user interface is FE2 (React) served by a Node server.  It is a version of the user interface that ISKME's production partners use on a daily basis to enable the publishing and discovery, import, and export of open educational resources.  Its use is not required in the network.  It is offered as open source within the OME project to allow other OER platforms to use it as a reference implementation for their own user interfaces.
+The user interface is a React app in `frontend/`. A node serves it with nginx under `/imls/`, and a library can also show it inside a page of its own CMS.  Its use is not required in the network.  It is offered as open source within the OME project to allow other OER platforms to use it as a reference implementation for their own user interfaces.
 
 ### How does the frontend communicate with the backend?
 
-Frontend API requests are handled by the FastAPI service (proxied in development workflows).
+Frontend API requests are handled by the FastAPI service. nginx on the node, or the Vite dev server in development, passes them on.
 
 ### Where should frontend contributors start?
 
-Start with the root README architecture and run instructions, then inspect FE2 sources in the repository.
+Start with the root README architecture and run instructions, then read [frontend/README.md](frontend/README.md) and [frontend/STYLEGUIDE.md](frontend/STYLEGUIDE.md).
 
 ## Network News
 
