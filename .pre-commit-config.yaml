@@ -33,6 +33,7 @@ repos:
       - id: check-vcs-permalinks
       - id: check-xml
       - id: check-yaml
+        args: [--allow-multiple-documents]  # Kubernetes manifests: several objects per file
       - id: debug-statements
       - id: destroyed-symlinks
       - id: detect-private-key
@@ -64,7 +65,7 @@ repos:
           - tomli
 
   - repo: https://github.com/tox-dev/pyproject-fmt
-    rev: v2.31.3
+    rev: v2.31.4
     hooks:
       - id: pyproject-fmt
 
@@ -75,7 +76,7 @@ repos:
       - id: ruff-format
 
   - repo: https://github.com/rvben/rumdl-pre-commit
-    rev: v0.3.10
+    rev: v0.3.11
     hooks:
       - id: rumdl      # Lint only (fails on issues)
       # - id: rumdl-fmt  # Auto-format and fail if issues remain
@@ -86,7 +87,7 @@ repos:
   #     - id: ty
 
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.13.10
+    rev: 0.13.13
     hooks:
       - id: uv-lock
 

@@ -45,6 +45,18 @@ if [ "${initial}" -gt "${max}" ]; then
 	exit 1
 fi
 
+# innfeed keeps the backlog for an unreachable peer in memory: after a short outage it stays there
+# until something restarts innfeed, and a power cut loses it (#308). A normal INN install flushes
+# innfeed every night from cron (news.daily); this image has no cron, so flush it here instead.
+# Default every 5 minutes (agreed with ISKME); the peering tests set a shorter interval.
+flush_interval="${OME_INNFEED_FLUSH_INTERVAL:-300}"
+case "${flush_interval}" in
+'' | *[!0-9]* | 0*)
+	echo "OME_INNFEED_FLUSH_INTERVAL must be whole seconds, 1 or more: got '${flush_interval}'" >&2
+	exit 1
+	;;
+esac
+
 . /usr/lib/news/innshellvars
 
 # A container that was killed (power cut, crash, a Docker stop timeout that ran out) keeps these
@@ -66,11 +78,25 @@ nnrpd -D -p 563 -S
 # Docker's stop signal into a clean "ctlinnd shutdown".
 /usr/lib/news/bin/innd "$@" &
 innd_pid=$!
+
+# The flush writes innfeed's backlog to disk and restarts innfeed, which then sends it. The loop
+# runs next to innd. A flush should never fail (innfeed! is always in newsfeeds); if it does,
+# the backlog is not sent, so say why in the logs and try again next time.
+(
+	while sleep "${flush_interval}"; do
+		if ! out=$(ctlinnd -t 30 flush 'innfeed!' 2>&1); then
+			echo "Flushing innfeed failed, trying again in ${flush_interval} s: ${out}" >&2
+		fi
+	done
+) &
+flusher_pid=$!
+
 stopping=
 # shellcheck disable=SC2317,SC2329  # Called by the trap below (SC2317 before shellcheck 0.11)
 stop_innd() {
 	[ -n "${stopping}" ] && return  # A second signal: the shutdown is already running
 	stopping=1
+	kill "${flusher_pid}" 2>/dev/null  # No flush in the middle of the shutdown
 	ctlinnd shutdown "container stop" >/dev/null 2>&1 || kill "${innd_pid}"
 }
 trap stop_innd TERM INT
@@ -87,6 +113,7 @@ if [ -n "${stopping}" ]; then
 		rc=$?
 	done
 fi
+kill "${flusher_pid}" 2>/dev/null  # Also when innd stopped by itself
 
 # innd tells innfeed to stop. innfeed then saves its backlog, removes innfeed.pid and exits.
 # Wait for that (at most 20 s), or the kernel kills innfeed when this script ends. The pid file,
