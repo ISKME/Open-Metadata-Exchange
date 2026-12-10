@@ -9,12 +9,12 @@ import nntp
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import Environment, FileSystemLoader
 from psycopg import AsyncConnection
-from psycopg_pool import AsyncConnectionPool, PoolTimeout
+from psycopg_pool import AsyncConnectionPool
 from pydantic import ValidationError
 
 from server import card_mapping, db, ome_node, subscriptions
@@ -191,9 +191,42 @@ async def ask_database[T](
     try:
         async with pool.connection() as conn:
             return await query(conn)
-    except (psycopg.OperationalError, PoolTimeout) as error:
+    except psycopg.OperationalError as error:
         logger.warning("%s: %s", when_down, error)
         return None
+
+
+async def write_database(
+    pool: AsyncConnectionPool | None,
+    write: Callable[[AsyncConnection], Awaitable[None]],
+    lost: str,
+) -> None:
+    """Run `write` when the node has a database, and log `lost` as an error when it
+    does not answer, so the route still answers for the work that is already done.
+    """
+    if pool is None:
+        return
+    try:
+        async with pool.connection() as conn:
+            await write(conn)
+    except psycopg.OperationalError:
+        logger.exception(lost)
+
+
+DATABASE_DOWN = "The node database does not answer"
+
+
+@app.exception_handler(psycopg.OperationalError)
+async def database_does_not_answer(
+    request: Request, error: psycopg.OperationalError
+) -> JSONResponse:
+    logger.error(
+        "%s %s: the node database does not answer",
+        request.method,
+        request.url.path,
+        exc_info=error,
+    )
+    return JSONResponse({"detail": DATABASE_DOWN}, status_code=503)
 
 
 async def subscribed_channels(pool: AsyncConnectionPool | None) -> frozenset[str]:
@@ -213,6 +246,39 @@ def require_db(pool: AsyncConnectionPool | None) -> AsyncConnectionPool:
     if pool is None:
         raise HTTPException(503, detail=NO_DATABASE)
     return pool
+
+
+async def earlier_article(
+    pool: AsyncConnectionPool | None, item: SavedItem | None, url: str
+) -> str:
+    """The Message-ID of the newest article about the item, or "" for a new thread."""
+    if item is None:
+        return ""
+    earlier = await ask_database(
+        pool,
+        lambda conn: card_mapping.by_cms_id(conn, item.cms_id),
+        f"{url} starts a new thread",
+    )
+    return earlier.message_id if earlier else ""
+
+
+async def remember_published(
+    pool: AsyncConnectionPool | None,
+    item: SavedItem,
+    url: str,
+    channel: str,
+    *,
+    sent: str | bool,
+) -> None:
+    # pynntp returns the Message-ID, or True when INN's reply has none.
+    if not isinstance(sent, str):
+        logger.warning("Published %s without a Message-ID: not noted", url)
+        return
+    await write_database(
+        pool,
+        lambda conn: card_mapping.remember(conn, sent, item, channel, "published"),
+        f"Published {url} as {sent}, but the node database did not note it",
+    )
 
 
 @app.post("/api/publish_url")
@@ -260,18 +326,11 @@ async def create_post(
         ],
         date=datetime.now(tz=UTC),
     )
-    references = ""
-    if item is not None and pool is not None:
-        async with pool.connection() as conn:
-            if earlier := await card_mapping.by_cms_id(conn, item.cms_id):
-                references = earlier.message_id
+    references = await earlier_article(pool, item, meta.url)
     sent = await asyncio.to_thread(ome_node.create_post, post, references)
     logger.info("Published %s as %s", meta.url, sent)
-    # pynntp returns the Message-ID (or True); a failed post raises instead.
-    if item is not None and pool is not None and isinstance(sent, str):
-        channel = own_channel(plugin)
-        async with pool.connection() as conn:
-            await card_mapping.remember(conn, sent, item, channel, "published")
+    if item is not None:
+        await remember_published(pool, item, meta.url, own_channel(plugin), sent=sent)
     return bool(sent)
 
 
@@ -364,10 +423,10 @@ async def remember_saved(
 ) -> None:
     if not message_id:
         return
-    await ask_database(
+    await write_database(
         pool,
         lambda conn: card_mapping.remember(conn, message_id, item, channel, "saved"),
-        f"Saved {message_id} as {item.cms_id}, but could not note it",
+        f"Saved {message_id} as {item.cms_id}, but the node database did not note it",
     )
 
 
@@ -494,12 +553,10 @@ async def channel_summary(
         summary = await asyncio.to_thread(get_channel_summary, channel)
     except ome_node.ChannelNotFoundError as error:
         raise channel_not_found(channel) from error
-    found = await ask_database(
-        pool,
-        lambda conn: subscriptions.find(conn, channel),
-        f"{channel} shows as not subscribed",
-    )
-    summary.collection.subscribed = found is not None
+    if pool is not None:
+        async with pool.connection() as conn:
+            found = await subscriptions.find(conn, channel)
+        summary.collection.subscribed = found is not None
     return summary
 
 

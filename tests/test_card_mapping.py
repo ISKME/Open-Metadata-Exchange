@@ -12,6 +12,7 @@ use by default, so the tests ask for one.
 """
 
 import asyncio
+import logging
 import os
 import uuid
 from collections.abc import AsyncIterator, Coroutine, Iterator
@@ -216,6 +217,10 @@ def test_create_post_refers_to_an_earlier_article(
 # ---------- the routes ----------
 
 
+def node_logs(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
+    return [record for record in caplog.records if record.name == "server.main"]
+
+
 def client() -> TestClient:
     return TestClient(app, backend_options={"loop_factory": asyncio.SelectorEventLoop})
 
@@ -324,15 +329,36 @@ def test_publishing_an_item_again_continues_its_thread(
 @needs_database
 @pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
 def test_publish_without_a_message_id_from_inn_remembers_nothing(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """pynntp returns True when INN's reply has no Message-ID: nothing to map."""
     monkeypatch.setattr(ome_node, "plugin", PublishingPlugin())
     monkeypatch.setattr(ome_node, "create_post", lambda _post, _references="": True)
-    with node_with_database() as database:
+    with node_with_database() as database, caplog.at_level(logging.WARNING):
         response = client().post("/api/publish_url", json={"url": ITEM_URL})
         assert response.status_code == HTTPStatus.OK
         assert run(by_cms_id(database, ITEM.cms_id)) is None
+    assert f"Published {ITEM_URL} without a Message-ID" in caplog.text
+
+
+@pytest.mark.usefixtures("database_without_answer")
+@pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
+def test_publish_answers_true_when_the_database_fails_after_posting(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.clear()  # CI repeats the body with the same fixture
+    posts = fake_inn(monkeypatch, PublishingPlugin())
+    with caplog.at_level(logging.WARNING):
+        response = client().post("/api/publish_url", json={"url": ITEM_URL})
+    assert response.status_code == HTTPStatus.OK
+    assert response.json() is True
+    assert posts == [("<1@node.test>", "")]
+    logged = node_logs(caplog)
+    assert [record.levelno for record in logged] == [logging.WARNING, logging.ERROR]
+    lost_write = logged[-1]
+    assert ITEM_URL in lost_write.getMessage()
+    assert "<1@node.test>" in lost_write.getMessage()
+    assert lost_write.exc_info is not None
 
 
 @needs_database
@@ -452,20 +478,19 @@ def test_an_item_the_cms_had_already_is_noted_as_saved(
         app.dependency_overrides.pop(current_plugin, None)
 
 
+@pytest.mark.usefixtures("database_without_answer")
 @pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
 def test_save_works_when_the_database_does_not_answer(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    async def pool_without_answer() -> AsyncIterator[AsyncConnectionPool]:
-        unreachable = "postgresql://ome@127.0.0.1:1/ome"
-        async with AsyncConnectionPool(unreachable, open=False, timeout=0.5) as pool:
-            yield pool
-
-    with saving_plugin(monkeypatch) as calls:
-        app.dependency_overrides[node_db] = pool_without_answer
-        try:
-            response = client().post(SAVE_URL, json={"id": 7})
-        finally:
-            app.dependency_overrides.pop(node_db, None)
+    caplog.clear()  # CI repeats the body with the same fixture
+    with saving_plugin(monkeypatch) as calls, caplog.at_level(logging.WARNING):
+        response = client().post(SAVE_URL, json={"id": 7})
     assert response.status_code == HTTPStatus.OK, response.text
     assert calls == [MESSAGE_ID]
+    logged = node_logs(caplog)
+    assert [record.levelno for record in logged] == [logging.WARNING, logging.ERROR]
+    lost_write = logged[-1]
+    assert MESSAGE_ID in lost_write.getMessage()
+    assert ITEM.cms_id in lost_write.getMessage()
+    assert lost_write.exc_info is not None

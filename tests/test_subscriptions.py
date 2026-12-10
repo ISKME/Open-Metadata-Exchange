@@ -8,7 +8,7 @@ test, because CI repeats the body of a test with the same fixtures
 """
 
 import logging
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import Iterator
 from http import HTTPStatus
 
 import psycopg
@@ -289,20 +289,6 @@ def test_without_a_database_explore_shows_nothing_subscribed() -> None:
     assert not any(explore_subscribed().values())
 
 
-@pytest.fixture
-def database_without_answer() -> Iterator[None]:
-    async def pool_without_answer() -> AsyncIterator[AsyncConnectionPool]:
-        unreachable = "postgresql://ome@127.0.0.1:1/ome"
-        async with AsyncConnectionPool(unreachable, open=False, timeout=0.5) as pool:
-            yield pool
-
-    app.dependency_overrides[node_db] = pool_without_answer
-    try:
-        yield
-    finally:
-        app.dependency_overrides.pop(node_db, None)
-
-
 @pytest.mark.usefixtures("fake_inn", "explore_reads_on_inn", "database_without_answer")
 @pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
 def test_explore_keeps_working_when_the_database_does_not_answer() -> None:
@@ -311,9 +297,18 @@ def test_explore_keeps_working_when_the_database_does_not_answer() -> None:
 
 @pytest.mark.usefixtures("fake_inn", "database_without_answer")
 @pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
-def test_the_channel_page_keeps_working_when_the_database_does_not_answer(
+def test_a_database_that_does_not_answer_gives_503(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    with caplog.at_level(logging.WARNING, logger="server.main"):
-        assert not is_subscribed("ome.another-library")
-    assert "ome.another-library shows as not subscribed" in caplog.text
+    with caplog.at_level(logging.ERROR, logger="server.main"):
+        responses = [
+            client().get(url("ome.another-library")),
+            client().post(url("ome.another-library", "subscribe")),
+            client().get("/api/imls/v2/collections/subscribed"),
+        ]
+    for response in responses:
+        assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+        assert response.json() == {"detail": "The node database does not answer"}
+    [logged, *_] = [r for r in caplog.records if r.name == "server.main"]
+    assert logged.exc_info is not None
+    assert "/api/imls/v2/collections/ome.another-library/0" in logged.getMessage()
