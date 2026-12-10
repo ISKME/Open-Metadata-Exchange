@@ -21,11 +21,9 @@ test('has data as soon as the subscriptions are there, with or without the chann
   });
 });
 
-test('waits for the channels while they load, but not after they failed', () => {
+test('waits for the first answer of the channels, but not after they failed', () => {
   expect(subscribedQuery(view({ data: [] }), view({ isPending: true })).isPending).toBe(true);
-  expect(subscribedQuery(view({ data: [] }), view({ isPending: true, isError: true, error: down })).isPending).toBe(
-    false,
-  );
+  expect(subscribedQuery(view({ data: [] }), view({ isError: true, error: down })).isPending).toBe(false);
 });
 
 test('a failure of either list counts, with the error of the subscriptions first', () => {

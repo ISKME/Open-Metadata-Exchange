@@ -2,6 +2,7 @@ export { FIRST_PAGE, oneOf, pageOf, withPage } from './params';
 export { LIBRARY_SECTIONS, libraryPath, MY_LIBRARY_START, myLibraryPath, routes, type LibrarySection } from './paths';
 export {
   channelPath,
+  channelSearchOf,
   channelSearchStateOf,
   fromSearchOf,
   fromSearchState,

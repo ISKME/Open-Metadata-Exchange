@@ -2,9 +2,9 @@ import { resultOf } from '@/entities/resource/model/fixtures';
 import { ALL_SUBJECTS, isFiltering, noResultsOf, subjectOptionsOf } from './channelFilters';
 
 test('isFiltering is true with words or a subject', () => {
-  expect(isFiltering('', [])).toBe(false);
-  expect(isFiltering('cells', [])).toBe(true);
-  expect(isFiltering('', ['Biology'])).toBe(true);
+  expect(isFiltering('', null)).toBe(false);
+  expect(isFiltering('cells', null)).toBe(true);
+  expect(isFiltering('', 'Biology')).toBe(true);
 });
 
 test('noResultsOf offers other words while filtering, and says the channel is empty otherwise', () => {

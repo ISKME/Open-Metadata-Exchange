@@ -16,7 +16,13 @@ import {
 } from '@/entities/channel';
 import { searchStatus, sortOptions, useResources } from '@/entities/resource';
 import { SubscribeButton } from '@/features/SubscribeChannel';
-import { channelPath, channelSearchStateOf, routes, type ChannelSearchState } from '@/shared/config/routes';
+import {
+  channelPath,
+  channelSearchOf,
+  channelSearchStateOf,
+  routes,
+  type ChannelSearchState,
+} from '@/shared/config/routes';
 import { useDebouncedValue, useUrlState } from '@/shared/lib';
 import {
   AppLink,
@@ -51,13 +57,9 @@ function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
   const statusRef = useRef<HTMLParagraphElement>(null);
   const query = useDebouncedValue(search.query, FILTER_DELAY_MS);
   const pathOf = (page: number) => channelPath(slug, { ...search, page });
-  const resources = useResources({
-    ...search,
-    query,
-    channels: [slug],
-  });
+  const resources = useResources({ ...channelSearchOf(slug, search), query });
   const { data: result, isPending, isPlaceholderData } = resources;
-  const subject = search.subjects[0] ?? ALL_SUBJECTS;
+  const subject = search.subject ?? ALL_SUBJECTS;
 
   return (
     <Stack spacing={5}>
@@ -75,13 +77,13 @@ function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
           value={search.query}
           onChange={(query) => onChange({ query }, { replace: true })}
         />
-        <FilterPanel activeCount={search.subjects.length}>
+        <FilterPanel activeCount={search.subject === null ? 0 : 1}>
           <Box sx={{ display: 'grid', gap: 4, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' } }}>
             <SelectField
               label="Subject"
               value={subject}
               options={subjectOptionsOf(result, subject)}
-              onChange={(value) => onChange({ subjects: value ? [value] : [] })}
+              onChange={(value) => onChange({ subject: value === ALL_SUBJECTS ? null : value })}
             />
             <SelectField
               label="Sort"
@@ -108,7 +110,7 @@ function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
           pathOf={pathOf}
           pagesLabel="Pages of resources"
           onNavigate={() => statusRef.current?.focus()}
-          noResults={noResultsOf(isFiltering(query, search.subjects))}
+          noResults={noResultsOf(isFiltering(query, search.subject))}
           list={{ titleAs: 'h3', withChannel: false, withSave: !nodeChannel }}
         />
       </Stack>

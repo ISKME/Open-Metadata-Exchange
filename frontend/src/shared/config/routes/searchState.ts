@@ -13,7 +13,12 @@ export interface SearchState {
   page: number;
 }
 
-export type ChannelSearchState = Omit<SearchState, 'channels'>;
+export interface ChannelSearchState {
+  query: string;
+  subject: string | null;
+  sort: SearchSort;
+  page: number;
+}
 
 const DEFAULT_SORT: SearchSort = 'newest';
 
@@ -42,8 +47,16 @@ export function searchPath(state: Partial<SearchState> = {}): string {
   return withSearch(routes.search, searchParamsOf(state));
 }
 
+export function channelSearchOf(
+  slug: string,
+  { query = '', subject = null, sort = DEFAULT_SORT, page = FIRST_PAGE }: Partial<ChannelSearchState> = {},
+): SearchState {
+  return { query, channels: [slug], subjects: subject === null ? [] : [subject], sort, page };
+}
+
 export function channelPath(slug: string, state: Partial<ChannelSearchState> = {}): string {
-  return withSearch(generatePath(routes.channel, { channel: slug }), searchParamsOf({ ...state, channels: [] }));
+  const search = { ...channelSearchOf(slug, state), channels: [] };
+  return withSearch(generatePath(routes.channel, { channel: slug }), searchParamsOf(search));
 }
 
 export function searchStateOf(search: string): SearchState {
@@ -59,7 +72,7 @@ export function searchStateOf(search: string): SearchState {
 
 export function channelSearchStateOf(search: string): ChannelSearchState {
   const { query, subjects, sort, page } = searchStateOf(search);
-  return { query, subjects: subjects.slice(0, 1), sort, page };
+  return { query, subject: subjects[0] ?? null, sort, page };
 }
 
 export interface FromSearch {

@@ -4,8 +4,8 @@ import { withValue, type SelectOption } from '@/shared/ui';
 
 export const ALL_SUBJECTS = '';
 
-export function isFiltering(query: string, subjects: string[]): boolean {
-  return Boolean(query) || subjects.length > 0;
+export function isFiltering(query: string, subject: string | null): boolean {
+  return Boolean(query) || subject !== null;
 }
 
 export function noResultsOf(filtering: boolean): { title?: string; hint?: string } {
