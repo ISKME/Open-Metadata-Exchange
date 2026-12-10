@@ -952,7 +952,7 @@ export interface operations {
                     "application/json": components["schemas"]["SubscriptionState"];
                 };
             };
-            /** @description No group with this name on INN */
+            /** @description No ome.* group with this name on INN */
             404: {
                 headers: {
                     [name: string]: unknown;

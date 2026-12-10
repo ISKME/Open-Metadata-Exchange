@@ -123,7 +123,7 @@ ChannelInPath = Annotated[
 CHANNEL_RESPONSES = {
     404: {
         "model": ErrorResponse,
-        "description": "No group with this name on INN",
+        "description": "No ome.* group with this name on INN",
         "content": {
             "application/json": {
                 "example": {"detail": "Channel ome.does-not-exist not found"}
