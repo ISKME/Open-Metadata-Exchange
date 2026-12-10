@@ -13,15 +13,14 @@ The repository uses three tools that contributors will need to interact with:
 
 ## uv
 
-To isolate this project from other projects that use Python, we encourage you to create
-a [`venv`](https://docs.python.org/3/library/venv.html) with the commands:
+To isolate this project from other projects that use Python, `uv` installs the packages in
+a [`venv`](https://docs.python.org/3/library/venv.html) in `.venv`, the same way CI does:
 
 ```bash
-uv --python=3.13 venv
-source .venv/bin/activate
-uv pip install --upgrade pip
-pip install --editable .
+uv sync --group dev
 ```
+
+Add `--group docs` to also build the documentation.
 
 ## pre-commit
 
@@ -37,7 +36,72 @@ pre-commit install
 
 This project requires that a current version of `Docker Desktop` is properly installed.
 
+## Python tests
+
+CI runs the tests in `.github/workflows/ci.yml`, on Linux, with INN and PostgreSQL as services
+on the runner:
+
+```bash
+uv run pytest --iterations=8 --parallel-threads=auto --ignore-gil-enabled
+uv run pytest tests/peering -m peering -v
+```
+
+The first command runs each test in several threads at once, 8 times in each thread
+([pytest-run-parallel](https://github.com/Quansight-Labs/pytest-run-parallel)), to find code
+that is not safe in threads. The second runs the peering tests: two INN nodes
+in Docker that must exchange an article, see [tests/peering/README.md](tests/peering/README.md).
+A plain `uv run pytest` skips them.
+
+### What a test needs
+
+* **INN on port 119.** A test module that imports the app (`server/main.py`) or the NNTP pool
+  connects to INN when pytest collects it. It reads the address from `NNTP_SERVER` (default
+  `127.0.0.1`) and always uses port 119.
+* **A database.** The tests of the node database need `OME_DATABASE_URL` and are skipped
+  without it. Use a throwaway database, never the one of your node: the tests create schemas
+  of their own.
+* **Docker.** `tests/test_frontend_nginx.py` starts nginx with the config of the frontend image,
+  and is skipped without Docker.
+
+Most tests need nothing of this. For example, these run on the host with `.venv`:
+
+```bash
+uv run pytest tests/test_frontend_nginx.py tests/test_dspace_save.py tests/test_schemas.py
+```
+
+### All tests on your own machine
+
+The `nntp-server` container publishes INN on port 1119 of the host, not on 119. The reliable
+way, also on a Mac, is to run pytest in a container on the compose network, next to INN and a
+throwaway database. From the root of the repository:
+
+```bash
+docker compose build nntp-server fastapi-server
+docker compose up -d nntp-server
+net="$(docker compose ps --format '{{.Networks}}' nntp-server)"
+docker run -d --rm --name ome-db-test --network "$net" \
+  -e POSTGRES_DB=ome -e POSTGRES_USER=ome -e POSTGRES_PASSWORD=ome postgres:18
+docker run --rm --network "$net" -v "$PWD:/app:ro" -w /app \
+  -e NNTP_SERVER=nntp-server -e OME_DATABASE_URL=postgresql://ome:ome@ome-db-test:5432/ome \
+  -e UV_PROJECT_ENVIRONMENT=/tmp/venv --entrypoint sh fastapi \
+  -c 'uv run --frozen --group dev pytest -p no:cacheprovider'
+docker stop ome-db-test
+```
+
+* The container uses the image of `fastapi-server` (`fastapi`) and mounts the repository
+  read-only. `UV_PROJECT_ENVIRONMENT` puts its `venv` in `/tmp`, and `-p no:cacheprovider`
+  stops pytest from writing its cache into the repository.
+* Add the arguments of pytest after `pytest`, for example a test file or `-k <name>`.
+* `tests/test_frontend_nginx.py` is skipped in the container, because it has no Docker. Run it
+  on the host.
+* `test_pynntp_client` in `tests/test_ome_node.py` expects an INN with only its default
+  newsgroups, as in CI. It fails against an INN that has channels.
+
+"The node database" in [INSTALL.md](INSTALL.md) shows how to run only the database tests on the host.
+
 ## Frontend packages
+
+The tests, lint and build of the frontend are in [frontend/README.md](frontend/README.md).
 
 The npm packages in `frontend/` are kept up to date like this:
 
