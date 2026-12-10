@@ -1,16 +1,19 @@
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useRef } from 'react';
-import { useSearchParams } from 'react-router';
 import type { FetchedResources } from '@/entities/resource';
 import { useSavedResources } from '@/features/SaveResource';
 import { myLibraryPath, pageOf, routes } from '@/shared/config/routes';
-import { counted } from '@/shared/lib';
+import { counted, useUrlState } from '@/shared/lib';
 import { AppLink, LoadingRows, Pagination, QueryStates, StatusLine, type EmptyStateProps } from '@/shared/ui';
 import { ResourceList } from '@/widgets/ResourceList';
 
 const SAVED_ROWS = 10;
 const LOADING_ROWS = 3;
+
+function savedStateOf(search: string): { page: number } {
+  return { page: pageOf(new URLSearchParams(search)) };
+}
 
 function notOnNodeMessage(count: number): string {
   const cards = counted(count, 'saved resource is', 'saved resources are');
@@ -34,8 +37,9 @@ function emptySaved({ result, notOnNode }: FetchedResources): EmptyStateProps | 
 }
 
 export function SavedSection() {
-  const [params] = useSearchParams();
-  const page = pageOf(params);
+  const {
+    state: { page },
+  } = useUrlState(savedStateOf, (saved) => myLibraryPath('saved', saved.page));
   const statusRef = useRef<HTMLParagraphElement>(null);
   const query = useSavedResources(page, SAVED_ROWS);
 

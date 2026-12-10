@@ -2,9 +2,9 @@ import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import { useRef, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router';
 import { searchStatus, sortOptions, useResources, type SearchResult } from '@/entities/resource';
 import { fromSearchState, routes, searchPath, searchStateOf, type SearchState } from '@/shared/config/routes';
+import { useUrlState } from '@/shared/lib';
 import { filterWidth, iconSize, targetSize } from '@/shared/theme/tokens';
 import {
   ActiveFilter,
@@ -184,10 +184,7 @@ function SearchResults({
 }
 
 export function SearchPage() {
-  const { search } = useLocation();
-  const navigate = useNavigate();
-  const state = searchStateOf(search);
-  const go = (next: SearchState) => navigate(searchPath(next));
+  const { state, go, update } = useUrlState(searchStateOf, searchPath);
 
   return (
     <Stack spacing={6}>
@@ -196,11 +193,7 @@ export function SearchPage() {
         search={state}
         onChange={go}
         searchField={
-          <SearchField
-            label="Search resources on OME"
-            query={state.query}
-            onSearch={(query) => go({ ...state, query, page: 1 })}
-          />
+          <SearchField label="Search resources on OME" query={state.query} onSearch={(query) => update({ query })} />
         }
       />
     </Stack>

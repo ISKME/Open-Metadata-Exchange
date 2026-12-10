@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useId, useRef } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { loadErrorMessage } from '@/api';
 import {
   ChannelLogo,
@@ -17,7 +17,7 @@ import {
 import { searchStatus, sortOptions, useResources, type SearchResult } from '@/entities/resource';
 import { SubscribeButton } from '@/features/SubscribeChannel';
 import { channelPath, channelSearchStateOf, routes, type ChannelSearchState } from '@/shared/config/routes';
-import { useDebouncedValue, capitalized } from '@/shared/lib';
+import { useDebouncedValue, capitalized, useUrlState } from '@/shared/lib';
 import {
   AppLink,
   Breadcrumbs,
@@ -171,13 +171,9 @@ function channelParents(channel: Channel | undefined) {
 
 export function ChannelPage() {
   const { channel: slug = '' } = useParams();
-  const { search } = useLocation();
-  const navigate = useNavigate();
-  const state = channelSearchStateOf(search);
+  const { state, update } = useUrlState(channelSearchStateOf, (next) => channelPath(slug, next));
   const { lookup, refetch } = useChannelLookup((channels) => channels.find((known) => known.slug === slug) ?? null);
   const channel = lookup.kind === 'found' ? lookup.found : undefined;
-  const onChange: ChannelResourcesProps['onChange'] = (change, options) =>
-    navigate(channelPath(slug, { ...state, page: 1, ...change }), options);
 
   if (lookup.kind === 'missing') {
     return (
@@ -203,7 +199,7 @@ export function ChannelPage() {
           onRetry={() => void refetch()}
         />
       )}
-      <ChannelResources slug={slug} search={state} onChange={onChange} />
+      <ChannelResources slug={slug} search={state} onChange={update} />
     </Stack>
   );
 }

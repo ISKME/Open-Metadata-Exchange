@@ -1,9 +1,8 @@
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import { useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router';
 import { channelCount, useChannels, type Channel } from '@/entities/channel';
-import { pageSuffix } from '@/shared/lib';
+import { pageSuffix, useUrlState } from '@/shared/lib';
 import {
   Button,
   EmptyState,
@@ -115,12 +114,8 @@ function ExploreChannels({ channels, state, onChange }: ExploreProps) {
 }
 
 export function ExplorePage() {
-  const navigate = useNavigate();
-  const { search } = useLocation();
-  const state = exploreStateOf(search);
+  const { state, update: onChange } = useUrlState(exploreStateOf, explorePath);
   const { data: channels = [] } = useChannels();
-  const onChange: ExploreProps['onChange'] = (change, options) =>
-    navigate(explorePath({ ...state, page: 1, ...change }), options);
 
   return (
     <Stack spacing={6}>
