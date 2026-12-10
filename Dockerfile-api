@@ -12,16 +12,14 @@ RUN uv venv && uv pip install "fastapi[standard]" httpx2 pydantic pynntp beautif
 COPY ./tools/docker_tools/j2_related/j2_filters.py /tmp/j2_filters.py
 COPY ./server_config/api_server/docker-entrypoint.sh /docker-entrypoint.sh
 
-# Create a directory for the FastAPI app
 WORKDIR /app
 
 COPY env.j2 /app/.env.j2
 
-# Expose port 8000
 EXPOSE 8000
 
 ENTRYPOINT ["/docker-entrypoint.sh"]
 
-# The image holds no code: docker-compose.yml mounts server/, static/ and templates/, and
-# `fastapi dev` reloads when a file in server/ changes. Docker publishes port 8000 on 5001 of the host.
+# The image holds no application code: docker-compose.yml mounts server/, static/ and
+# templates/, and `fastapi dev` reloads when a file in server/ changes.
 CMD ["uv", "run", "--env-file=.env", "fastapi", "dev", "--host=0.0.0.0", "server/main.py"]
