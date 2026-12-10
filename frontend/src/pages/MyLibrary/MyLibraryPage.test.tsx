@@ -307,6 +307,25 @@ describe('MyLibraryPage', () => {
     expect(shared.getByRole('link', { name: 'Biology 2e' })).toBeTruthy();
   });
 
+  test('a failed refresh of the library itself shows no banner while the library is known', () => {
+    answering({ data: odisee, isError: true, error: new ApiError('offline', { kind: 'network' }) });
+    renderLibrary('/my-library/shared');
+    const shared = within(screen.getByRole('region', { name: 'Shared by Odisee' }));
+    expect(shared.queryByRole('alert')).toBeNull();
+    expect(shared.getByRole('link', { name: 'Biology 2e' })).toBeTruthy();
+  });
+
+  test('when the library and its resources both fail to refresh, Shared shows one banner', () => {
+    const offline = new ApiError('offline', { kind: 'network' });
+    answering(
+      { data: odisee, isError: true, error: offline },
+      { data: resultOf([biology], 12), isError: true, error: offline },
+    );
+    renderLibrary('/my-library/shared');
+    const shared = within(screen.getByRole('region', { name: 'Shared by Odisee' }));
+    expect(shared.getAllByRole('alert')).toHaveLength(1);
+  });
+
   test('without the name of the library the page still works', () => {
     answering({ isPending: true });
     renderLibrary('/my-library/shared');

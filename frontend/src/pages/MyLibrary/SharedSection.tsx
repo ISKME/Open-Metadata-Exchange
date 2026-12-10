@@ -90,6 +90,7 @@ export function SharedSection() {
       onRetry={() => void query.refetch()}
       loading={SHARED_LOADING}
       failedTitle={SHARED_FAILED}
+      reportRefreshFailure={false}
     >
       {(library) => <SharedOf library={library} />}
     </QueryStates>
