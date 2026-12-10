@@ -7,10 +7,10 @@ from types import TracebackType
 import pytest
 from fastapi.testclient import TestClient
 
-from server import main, ome_node, utils
+from server import ome_node, utils
 from server.main import app
 from server.plugins.ome_plugin import EducationResource
-from server.schemas import Attachment, ChannelSummary, Post, SearchParams
+from server.schemas import Attachment, ChannelSummary, Post
 
 client = TestClient(app)
 SEARCH = "/api/imls/v2/resources/"
@@ -221,18 +221,8 @@ def test_a_query_of_only_spaces_is_no_query() -> None:
     assert search({"f.search": "   "}) == search({})
 
 
-def test_tenant_gives_the_cards_of_that_channel(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    asked: list[str] = []
-
-    def channel_resources(slug: str) -> object:
-        asked.append(slug)
-        return utils.search_resources(SearchParams())
-
-    monkeypatch.setattr(main, "get_channel_resources", channel_resources)
-    search({"tenant": "ome.openstax", "f.search": "python"})
-    assert asked == ["ome.openstax"]
+def test_a_tenant_parameter_filters_nothing() -> None:
+    assert search({"tenant": "ome.openstax"}) == search({})
 
 
 def test_without_a_query_the_channel_counts_hold_every_card_that_was_read() -> None:

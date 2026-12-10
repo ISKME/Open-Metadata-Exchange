@@ -46,6 +46,7 @@ def foreign_group_on_inn(monkeypatch: pytest.MonkeyPatch) -> None:
         ),
     )
     monkeypatch.setattr(utils, "get_last_n_posts", lambda _slug, _num=3: [a_post()])
+    monkeypatch.setattr(utils, "get_all_posts", lambda _slug: [a_post()])
     monkeypatch.setattr(utils, "get_latest_articles", lambda _num: [a_post()])
 
 
@@ -81,7 +82,7 @@ def test_a_channel_of_a_plugin_keeps_its_name_and_logo() -> None:
     "url",
     [
         f"/api/imls/v2/collections/{FOREIGN}/0/resources",
-        f"/api/imls/v2/resources/?tenant={FOREIGN}",
+        f"/api/imls/v2/resources/?channel={FOREIGN}",
     ],
 )
 def test_the_channel_resources_show_the_newsgroup_name(url: str) -> None:

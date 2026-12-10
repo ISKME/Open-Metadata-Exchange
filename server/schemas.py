@@ -397,9 +397,6 @@ NEWSGROUP_NAME_MAX_LENGTH = 497
 
 
 class SearchParams(BaseModel):
-    tenant: str | None = Field(
-        None, pattern=NEWSGROUP_NAME, max_length=NEWSGROUP_NAME_MAX_LENGTH
-    )
     query: str = Field("", alias="f.search")
     channel: list[str] = []
     subject: list[str] = []

@@ -581,18 +581,12 @@ def set_saved_urls(
         card.savedUrl = urls.get(card.messageId)
 
 
-@app.get("/api/imls/v2/resources/", responses=CHANNEL_RESPONSES)
+@app.get("/api/imls/v2/resources/")
 async def get_resources(
     params: Annotated[SearchParams, Query()],
     pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
 ) -> ChannelResourcesResponse:
-    if params.tenant:
-        try:
-            found = await asyncio.to_thread(get_channel_resources, params.tenant)
-        except ome_node.ChannelNotFoundError as error:
-            raise channel_not_found(params.tenant) from error
-    else:
-        found = await asyncio.to_thread(search_resources, params)
+    found = await asyncio.to_thread(search_resources, params)
     await mark_saved_cards(pool, found.resources.items)
     return found
 

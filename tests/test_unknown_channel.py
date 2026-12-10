@@ -18,7 +18,6 @@ CHANNEL_ROUTES = {
     "/api/imls/v2/collections/{channel}/{_id}/resources": (
         "/api/imls/v2/collections/{}/0/resources"
     ),
-    "/api/imls/v2/resources/": "/api/imls/v2/resources/?tenant={}",
 }
 client = TestClient(app)
 

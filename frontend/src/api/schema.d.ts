@@ -1399,7 +1399,6 @@ export interface operations {
     get_resources_api_imls_v2_resources__get: {
         parameters: {
             query?: {
-                tenant?: string | null;
                 "f.search"?: string;
                 channel?: string[];
                 subject?: string[];
@@ -1420,20 +1419,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChannelResourcesResponse"];
-                };
-            };
-            /** @description No group with this name on INN */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "detail": "Channel ome.does-not-exist not found"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Validation Error */
