@@ -2,10 +2,18 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useId, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { loadErrorMessage } from '@/api';
 import { useResources } from '@/entities/resource';
 import { myLibraryPath, routes, searchPath, searchStateOf } from '@/shared/config/routes';
-import { AppLink, EmptyState, ErrorState, LoadingRows, PageHeader, RowList, SearchField, TaskLink } from '@/shared/ui';
+import {
+  AppLink,
+  LoadingRows,
+  PageHeader,
+  QueryStates,
+  RowList,
+  SearchField,
+  TaskLink,
+  type EmptyStateProps,
+} from '@/shared/ui';
 import { ChannelRows, ChannelsLoader } from '@/widgets/ChannelList';
 import { ResourceList } from '@/widgets/ResourceList';
 import { getStarted } from './getStarted';
@@ -15,6 +23,10 @@ const NEW_RESOURCES = 3;
 const SUBSCRIBED_RESOURCES = 3;
 const CHANNELS = 3;
 const NEW_SEARCH = searchStateOf('');
+const NO_NEW_RESOURCES: EmptyStateProps = {
+  title: 'No resources yet',
+  message: 'When a library shares a resource, it shows up here.',
+};
 
 interface HomeSectionProps {
   title: string;
@@ -42,24 +54,18 @@ function HomeSection({ title, more, children }: HomeSectionProps) {
 }
 
 function NewResources() {
-  const { data: result, isPending, isError, error, refetch } = useResources(NEW_SEARCH, NEW_RESOURCES);
-  const retry = () => void refetch();
-
-  if (isPending) return <LoadingRows title="Loading the newest resources…" rows={NEW_RESOURCES} lines={3} />;
-  if (!result) {
-    return (
-      <ErrorState title="The newest resources could not be loaded" message={loadErrorMessage(error)} onRetry={retry} />
-    );
-  }
-  if (result.resources.length === 0) {
-    return <EmptyState title="No resources yet" message="When a library shares a resource, it shows up here." />;
-  }
+  const query = useResources(NEW_SEARCH, NEW_RESOURCES);
   return (
     <Stack spacing={4}>
-      {isError && (
-        <ErrorState title="The list could not be refreshed" message={loadErrorMessage(error)} onRetry={retry} />
-      )}
-      <ResourceList result={result} titleAs="h3" />
+      <QueryStates
+        query={query}
+        onRetry={() => void query.refetch()}
+        loading={<LoadingRows title="Loading the newest resources…" rows={NEW_RESOURCES} lines={3} />}
+        failedTitle="The newest resources could not be loaded"
+        empty={(result) => (result.resources.length === 0 ? NO_NEW_RESOURCES : null)}
+      >
+        {(result) => <ResourceList result={result} titleAs="h3" />}
+      </QueryStates>
     </Stack>
   );
 }

@@ -4,7 +4,6 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useRef, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { loadErrorMessage } from '@/api';
 import { searchStatus, sortOptions, useResources, type SearchResult } from '@/entities/resource';
 import { fromSearchState, routes, searchPath, searchStateOf, type SearchState } from '@/shared/config/routes';
 import { filterWidth, iconSize, targetSize } from '@/shared/theme/tokens';
@@ -12,11 +11,11 @@ import {
   ActiveFilter,
   AppLink,
   Button,
-  ErrorState,
   FilterGroup,
   FilterPanel,
   PageHeader,
   Pagination,
+  QueryStates,
   SearchField,
   SelectField,
   panelSx,
@@ -77,8 +76,8 @@ function SearchResults({
   onChange,
   searchField,
 }: Omit<SearchControlsProps, 'result'> & { searchField: ReactNode }) {
-  const { data: result, isPending, isPlaceholderData, isError, error, refetch } = useResources(search);
-  const retry = () => void refetch();
+  const resources = useResources(search);
+  const { data: result, isPending, isPlaceholderData } = resources;
   const searching = isPending || isPlaceholderData;
   const statusRef = useRef<HTMLParagraphElement>(null);
   const active = activeFilters(search, result);
@@ -107,42 +106,27 @@ function SearchResults({
     };
   }
 
-  function content() {
-    if (isPending) {
-      return (
-        <Box sx={{ display: 'flex', justifyContent: 'center', paddingBlock: 7 }}>
-          <CircularProgress size={iconSize.lg} aria-hidden />
-        </Box>
-      );
-    }
-    if (!result) {
-      return <ErrorState title="The search could not be done" message={loadErrorMessage(error)} onRetry={retry} />;
-    }
-    return (
-      <>
-        {isError && (
-          <ErrorState title="The results could not be refreshed" message={loadErrorMessage(error)} onRetry={retry} />
-        )}
-        {result.resources.length === 0 ? (
-          <NoResources
-            page={search.page}
-            pageCount={result.pageCount}
-            pathOf={(page) => searchPath({ ...search, page })}
-            {...noResultsHelp()}
-          />
-        ) : (
-          <ResourceList result={result} linkState={fromSearchState(search)} />
-        )}
-        <Pagination
-          label="Pages of results"
+  const results = (loaded: SearchResult) => (
+    <>
+      {loaded.resources.length === 0 ? (
+        <NoResources
           page={search.page}
-          pageCount={result.pageCount}
+          pageCount={loaded.pageCount}
           pathOf={(page) => searchPath({ ...search, page })}
-          onNavigate={focusStatus}
+          {...noResultsHelp()}
         />
-      </>
-    );
-  }
+      ) : (
+        <ResourceList result={loaded} linkState={fromSearchState(search)} />
+      )}
+      <Pagination
+        label="Pages of results"
+        page={search.page}
+        pageCount={loaded.pageCount}
+        pathOf={(page) => searchPath({ ...search, page })}
+        onNavigate={focusStatus}
+      />
+    </>
+  );
 
   return (
     <Box
@@ -183,7 +167,19 @@ function SearchResults({
             </Button>
           </Stack>
         )}
-        {content()}
+        <QueryStates
+          query={resources}
+          onRetry={() => void resources.refetch()}
+          loading={
+            <Box sx={{ display: 'flex', justifyContent: 'center', paddingBlock: 7 }}>
+              <CircularProgress size={iconSize.lg} aria-hidden />
+            </Box>
+          }
+          failedTitle="The search could not be done"
+          refreshFailedTitle="The results could not be refreshed"
+        >
+          {results}
+        </QueryStates>
       </Stack>
     </Box>
   );

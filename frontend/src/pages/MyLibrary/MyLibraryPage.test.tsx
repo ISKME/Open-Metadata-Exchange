@@ -296,6 +296,17 @@ describe('MyLibraryPage', () => {
     expect(refetch).toHaveBeenCalled();
   });
 
+  test('a failed refresh of Shared keeps its resources and says so, like every other list', () => {
+    answering(
+      { data: odisee },
+      { data: resultOf([biology], 12), isError: true, error: new ApiError('offline', { kind: 'network' }) },
+    );
+    renderLibrary('/my-library/shared');
+    const shared = within(screen.getByRole('region', { name: 'Shared by Odisee' }));
+    expect(shared.getByRole('alert').textContent).toContain('The list could not be refreshed');
+    expect(shared.getByRole('link', { name: 'Biology 2e' })).toBeTruthy();
+  });
+
   test('without the name of the library the page still works', () => {
     answering({ isPending: true });
     renderLibrary('/my-library/shared');

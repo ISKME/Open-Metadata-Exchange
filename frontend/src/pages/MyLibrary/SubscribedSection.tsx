@@ -1,8 +1,7 @@
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useEffect, useRef } from 'react';
-import { isNoDatabase, loadErrorMessage } from '@/api';
-import { ChannelLogo, ChannelRow, displayName, useChannels } from '@/entities/channel';
+import { ChannelLogo, ChannelRow, displayName, useChannels, type Channel } from '@/entities/channel';
 import {
   NO_DATABASE_MESSAGE,
   SubscribeButton,
@@ -10,9 +9,19 @@ import {
   subscribedSummary,
   useSubscriptions,
   type SubscribedRow,
+  type Subscription,
 } from '@/features/SubscribeChannel';
 import { routes } from '@/shared/config/routes';
-import { AppLink, EmptyState, ErrorState, ListRow, LoadingRows, RowList, visuallyHiddenSx } from '@/shared/ui';
+import {
+  AppLink,
+  EmptyState,
+  ListRow,
+  LoadingRows,
+  QueryStates,
+  RowList,
+  visuallyHiddenSx,
+  type QueryView,
+} from '@/shared/ui';
 
 const LOADING_ROWS = 3;
 
@@ -53,6 +62,24 @@ function SubscriptionRow({ row }: { row: SubscribedRow }) {
   );
 }
 
+interface Subscribed {
+  subscriptions: Subscription[];
+  channels: Channel[] | undefined;
+}
+
+// The list of channels only adds names and logos, so the section shows without it
+function subscribedQuery(
+  subscriptions: QueryView<Subscription[]>,
+  channels: QueryView<Channel[]>,
+): QueryView<Subscribed> {
+  return {
+    data: subscriptions.data && { subscriptions: subscriptions.data, channels: channels.data },
+    isPending: subscriptions.isPending || (channels.isPending && !channels.isError),
+    isError: subscriptions.isError || channels.isError,
+    error: subscriptions.error ?? channels.error,
+  };
+}
+
 export function SubscribedSection() {
   const subscriptions = useSubscriptions();
   const channels = useChannels();
@@ -62,43 +89,19 @@ export function SubscribedSection() {
     void channels.refetch();
   };
 
-  if (subscriptions.isPending || (channels.isPending && !channels.isError)) {
-    return <LoadingRows title="Loading your subscriptions…" rows={LOADING_ROWS} lines={1} />;
-  }
-  if (!subscriptions.data) {
-    if (isNoDatabase(subscriptions.error)) {
-      return <EmptyState title="Subscriptions are off on this node" message={NO_DATABASE_MESSAGE} />;
-    }
-    return (
-      <ErrorState
-        title="Your subscriptions could not be loaded"
-        message={loadErrorMessage(subscriptions.error)}
-        onRetry={retry}
-      />
-    );
-  }
-
-  const count = subscriptions.data.length;
-  return (
-    <Stack spacing={4}>
-      {(subscriptions.isError || channels.isError) && (
-        <ErrorState
-          title="The list could not be refreshed"
-          message={loadErrorMessage(subscriptions.error ?? channels.error)}
-          onRetry={retry}
-        />
-      )}
+  const subscribedList = ({ subscriptions: subscribed, channels: onNode }: Subscribed) => (
+    <>
       <Typography
         ref={statusRef}
         role="status"
         tabIndex={-1}
         variant="body2"
         color="text.secondary"
-        sx={count === 0 ? visuallyHiddenSx : undefined}
+        sx={subscribed.length === 0 ? visuallyHiddenSx : undefined}
       >
-        {subscribedSummary(count)}
+        {subscribedSummary(subscribed.length)}
       </Typography>
-      {count === 0 ? (
+      {subscribed.length === 0 ? (
         <EmptyState
           title="No subscriptions yet"
           message="Subscribe to a channel to see its newest resources on your home page. Nothing goes into your library until you save it."
@@ -106,13 +109,27 @@ export function SubscribedSection() {
         />
       ) : (
         <RowList>
-          {subscribedRows(subscriptions.data, channels.data).map((row) => (
+          {subscribedRows(subscribed, onNode).map((row) => (
             <li key={row.kind === 'listed' ? row.channel.slug : row.subscription.slug}>
               <SubscriptionRow row={row} />
             </li>
           ))}
         </RowList>
       )}
+    </>
+  );
+
+  return (
+    <Stack spacing={4}>
+      <QueryStates
+        query={subscribedQuery(subscriptions, channels)}
+        onRetry={retry}
+        loading={<LoadingRows title="Loading your subscriptions…" rows={LOADING_ROWS} lines={1} />}
+        failedTitle="Your subscriptions could not be loaded"
+        noDatabase={{ title: 'Subscriptions are off on this node', message: NO_DATABASE_MESSAGE }}
+      >
+        {subscribedList}
+      </QueryStates>
     </Stack>
   );
 }

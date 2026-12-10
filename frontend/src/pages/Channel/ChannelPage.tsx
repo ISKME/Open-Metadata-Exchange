@@ -14,7 +14,7 @@ import {
   useIsNodeChannel,
   type Channel,
 } from '@/entities/channel';
-import { searchStatus, sortOptions, useResources } from '@/entities/resource';
+import { searchStatus, sortOptions, useResources, type SearchResult } from '@/entities/resource';
 import { SubscribeButton } from '@/features/SubscribeChannel';
 import { channelPath, channelSearchStateOf, routes, type ChannelSearchState } from '@/shared/config/routes';
 import { useDebouncedValue, capitalized } from '@/shared/lib';
@@ -29,6 +29,7 @@ import {
   FilterPanel,
   LoadingRows,
   Pagination,
+  QueryStates,
   SelectField,
   withValue,
 } from '@/shared/ui';
@@ -52,19 +53,12 @@ function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
   const statusRef = useRef<HTMLElement>(null);
   const query = useDebouncedValue(search.query, FILTER_DELAY_MS);
   const pathOf = (page: number) => channelPath(slug, { ...search, page });
-  const {
-    data: result,
-    isPending,
-    isPlaceholderData,
-    isError,
-    error,
-    refetch,
-  } = useResources({
+  const resources = useResources({
     ...search,
     query,
     channels: [slug],
   });
-  const retry = () => void refetch();
+  const { data: result, isPending, isPlaceholderData } = resources;
   const filtering = Boolean(query) || search.subjects.length > 0;
   const subject = search.subjects[0] ?? ALL_SUBJECTS;
   const subjectOptions = withValue(
@@ -75,38 +69,29 @@ function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
     subject,
   );
 
-  function content() {
-    if (isPending) return <LoadingRows title="Loading the resources…" rows={LOADING_ROWS} lines={3} />;
-    if (!result) {
-      return <ErrorState title="The resources could not be loaded" message={loadErrorMessage(error)} onRetry={retry} />;
-    }
-    return (
-      <>
-        {isError && (
-          <ErrorState title="The list could not be refreshed" message={loadErrorMessage(error)} onRetry={retry} />
-        )}
-        {result.resources.length === 0 ? (
-          <NoResources
-            page={search.page}
-            pageCount={result.pageCount}
-            pathOf={pathOf}
-            {...(filtering
-              ? { hint: 'Try other words, or another subject.' }
-              : { title: 'This channel has no resources yet' })}
-          />
-        ) : (
-          <ResourceList result={result} titleAs="h3" withChannel={false} withSave={!nodeChannel} />
-        )}
-        <Pagination
-          label="Pages of resources"
+  const resourceList = (loaded: SearchResult) => (
+    <>
+      {loaded.resources.length === 0 ? (
+        <NoResources
           page={search.page}
-          pageCount={result.pageCount}
+          pageCount={loaded.pageCount}
           pathOf={pathOf}
-          onNavigate={() => statusRef.current?.focus()}
+          {...(filtering
+            ? { hint: 'Try other words, or another subject.' }
+            : { title: 'This channel has no resources yet' })}
         />
-      </>
-    );
-  }
+      ) : (
+        <ResourceList result={loaded} titleAs="h3" withChannel={false} withSave={!nodeChannel} />
+      )}
+      <Pagination
+        label="Pages of resources"
+        page={search.page}
+        pageCount={loaded.pageCount}
+        pathOf={pathOf}
+        onNavigate={() => statusRef.current?.focus()}
+      />
+    </>
+  );
 
   return (
     <Stack spacing={5}>
@@ -148,7 +133,14 @@ function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
         <Typography ref={statusRef} role="status" variant="body2" color="text.secondary" tabIndex={-1}>
           {searchStatus({ query, result, searching: isPending || isPlaceholderData })}
         </Typography>
-        {content()}
+        <QueryStates
+          query={resources}
+          onRetry={() => void resources.refetch()}
+          loading={<LoadingRows title="Loading the resources…" rows={LOADING_ROWS} lines={3} />}
+          failedTitle="The resources could not be loaded"
+        >
+          {resourceList}
+        </QueryStates>
       </Stack>
     </Stack>
   );
