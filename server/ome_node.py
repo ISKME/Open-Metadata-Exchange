@@ -223,8 +223,10 @@ def get_last_n_posts(channel: str, num: int = 3) -> Iterator[Post]:
                         id=post_number, channel=channel, headers=headers, body=body
                     )
                 )
-            except ValidationError:
-                logger.warning("Skipping %s/%s: this node cannot read it", channel, i)
+            except ValidationError as error:
+                logger.warning(
+                    "Skipping %s/%s: this node cannot read it: %s", channel, i, error
+                )
                 continue
             found += 1
             yield post

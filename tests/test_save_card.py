@@ -6,6 +6,7 @@ promises: return a `SavedItem`, or raise `CardAlreadySavedError` or
 `test_dspace_save.py`. One test here runs it against the route while DSpace is down.
 """
 
+import logging
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from http import HTTPStatus
@@ -205,12 +206,14 @@ def test_a_missing_card_gives_404(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.usefixtures("saving_plugin")
 @pytest.mark.thread_unsafe(reason="replaces ome_node.get_post and the plugin")
 def test_a_card_this_node_cannot_read_gives_422(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     unreadable = card_post(metadata=b'{"title": 5}')
     monkeypatch.setattr(ome_node, "get_post", lambda _channel, _number: unreadable)
     calls_before = len(SavingPlugin.calls)
-    response = client.post(SAVE_URL, json={"id": 7})
+    with caplog.at_level(logging.WARNING):
+        response = client.post(SAVE_URL, json={"id": 7})
+    assert f"The card of {unreadable.message_id} cannot be read" in caplog.text
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert response.json() == {"detail": "This card cannot be read by this node"}
     assert len(SavingPlugin.calls) == calls_before  # nothing half-empty is saved

@@ -223,6 +223,20 @@ def test_get_last_n_posts_skips_cancelled_and_unreadable_articles(
     assert f"Skipping {channel}/{LAST}" in caplog.text
 
 
+@pytest.mark.parametrize("article", UNREADABLE.values(), ids=UNREADABLE.keys())
+@pytest.mark.thread_unsafe(reason="replaces ome_node.ClientContextManager")
+def test_a_skipped_unreadable_article_logs_why(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    article: Article,
+) -> None:
+    channel = bad_newest_articles(monkeypatch, [article])
+    with caplog.at_level(logging.WARNING, logger=ome_node.__name__):
+        list(ome_node.get_last_n_posts(channel, 1))
+    assert f"Skipping {channel}/{LAST}: this node cannot read it: " in caplog.text
+    assert "validation error" in caplog.text
+
+
 @pytest.mark.parametrize("newest", NEWEST)
 @pytest.mark.thread_unsafe(reason="replaces ome_node.ClientContextManager")
 def test_get_last_n_posts_goes_on_down_to_the_first_article(

@@ -400,6 +400,7 @@ async def read_post(channel: str, number: int) -> Post:
             404, detail=f"Card {number} not found in {channel}"
         ) from error
     except ValidationError as error:  # an article from a peer this node cannot read
+        logger.warning("Card %s/%s cannot be read: %s", channel, number, error)
         raise HTTPException(422, detail=UNREADABLE_CARD) from error
 
 
@@ -456,6 +457,7 @@ async def save_card(
     try:
         card = card_of(post)
     except ValidationError as error:
+        logger.warning("The card of %s cannot be read: %s", post.message_id, error)
         raise HTTPException(422, detail=UNREADABLE_CARD) from error
     try:
         saved = await asyncio.to_thread(plugin.save_resource, card, post.message_id)

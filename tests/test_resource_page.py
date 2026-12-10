@@ -1,6 +1,7 @@
 """The resource page of a card and its route."""
 
 import asyncio
+import logging
 from datetime import UTC, datetime
 from http import HTTPStatus
 
@@ -195,10 +196,13 @@ def test_read_post_turns_a_missing_group_or_article_into_404(
 
 @pytest.mark.usefixtures("unreadable_article")
 @pytest.mark.thread_unsafe(reason="replaces ome_node.get_post for every thread")
-def test_read_post_turns_an_unreadable_article_into_422() -> None:
-    with pytest.raises(HTTPException) as raised:
+def test_read_post_turns_an_unreadable_article_into_422(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with pytest.raises(HTTPException) as raised, caplog.at_level(logging.WARNING):
         asyncio.run(read_post(CHANNEL, 7))
     assert raised.value.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert f"Card {CHANNEL}/7 cannot be read" in caplog.text
 
 
 @pytest.mark.thread_unsafe(reason="replaces ome_node.get_post for every thread")
