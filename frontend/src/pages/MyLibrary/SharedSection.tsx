@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { resourceCount, useChannels, useNodeLibrary, type NodeLibrary } from '@/entities/channel';
 import { useResources, type SearchResult } from '@/entities/resource';
 import { channelPath, libraryPath, searchStateOf } from '@/shared/config/routes';
-import { AppLink, EmptyState, ErrorState, LoadingRows, QueryStates } from '@/shared/ui';
+import { AppLink, bothQueries, EmptyState, ErrorState, LoadingRows, QueryStates } from '@/shared/ui';
 import { ResourceList } from '@/widgets/ResourceList';
 import { sharedViewOf } from './sharedView';
 
@@ -65,31 +65,40 @@ function SharedResources({ library, result }: { library: NodeLibrary; result: Se
   }
 }
 
-function SharedOf({ library }: { library: NodeLibrary }) {
-  const query = useResources({ ...searchStateOf(''), channels: [library.channel] }, SHARED_ROWS);
+type LibraryQuery = ReturnType<typeof useNodeLibrary>;
+
+function SharedOf({ library, libraryQuery }: { library: NodeLibrary; libraryQuery: LibraryQuery }) {
+  const resources = useResources({ ...searchStateOf(''), channels: [library.channel] }, SHARED_ROWS);
+  const retry = () => {
+    void libraryQuery.refetch();
+    void resources.refetch();
+  };
   return (
     <QueryStates
-      query={query}
-      onRetry={() => void query.refetch()}
+      query={bothQueries(libraryQuery, resources)}
+      onRetry={retry}
       loading={SHARED_LOADING}
       failedTitle={SHARED_FAILED}
     >
-      {(result) => <SharedResources library={library} result={result} />}
+      {([, result]) => <SharedResources library={library} result={result} />}
     </QueryStates>
   );
 }
 
 export function SharedSection() {
-  const query = useNodeLibrary();
-  return (
-    <QueryStates
-      query={query}
-      onRetry={() => void query.refetch()}
-      loading={SHARED_LOADING}
-      failedTitle={SHARED_FAILED}
-      reportRefreshFailure={false}
-    >
-      {(library) => <SharedOf library={library} />}
-    </QueryStates>
-  );
+  const libraryQuery = useNodeLibrary();
+  const library = libraryQuery.data;
+  if (library === undefined) {
+    return (
+      <QueryStates
+        query={libraryQuery}
+        onRetry={() => void libraryQuery.refetch()}
+        loading={SHARED_LOADING}
+        failedTitle={SHARED_FAILED}
+      >
+        {() => null}
+      </QueryStates>
+    );
+  }
+  return <SharedOf library={library} libraryQuery={libraryQuery} />;
 }

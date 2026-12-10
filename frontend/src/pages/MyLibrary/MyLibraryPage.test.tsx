@@ -317,12 +317,20 @@ describe('MyLibraryPage', () => {
     expect(shared.getByRole('link', { name: 'Biology 2e' })).toBeTruthy();
   });
 
-  test('a failed refresh of the library itself shows no banner while the library is known', () => {
-    answering({ data: odisee, isError: true, error: new ApiError('offline', { kind: 'network' }) });
+  test('a failed refresh of the library keeps the resources, says so, and Try again refreshes both', async () => {
+    const libraryRefetch = vi.fn();
+    const resourcesRefetch = vi.fn();
+    answering(
+      { data: odisee, isError: true, error: new ApiError('offline', { kind: 'network' }), refetch: libraryRefetch },
+      { data: resultOf([biology], 12), refetch: resourcesRefetch },
+    );
     renderLibrary('/my-library/shared');
     const shared = within(screen.getByRole('region', { name: 'Shared by Odisee' }));
-    expect(shared.queryByRole('alert')).toBeNull();
+    expect(shared.getByRole('alert').textContent).toContain('The list could not be refreshed');
     expect(shared.getByRole('link', { name: 'Biology 2e' })).toBeTruthy();
+    await userEvent.click(shared.getByRole('button', { name: 'Try again' }));
+    expect(libraryRefetch).toHaveBeenCalled();
+    expect(resourcesRefetch).toHaveBeenCalled();
   });
 
   test('when the library and its resources both fail to refresh, Shared shows one banner', () => {

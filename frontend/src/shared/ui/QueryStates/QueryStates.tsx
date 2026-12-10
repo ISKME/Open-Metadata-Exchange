@@ -11,8 +11,6 @@ export interface QueryStatesProps<Data> {
   loading: ReactNode;
   failedTitle: string;
   refreshFailedTitle?: string;
-  // Off for a query that only frames another list, so a failed refresh of both shows one banner
-  reportRefreshFailure?: boolean;
   // Without it, a node without a database counts as a failure like any other
   noDatabase?: EmptyStateProps;
   empty?: (data: Data) => EmptyStateProps | null;
@@ -25,7 +23,6 @@ export function QueryStates<Data>({
   loading,
   failedTitle,
   refreshFailedTitle = REFRESH_FAILED,
-  reportRefreshFailure = true,
   noDatabase,
   empty,
   children,
@@ -41,7 +38,7 @@ export function QueryStates<Data>({
       const emptyState = empty?.(state.data);
       return (
         <>
-          {reportRefreshFailure && state.refreshFailed && (
+          {state.refreshFailed && (
             <ErrorState title={refreshFailedTitle} message={loadErrorMessage(state.error)} onRetry={onRetry} />
           )}
           {emptyState ? <EmptyState {...emptyState} /> : children(state.data)}
