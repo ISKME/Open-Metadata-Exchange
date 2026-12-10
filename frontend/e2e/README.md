@@ -68,11 +68,11 @@ Record when a test needs an answer the recordings do not have, or when the API c
 
 1. Start a node without cards and post them, from the repository root. The tests expect the ids
    1 and 2 in each seeded channel, so start from fresh volumes. Starting the news server also
-   pulls cards from the dev node: check that `/api/imls/v2/resources/` (the `curl` below) lists no cards
+   pulls cards from the peers in `config.json`: check that `/api/imls/v2/resources/` (the `curl` below) lists no cards
    before you post them.
 
-   `docker compose down -v` also removes the volumes of your dev node: its INN articles and its
-   node database are gone.
+   `docker compose down -v` removes the containers and volumes of your dev node: its INN articles
+   and its node database are gone.
 
    ```sh
    docker compose down -v
