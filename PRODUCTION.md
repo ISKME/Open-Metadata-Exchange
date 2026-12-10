@@ -101,7 +101,8 @@ nginx in `imls-react` only speaks HTTP, on port 4000 of the host. Put a web serv
 HTTPS in front of it, for `https://node.example.org/`:
 
 - Pass every path on to `http://127.0.0.1:4000`, and keep the `Host` header of the browser.
-  FastAPI builds the links on its pages with that host.
+  FastAPI builds the links on its pages, such as `/channels`, with that host. Those links still
+  start with `http://`, see [Not built yet](#not-built-yet).
 - The app is then on `https://node.example.org/imls/`, the script for a CMS page on
   `https://node.example.org/imls/ome.js`, and the API on `https://node.example.org/api/`.
 - A CMS page on HTTPS can only load `ome.js` over HTTPS. OME calls the API on the address that
@@ -222,5 +223,10 @@ your theme with the address of your node.
 - **No published images.** You build them on the server from a checkout.
 - **No setting for `data-cms-url`.** The footer of the app on the node only links to the
   website of the library when you add `data-cms-url` to `index.html` in the image yourself.
+- **HTTPS links from FastAPI.** Behind an HTTPS proxy the links on the pages of FastAPI, such
+  as `/channels`, start with `http://`. nginx in `imls-react` sends
+  `X-Forwarded-Proto: $scheme`, which is `http`, and uvicorn only trusts forwarded headers from
+  `127.0.0.1` and `::1`. It would need nginx to pass on the `X-Forwarded-Proto` of the proxy, and FastAPI
+  to run with `--forwarded-allow-ips` set to the address of nginx.
 - **Not tested:** a node behind HTTPS, and the DSpace UI image against another version than
   DSpace 10.1.
