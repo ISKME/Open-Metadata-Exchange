@@ -1,7 +1,6 @@
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
 import SearchOff from '@mui/icons-material/SearchOff';
 import Box from '@mui/material/Box';
-import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import type { Theme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
@@ -62,18 +61,6 @@ function IconBadge({ tone, children }: { tone: Tone; children: ReactNode }) {
     >
       {children}
     </Box>
-  );
-}
-
-export interface LoadingStateProps {
-  title?: string;
-}
-
-export function LoadingState({ title = 'Loading…' }: LoadingStateProps) {
-  return (
-    <div role="status">
-      <StateBlock title={title} visual={<CircularProgress size={iconSize.lg} aria-hidden />} />
-    </div>
   );
 }
 

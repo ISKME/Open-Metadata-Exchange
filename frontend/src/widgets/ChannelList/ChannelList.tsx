@@ -3,11 +3,11 @@ import type { ReactNode } from 'react';
 import { loadErrorMessage } from '@/api';
 import { ChannelRow, useChannels, type Channel } from '@/entities/channel';
 import { SubscribeButton } from '@/features/SubscribeChannel';
-import { EmptyState, ErrorState, LoadingRows, RowList, type CardHeading } from '@/shared/ui';
+import { EmptyState, ErrorState, LoadingRows, RowList, type RowHeading } from '@/shared/ui';
 
 export interface ChannelRowsProps {
   channels: readonly Channel[];
-  titleAs?: CardHeading;
+  titleAs?: RowHeading;
   withLibrary?: boolean;
 }
 

@@ -3,7 +3,7 @@ import Typography from '@mui/material/Typography';
 import type { ReactNode } from 'react';
 import { channelPath, type FromSearch } from '@/shared/config/routes';
 import { shortDate } from '@/shared/lib';
-import { AppLink, ListRow, RowTitle, TagList, type CardHeading } from '@/shared/ui';
+import { AppLink, ListRow, RowTitle, TagList, type RowHeading } from '@/shared/ui';
 import { resourcePath, type Resource } from '../model/resource';
 
 const MOST_SUBJECTS = 3;
@@ -22,7 +22,7 @@ export interface ResourceRowProps {
   resource: Resource;
   channelName?: string;
   tile: ReactNode;
-  titleAs?: CardHeading;
+  titleAs?: RowHeading;
   action?: ReactNode;
   linkState?: FromSearch;
   isNew?: boolean;

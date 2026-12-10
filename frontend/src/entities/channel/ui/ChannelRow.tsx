@@ -1,14 +1,14 @@
 import Typography from '@mui/material/Typography';
 import type { ReactNode } from 'react';
 import { channelPath } from '@/shared/config/routes';
-import { ListRow, RowTitle, type CardHeading } from '@/shared/ui';
+import { ListRow, RowTitle, type RowHeading } from '@/shared/ui';
 import { displayName, type Channel } from '../model/channel';
 import { ChannelLogo } from './ChannelLogo';
 import { ChannelMeta } from './ChannelMeta';
 
 export interface ChannelRowProps {
   channel: Channel;
-  titleAs?: CardHeading;
+  titleAs?: RowHeading;
   withLibrary?: boolean;
   action?: ReactNode;
 }

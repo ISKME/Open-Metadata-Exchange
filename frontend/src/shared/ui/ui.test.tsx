@@ -14,7 +14,6 @@ import {
   ErrorState,
   FilterGroup,
   FilterPanel,
-  LoadingState,
   PageHeader,
   Pagination,
   SearchField,
@@ -89,11 +88,6 @@ describe('PageHeader', () => {
 });
 
 describe('States', () => {
-  test('loading is announced as a status', () => {
-    renderWithTheme(<LoadingState />);
-    expect(screen.getByRole('status').textContent).toContain('Loading');
-  });
-
   test('empty shows why and what to do', () => {
     renderWithTheme(<EmptyState title="No resources yet" action={<Button>Explore</Button>} />);
     expect(screen.getByText('No resources yet')).toBeTruthy();

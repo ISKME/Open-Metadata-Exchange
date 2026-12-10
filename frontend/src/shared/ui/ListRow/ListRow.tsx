@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 import type { LinkProps } from 'react-router';
 import { focusRing, transition } from '@/shared/theme';
 import { AppLink } from '../AppLink/AppLink';
-import type { CardHeading } from '../Card/Card';
+
+export type RowHeading = 'h2' | 'h3';
 
 export interface ListRowProps {
   tile: ReactNode;
@@ -42,7 +43,7 @@ export function ListRow({ tile, action, children }: ListRowProps) {
 
 export interface RowTitleProps {
   to: string;
-  titleAs: CardHeading;
+  titleAs: RowHeading;
   children: string;
   linkState?: LinkProps['state'];
 }
