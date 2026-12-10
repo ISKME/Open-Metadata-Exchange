@@ -13,6 +13,16 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+  - package-ecosystem: docker  # The base images in the Dockerfiles
+    directory: /
+    groups:
+      docker:
+        patterns:
+          - "*"  # Group all base images into a single larger pull request
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: "uv"
     directory: /
     groups:
