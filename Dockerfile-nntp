@@ -2,8 +2,9 @@
 # to the next release by itself. Dependabot updates the digest, which brings Debian's fixes.
 FROM debian:trixie@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
 
+# python3-jinja2: render_config.py renders the INN config from config.json at every start.
 RUN apt-get update && apt-get install --yes --no-install-recommends \
-	busybox-syslogd inn2 j2cli netcat-traditional openssl tini
+	busybox-syslogd inn2 netcat-traditional openssl python3 python3-jinja2 tini
 
 # INN logs through syslog: send every message to the output of the container (docker logs).
 COPY ./server_config/news_server/etc/syslog.conf /etc/syslog.conf
@@ -12,8 +13,7 @@ COPY ./server_config/news_server/docker-entrypoint.sh /docker-entrypoint.sh
 
 # Templates are rendered at container start from the mounted config.json
 # (see docker-entrypoint.sh), so no credentials end up in the image.
-COPY ./tools/docker_tools/j2_related/templatize.sh /tmp/templatize.sh
-COPY ./tools/docker_tools/j2_related/j2_filters.py /tmp/j2_filters.py
+COPY ./tools/docker_tools/j2_related/render_config.py /usr/local/lib/ome/render_config.py
 
 COPY ./server_config/news_server/etc/news/* /etc/news/
 # Group news: INN runs as news, and Debian keeps the files that can hold passwords at 640.
