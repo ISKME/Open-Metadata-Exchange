@@ -10,8 +10,6 @@
 from types import MappingProxyType
 
 from server.plugins.oercommons.oercommons_models import Model
-
-# from pydantic import BaseModel
 from server.plugins.ome_plugin import EducationResource, OMEPlugin
 
 

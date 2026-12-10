@@ -1,10 +1,10 @@
 """
-The channels this library subscribes to: the table ``subscriptions`` (#356).
+The channels this library subscribes to: the table ``subscriptions``.
 
 A librarian subscribes to a channel of another library. The node keeps the
 subscription in its own database, so it survives a restart, and remembers since
-when: processing the new articles of a channel (#431) starts there. Every library
-gets its own schema (ADR 0011 §4), so the table has no tenant column.
+when: processing the new articles of a channel starts there. Every library gets
+its own schema, so the table has no tenant column.
 """
 
 from datetime import datetime

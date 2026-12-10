@@ -1,5 +1,5 @@
 """
-Subscribe to a channel and keep it in the node database (#356).
+Subscribe to a channel and keep it in the node database.
 
 The table tests need a PostgreSQL, see ``OME_DATABASE_URL``. Like in
 ``test_card_mapping.py``, every run of a test makes a schema of its own inside the
@@ -85,8 +85,6 @@ def test_the_newest_subscription_comes_first() -> None:
 
 @needs_database
 def test_a_subscription_survives_a_restart() -> None:
-    """Done when of #356: a new pool, like after a restart, still finds it."""
-
     async def with_new_pool(conninfo: str, channel: str | None) -> list[Subscription]:
         async with (
             AsyncConnectionPool(conninfo, open=False) as pool,

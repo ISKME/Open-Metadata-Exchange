@@ -1,11 +1,11 @@
 """
-Which CMS item belongs to which OME card: the table ``card_mapping`` (#228).
+Which CMS item belongs to which OME card: the table ``card_mapping``.
 
-The OME ID is the Message-ID of the NNTP article (#221). The CMS ID is what the
-plugin gives, for DSpace the item UUID (ADR 0011 §4). A row is written when this
+The OME ID is the Message-ID of the NNTP article. The CMS ID is what the
+plugin gives, for DSpace the item UUID. A row is written when this
 node publishes an item and when a librarian saves a card, so a second publish or
 save finds the item again, also after a restart. Only this table knows an item
-that waits in the review workflow of the CMS (ADR 0011 §9).
+that waits in the review workflow of the CMS.
 """
 
 from datetime import datetime

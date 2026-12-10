@@ -1,6 +1,6 @@
 """The real save route: fetch the card, call the plugin, map the errors.
 
-The plugins here are fakes of a few lines. They only do what the contract of #227
+The plugins here are fakes of a few lines. They only do what the save contract
 promises: return a `SavedItem`, or raise `CardAlreadySavedError` or
 `CMSUnreachableError`. The DSpace plugin has its own tests in
 `test_dspace_save.py`. One test here runs it against the route while DSpace is down.
@@ -146,7 +146,7 @@ def test_the_plugin_gets_the_card_and_its_message_id() -> None:
 @pytest.mark.usefixtures("card_on_the_node", "already_saved_plugin")
 @pytest.mark.thread_unsafe(reason="replaces ome_node.get_post and the plugin")
 def test_a_card_the_cms_already_has_gives_409_with_the_existing_item() -> None:
-    """The button shows "In my library" and links to `cms_url` (#325)."""
+    """The button shows "In my library" and links to `cms_url`."""
     response = client.post(SAVE_URL, json={"id": 7})
     assert response.status_code == HTTPStatus.CONFLICT
     assert response.json() == {"detail": EXISTING.model_dump()}

@@ -69,10 +69,9 @@ def known_channels() -> dict[str, tuple[str, OMEPlugin]]:
 def get_channels_on_this_node() -> Iterable[tuple[str, str, OMEPlugin | None]]:
     """The `ome.*` groups that INN carries, with the plugin that declares each.
 
-    The channels come from INN, not from the loaded plugins (ADR 0012 §2), so the
-    channel of another library shows once its group exists on this node. It has no
-    plugin here: its description is its newsgroup name and the plugin is None,
-    until ADR 0012 §3 decides how its name and logo arrive (#310). A plugin group
+    The channels come from INN, not from the loaded plugins, so the channel of
+    another library shows once its group exists on this node. It has no plugin
+    here: its description is its newsgroup name and the plugin is None. A plugin group
     that is missing on this node is not listed, so it does not break Explore and
     Browse for all the others.
     """
@@ -718,7 +717,7 @@ def card_of(post: Post) -> EducationResource:
     """The card in the `metadata.json` attachment, or what the headers give.
 
     Strict on purpose: a `metadata.json` this version cannot read raises
-    `ValidationError`, so the save route (#229) never stores a half-empty item.
+    `ValidationError`, so the save route never stores a half-empty item.
     """
     for attachment in post.attachments:
         if attachment.filename == "metadata.json":

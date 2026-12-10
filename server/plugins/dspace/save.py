@@ -1,5 +1,5 @@
 """
-Save a card from OME as an item in a DSpace collection (#223).
+Save a card from OME as an item in a DSpace collection.
 
 The deposit goes through the generic SWORD v2 writer in `server/sword.py`. This module
 holds what is DSpace specific: the settings, the mapping from `EducationResource` to
@@ -11,7 +11,7 @@ title → dc.title, creator → dc.contributor.author, abstract → dc.descripti
 issued → dc.date.issued, type → dc.type, source → dc.source, relation → dc.relation,
 subject → dc.subject, publisher → dc.publisher, rights → dc.rights.
 
-The `cms_id` of a saved item is its UUID, never its handle (ADR 0011 §4): in a
+The `cms_id` of a saved item is its UUID, never its handle: in a
 collection with a review workflow the item only gets a handle after approval, while
 the deposit receipt has the UUID at once, and the UUID never changes.
 """

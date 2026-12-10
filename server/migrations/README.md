@@ -6,5 +6,4 @@ not have yet, in name order, when FastAPI starts. It remembers them in the table
 
 - Never change a file that is merged: add a new one.
 - Lower case, digits and underscores only: `0001_saved_cards.sql`.
-- No schema names in the SQL. The same files run in every tenant schema later
-  (ADR 0011 §4).
+- No schema names in the SQL, so the same files can run in every tenant schema.

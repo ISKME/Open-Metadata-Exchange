@@ -1,5 +1,5 @@
 """
-The mapping between OME cards and CMS items (#228): the table and the routes.
+The mapping between OME cards and CMS items: the table and the routes.
 
 The table tests need a PostgreSQL, see ``OME_DATABASE_URL``. Every run of a test
 makes a schema of its own inside the test, not in a fixture: CI repeats the body
@@ -144,8 +144,6 @@ def test_a_source_other_than_published_or_saved_is_refused() -> None:
 
 @needs_database
 def test_the_mapping_survives_a_restart() -> None:
-    """Done when of #228: a new pool, like after a restart, still finds the row."""
-
     async def write_then_read_with_two_pools(database: str) -> CardMapping | None:
         async with (
             AsyncConnectionPool(database, open=False) as before_restart,
@@ -402,7 +400,7 @@ def saving_plugin(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
 def test_a_second_save_gives_409_without_asking_the_cms(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The table also knows an item that waits in a review workflow (ADR 0011 §9)."""
+    """The table also knows an item that waits in a review workflow."""
     with saving_plugin(monkeypatch) as calls, node_with_database() as database:
         first = client().post(SAVE_URL, json={"id": 7})
         assert first.status_code == HTTPStatus.OK

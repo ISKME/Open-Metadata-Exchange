@@ -42,10 +42,8 @@ def get_ome_plugins_from_path(file_path: Path) -> Iterator[type[OMEPlugin]]:
     file_path = Path(file_path).resolve()
     module_name = file_path.stem
 
-    # Load the module from the file
     spec = importlib.util.spec_from_file_location(module_name, str(file_path))
     module = importlib.util.module_from_spec(spec)
-    # sys.modules[module_name] = module
     spec.loader.exec_module(module)
 
     for _name, plugin in inspect.getmembers(module, inspect.isclass):

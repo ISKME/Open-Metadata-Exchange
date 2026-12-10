@@ -11,8 +11,6 @@ from datetime import UTC, datetime
 from types import MappingProxyType
 
 from server.plugins.eric.eric_models import Model, ModelItem
-
-# from pydantic import BaseModel
 from server.plugins.ome_plugin import EducationResource, OMEPlugin
 
 
