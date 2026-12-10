@@ -32,18 +32,10 @@ class OERCommonsPlugin(OMEPlugin):
     logo: str = "https://oercommons.org/static/newdesign/images/header/oerc-logo.png"
 
     def make_metadata_card_from_url(self, url: str) -> EducationResource:
-        """
-        This method creates a metadata card from a given URL.
-        It currently does not implement any functionality.
-        """
         msg = "This method is not implemented yet."
         raise NotImplementedError(msg)
 
     def make_metadata_card_from_json(self, json_payload: str) -> EducationResource:
-        """
-        This method creates a metadata card from a given JSON payload.
-        It currently does not implement any functionality.
-        """
         oercommons_item = Model.model_validate_json(json_payload)
         oercommons_item = oercommons_item.field_source
         return EducationResource(

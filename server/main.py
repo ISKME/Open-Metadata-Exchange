@@ -56,6 +56,7 @@ from server.utils import (
     explore_summary,
     get_channel_resources,
     get_channel_summary,
+    own_channel,
     post_to_page,
     saved_resources,
     search_resources,
@@ -63,6 +64,7 @@ from server.utils import (
     subscribed_resources,
 )
 
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
 
 
@@ -267,7 +269,7 @@ async def create_post(
     logger.info("Published %s as %s", meta.url, sent)
     # pynntp returns the Message-ID (or True); a failed post raises instead.
     if item is not None and pool is not None and isinstance(sent, str):
-        channel = next(iter(plugin.newsgroups), "")
+        channel = own_channel(plugin)
         async with pool.connection() as conn:
             await card_mapping.remember(conn, sent, item, channel, "published")
     return bool(sent)

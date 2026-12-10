@@ -42,10 +42,6 @@ class QubesPlugin(OMEPlugin):
         return extract_from_url(url)
 
     def make_metadata_card_from_json(self, json_payload: str) -> EducationResource:
-        """
-        This method creates a metadata card from a given JSON payload.
-        It currently does not implement any functionality.
-        """
         qubes_record = ModelItem.model_validate_json(json_payload)
         creators = (
             [qubes_record.creator]
