@@ -6,8 +6,9 @@ interface Paged {
 }
 
 // A change of the filters or the sort can leave fewer pages, so it starts again on the first
-export function withChange<State extends Paged>(state: State, change: Partial<State>): State {
-  return { ...state, page: FIRST_PAGE, ...change };
+export function withChange<State extends Paged>(state: State, change: NoInfer<Partial<State>>): State {
+  const given = Object.entries(change).filter(([, value]) => value !== undefined);
+  return { ...state, page: FIRST_PAGE, ...Object.fromEntries(given) };
 }
 
 export function useUrlState<State extends Paged>(stateOf: (search: string) => State, pathOf: (state: State) => string) {

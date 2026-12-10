@@ -34,11 +34,12 @@ export function QueryStates<Data>({
     case 'failed':
       if (noDatabase && isNoDatabase(state.error)) return <EmptyState {...noDatabase} />;
       return <ErrorState title={failedTitle} message={loadErrorMessage(state.error)} onRetry={onRetry} />;
-    case 'loaded': {
+    case 'loaded':
+    case 'stale': {
       const emptyState = empty?.(state.data);
       return (
         <>
-          {state.refreshFailed && (
+          {state.kind === 'stale' && (
             <ErrorState title={refreshFailedTitle} message={loadErrorMessage(state.error)} onRetry={onRetry} />
           )}
           {emptyState ? <EmptyState {...emptyState} /> : children(state.data)}

@@ -8,12 +8,14 @@ export interface QueryView<Data> {
 export type QueryState<Data> =
   | { kind: 'loading' }
   | { kind: 'failed'; error: unknown }
-  | { kind: 'loaded'; data: Data; refreshFailed: boolean; error: unknown };
+  | { kind: 'loaded'; data: Data }
+  | { kind: 'stale'; data: Data; error: unknown };
 
 export function queryStateOf<Data>({ data, isPending, isError, error }: QueryView<Data>): QueryState<Data> {
   if (isPending) return { kind: 'loading' };
   if (data === undefined) return { kind: 'failed', error };
-  return { kind: 'loaded', data, refreshFailed: isError, error };
+  if (isError) return { kind: 'stale', data, error };
+  return { kind: 'loaded', data };
 }
 
 // The query without data decides what the page shows, so its error goes first

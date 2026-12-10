@@ -16,10 +16,12 @@ export function subjectOptions(result: SearchResult | undefined): FilterOption[]
   return (result?.subjects ?? []).map(({ name, count }) => ({ value: name, label: capitalized(name), count }));
 }
 
+export type FilterChange = Partial<Pick<SearchState, 'channels' | 'subjects'>>;
+
 export interface ActiveFilterItem {
   key: string;
   label: string;
-  without: Partial<SearchState>;
+  without: FilterChange;
 }
 
 export function activeFilterCount(search: SearchState): number {
@@ -46,4 +48,4 @@ export function noResultsHint(filtered: boolean): string {
   return 'Try other words, or explore the channels.';
 }
 
-export const NO_FILTERS: Partial<SearchState> = { channels: [], subjects: [] };
+export const NO_FILTERS: FilterChange = { channels: [], subjects: [] };

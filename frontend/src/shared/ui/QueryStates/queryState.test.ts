@@ -16,17 +16,11 @@ describe('queryStateOf', () => {
     expect(queryStateOf(view({ isError: true, error: down }))).toEqual({ kind: 'failed', error: down });
   });
 
-  test('a query with data is loaded, and says when its refresh failed', () => {
-    expect(queryStateOf(view({ data: ['a'] }))).toEqual({
-      kind: 'loaded',
-      data: ['a'],
-      refreshFailed: false,
-      error: null,
-    });
+  test('a query with data is loaded, and stale with the error when its refresh failed', () => {
+    expect(queryStateOf(view({ data: ['a'] }))).toEqual({ kind: 'loaded', data: ['a'] });
     expect(queryStateOf(view({ data: ['a'], isError: true, error: down }))).toEqual({
-      kind: 'loaded',
+      kind: 'stale',
       data: ['a'],
-      refreshFailed: true,
       error: down,
     });
   });

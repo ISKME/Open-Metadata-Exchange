@@ -43,6 +43,13 @@ test('withChange applies the change and starts again on the first page', () => {
   expect(withChange({ sort: 'newest', page: 3 }, { page: 2 })).toEqual({ sort: 'newest', page: 2 });
 });
 
+test('withChange keeps a field that the change leaves undefined', () => {
+  expect(withChange({ sort: 'newest', page: 3 }, { sort: undefined, page: undefined })).toEqual({
+    sort: 'newest',
+    page: 1,
+  });
+});
+
 test('reads the state from the URL', () => {
   renderList();
   expect(screen.getByText('newest on page 3')).toBeTruthy();
