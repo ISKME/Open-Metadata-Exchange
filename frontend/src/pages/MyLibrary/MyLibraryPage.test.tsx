@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { vi } from 'vitest';
 import { ApiError } from '@/api';
 import type * as ChannelModule from '@/entities/channel';
@@ -14,6 +14,8 @@ import { useSavedResources } from '@/features/SaveResource';
 import type * as SubscribeModule from '@/features/SubscribeChannel';
 import { useSubscriptions } from '@/features/SubscribeChannel';
 import { AppWrapper } from '@/shared/testing/AppWrapper';
+import { mockQuery } from '@/shared/testing/mockQuery';
+import { renderRoutes } from '@/shared/testing/renderRoutes';
 import { MyLibraryPage } from './MyLibraryPage';
 
 vi.mock('@/entities/channel', async (importOriginal) => ({
@@ -34,31 +36,26 @@ vi.mock('@/entities/resource', async (importOriginal) => ({
   useResources: vi.fn(),
 }));
 
-const loaded = { isPending: false, isError: false, refetch: vi.fn() };
 const odisee = { name: 'Odisee', channel: 'ome.openstax' };
 
 function answering(
   library: Partial<ReturnType<typeof useNodeLibrary>> = { data: odisee },
   resources: Partial<ReturnType<typeof useResources>> = { data: resultOf([biology], 12) },
 ) {
-  vi.mocked(useNodeLibrary).mockReturnValue({ ...loaded, ...library } as ReturnType<typeof useNodeLibrary>);
-  vi.mocked(useChannels).mockReturnValue({ ...loaded, data: [openstax] } as unknown as ReturnType<typeof useChannels>);
-  vi.mocked(useResources).mockReturnValue({ ...loaded, ...resources } as ReturnType<typeof useResources>);
-  vi.mocked(useSubscriptions).mockReturnValue({ ...loaded, data: [] } as unknown as ReturnType<
-    typeof useSubscriptions
-  >);
+  mockQuery(useNodeLibrary, { ...library });
+  mockQuery(useChannels, { data: [openstax] });
+  mockQuery(useResources, { ...resources });
+  mockQuery(useSubscriptions, { data: [] });
 }
 
 function renderLibrary(url: string) {
-  const router = createMemoryRouter(
+  return renderRoutes(
     [
       { path: '/my-library', element: <MyLibraryPage /> },
       { path: '/my-library/:section', element: <MyLibraryPage /> },
     ],
-    { initialEntries: [url] },
+    url,
   );
-  render(<RouterProvider router={router} />, { wrapper: AppWrapper });
-  return router;
 }
 
 const sections = () => within(screen.getByRole('navigation', { name: 'My Library' }));
@@ -76,9 +73,7 @@ describe('MyLibraryPage', () => {
   });
 
   const savedAnswer = (answer: Partial<ReturnType<typeof useSavedResources>>) =>
-    vi
-      .mocked(useSavedResources)
-      .mockReturnValue({ ...loaded, ...answer } as unknown as ReturnType<typeof useSavedResources>);
+    mockQuery(useSavedResources, { ...answer });
   const savedRegion = () => within(screen.getByRole('region', { name: 'Saved' }));
 
   test('Saved without saved resources says how to save one and leads to Search', () => {
@@ -142,9 +137,7 @@ describe('MyLibraryPage', () => {
 
   const subscription = (slug: string, name = slug) => ({ slug, name, since: '2026-12-09T21:00:00Z' });
   const subscribedTo = (...subscriptions: ReturnType<typeof subscription>[]) =>
-    vi
-      .mocked(useSubscriptions)
-      .mockReturnValue({ ...loaded, data: subscriptions } as unknown as ReturnType<typeof useSubscriptions>);
+    mockQuery(useSubscriptions, { data: subscriptions });
   const subscribedPage = () => (
     <MemoryRouter initialEntries={['/my-library/subscribed']}>
       <Routes>
@@ -172,12 +165,7 @@ describe('MyLibraryPage', () => {
 
   test('Subscribed keeps every row with unsubscribe when the channels of the node cannot be loaded', () => {
     answering({ data: { name: 'Odisee', channel: 'ome.odisee' } });
-    vi.mocked(useChannels).mockReturnValue({
-      ...loaded,
-      data: undefined,
-      isError: true,
-      error: new ApiError('down', { kind: 'network' }),
-    } as unknown as ReturnType<typeof useChannels>);
+    mockQuery(useChannels, { data: undefined, isError: true, error: new ApiError('down', { kind: 'network' }) });
     subscribedTo(subscription('ome.openstax', 'OpenStax'));
     renderLibrary('/my-library/subscribed');
 
@@ -189,8 +177,7 @@ describe('MyLibraryPage', () => {
 
   test('Subscribed on a node without a database says so and offers no retry', () => {
     answering();
-    vi.mocked(useSubscriptions).mockReturnValue({
-      ...loaded,
+    mockQuery(useSubscriptions, {
       data: undefined,
       isError: true,
       error: new ApiError('no database', {
@@ -198,7 +185,7 @@ describe('MyLibraryPage', () => {
         status: 503,
         body: { detail: 'This node runs without a database' },
       }),
-    } as unknown as ReturnType<typeof useSubscriptions>);
+    });
     renderLibrary('/my-library/subscribed');
 
     const subscribed = subscribedRegion();
@@ -222,11 +209,7 @@ describe('MyLibraryPage', () => {
 
   test('the focus stays where it is when the list loads or grows', () => {
     answering({ data: { name: 'Odisee', channel: 'ome.odisee' } });
-    vi.mocked(useSubscriptions).mockReturnValue({
-      ...loaded,
-      isPending: true,
-      data: undefined,
-    } as unknown as ReturnType<typeof useSubscriptions>);
+    mockQuery(useSubscriptions, { isPending: true, data: undefined });
     const { rerender } = render(subscribedPage(), { wrapper: AppWrapper });
     const tab = sections().getByRole('link', { name: 'Subscribed' });
     tab.focus();
@@ -262,19 +245,14 @@ describe('MyLibraryPage', () => {
 
   test('Shared has no link to a library page when the channel names no library', () => {
     answering();
-    vi.mocked(useChannels).mockReturnValue({
-      ...loaded,
-      data: [{ ...openstax, library: ' ' }],
-    } as unknown as ReturnType<typeof useChannels>);
+    mockQuery(useChannels, { data: [{ ...openstax, library: ' ' }] });
     renderLibrary('/my-library/shared');
     expect(screen.queryByRole('link', { name: /^See the library page/ })).toBeNull();
   });
 
   test('an empty Shared without a library on its channel shows no action below its message', () => {
     answering({ data: odisee }, { data: resultOf([]) });
-    vi.mocked(useChannels).mockReturnValue({ ...loaded, data: [{ ...openstax, library: '' }] } as unknown as ReturnType<
-      typeof useChannels
-    >);
+    mockQuery(useChannels, { data: [{ ...openstax, library: '' }] });
     renderLibrary('/my-library/shared');
     const shared = within(screen.getByRole('region', { name: 'Shared by Odisee' }));
     expect(shared.getByText('Your library shares nothing yet')).toBeTruthy();
@@ -291,9 +269,7 @@ describe('MyLibraryPage', () => {
 
   test('Shared leaves the count out without the channel list, instead of the count of the newest cards', () => {
     answering();
-    vi.mocked(useChannels).mockReturnValue({ ...loaded, data: undefined, isError: true } as unknown as ReturnType<
-      typeof useChannels
-    >);
+    mockQuery(useChannels, { data: undefined, isError: true });
     renderLibrary('/my-library/shared');
     const shared = within(screen.getByRole('region', { name: 'Shared by Odisee' }));
     expect(shared.queryByText(/shared in/)).toBeNull();

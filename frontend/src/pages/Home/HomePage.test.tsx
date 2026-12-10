@@ -1,6 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { ApiError } from '@/api';
 import type * as ChannelModule from '@/entities/channel';
@@ -10,7 +9,8 @@ import type * as ResourceModule from '@/entities/resource';
 import { useResources } from '@/entities/resource';
 import { biology, python, resultOf } from '@/entities/resource/model/fixtures';
 import { searchStateOf } from '@/shared/config/routes';
-import { AppWrapper } from '@/shared/testing/AppWrapper';
+import { mockQuery } from '@/shared/testing/mockQuery';
+import { renderRoutes, urlOf } from '@/shared/testing/renderRoutes';
 import { HomePage } from './HomePage';
 import { SubscribedResources } from './SubscribedResources';
 
@@ -30,18 +30,15 @@ function answering(
   resources: Partial<ReturnType<typeof useResources>>,
   channels: Partial<ReturnType<typeof useChannels>> = { data: [] },
 ) {
-  const query = { isPending: false, isError: false, refetch: vi.fn() };
-  vi.mocked(useResources).mockReturnValue({ ...query, ...resources } as ReturnType<typeof useResources>);
-  vi.mocked(useChannels).mockReturnValue({ ...query, ...channels } as ReturnType<typeof useChannels>);
+  mockQuery(useResources, resources);
+  mockQuery(useChannels, channels);
 }
 
 function renderHome() {
-  const router = createMemoryRouter([
+  return renderRoutes([
     { path: '/', element: <HomePage /> },
     { path: '*', element: <p>Elsewhere</p> },
   ]);
-  render(<RouterProvider router={router} />, { wrapper: AppWrapper });
-  return router;
 }
 
 const section = (name: string) => within(screen.getByRole('region', { name }));
@@ -89,7 +86,7 @@ describe('HomePage', () => {
 
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search resources on OME' }), 'cell biology{Enter}');
 
-    expect(router.state.location.pathname + router.state.location.search).toBe('/search?q=cell+biology');
+    expect(urlOf(router)).toBe('/search?q=cell+biology');
   });
 
   test('Get started with OME links to the page of each task', () => {

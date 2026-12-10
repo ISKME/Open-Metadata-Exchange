@@ -1,14 +1,14 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { ApiError } from '@/api';
 import type * as ResourceModule from '@/entities/resource';
 import { useResources } from '@/entities/resource';
 import { biology, python, resultOf } from '@/entities/resource/model/fixtures';
 import { channelPath, type SearchState } from '@/shared/config/routes';
-import { AppWrapper } from '@/shared/testing/AppWrapper';
 import { chooseOption } from '@/shared/testing/chooseOption';
+import { mockQuery } from '@/shared/testing/mockQuery';
+import { renderRoutes, urlOf } from '@/shared/testing/renderRoutes';
 import { SearchPage } from './SearchPage';
 
 vi.mock('@/entities/resource', async (importOriginal) => ({
@@ -21,21 +21,13 @@ type ResourcesQuery = ReturnType<typeof useResources>;
 const NEW_SEARCH: SearchState = { query: '', channels: [], subjects: [], sort: 'newest', page: 1 };
 
 function answering(query: Partial<ResourcesQuery>) {
-  vi.mocked(useResources).mockReturnValue({
-    isPending: false,
-    isError: false,
-    refetch: vi.fn(),
-    ...query,
-  } as ResourcesQuery);
+  mockQuery(useResources, query);
 }
 
 function renderSearch(url = '/search?q=python') {
-  const router = createMemoryRouter([{ path: '/search', element: <SearchPage /> }], { initialEntries: [url] });
-  render(<RouterProvider router={router} />, { wrapper: AppWrapper });
-  return router;
+  return renderRoutes([{ path: '/search', element: <SearchPage /> }], url);
 }
 
-const at = (router: ReturnType<typeof renderSearch>) => router.state.location.pathname + router.state.location.search;
 const filterGroup = (legend: string) => within(screen.getByRole('group', { name: legend }));
 
 describe('SearchPage', () => {
@@ -75,14 +67,13 @@ describe('SearchPage', () => {
   test('a resource opened from the results remembers them, for its way back', async () => {
     answering({ data: resultOf([biology], 40) });
     const url = '/search?q=python&subject=Biology&page=2';
-    const router = createMemoryRouter(
+    const router = renderRoutes(
       [
         { path: '/search', element: <SearchPage /> },
         { path: '/channels/:channel/resources/:id', element: <p>Resource</p> },
       ],
-      { initialEntries: [url] },
+      url,
     );
-    render(<RouterProvider router={router} />, { wrapper: AppWrapper });
 
     await userEvent.click(screen.getByRole('link', { name: 'Biology 2e' }));
 
@@ -137,10 +128,10 @@ describe('SearchPage', () => {
     const router = renderSearch('/search?q=python&channel=ome.gone&subject=Gone');
 
     await userEvent.click(filterGroup('Channel').getByRole('checkbox', { name: 'ome.gone 0', checked: true }));
-    expect(at(router)).toBe('/search?q=python&subject=Gone');
+    expect(urlOf(router)).toBe('/search?q=python&subject=Gone');
 
     await userEvent.click(filterGroup('Subject area').getByRole('checkbox', { name: 'Gone 0', checked: true }));
-    expect(at(router)).toBe('/search?q=python');
+    expect(urlOf(router)).toBe('/search?q=python');
   });
 
   test('the checkboxes follow the filters of the URL, also before the new results come', () => {
@@ -158,10 +149,10 @@ describe('SearchPage', () => {
     const router = renderSearch('/search?q=python&page=3');
 
     await userEvent.click(filterGroup('Channel').getByRole('checkbox', { name: 'OpenStax 1' }));
-    expect(at(router)).toBe('/search?q=python&channel=ome.openstax');
+    expect(urlOf(router)).toBe('/search?q=python&channel=ome.openstax');
 
     await userEvent.click(filterGroup('Subject area').getByRole('checkbox', { name: 'Computer Science 1' }));
-    expect(at(router)).toBe('/search?q=python&channel=ome.openstax&subject=Computer+Science');
+    expect(urlOf(router)).toBe('/search?q=python&channel=ome.openstax&subject=Computer+Science');
   });
 
   test('each active filter is a chip that removes it, and focus goes to the count', async () => {
@@ -170,7 +161,7 @@ describe('SearchPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove filter OpenStax' }));
 
-    expect(at(router)).toBe('/search?q=python&subject=Biology');
+    expect(urlOf(router)).toBe('/search?q=python&subject=Biology');
     expect(document.activeElement).toBe(screen.getByRole('status'));
   });
 
@@ -180,7 +171,7 @@ describe('SearchPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
 
-    expect(at(router)).toBe('/search?q=python&sort=oldest');
+    expect(urlOf(router)).toBe('/search?q=python&sort=oldest');
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('status'));
   });
@@ -190,7 +181,7 @@ describe('SearchPage', () => {
     const router = renderSearch('/search?q=python&page=2');
     await chooseOption(screen.getByRole('combobox', { name: 'Sort' }), 'Title A to Z');
 
-    expect(at(router)).toBe('/search?q=python&sort=title');
+    expect(urlOf(router)).toBe('/search?q=python&sort=title');
   });
 
   test('a new search keeps the filters', async () => {
@@ -201,7 +192,7 @@ describe('SearchPage', () => {
     await userEvent.clear(field);
     await userEvent.type(field, 'cell biology{Enter}');
 
-    expect(at(router)).toBe('/search?q=cell+biology&channel=ome.openstax');
+    expect(urlOf(router)).toBe('/search?q=cell+biology&channel=ome.openstax');
     expect(document.activeElement).toBe(field);
   });
 
@@ -212,7 +203,7 @@ describe('SearchPage', () => {
     await userEvent.clear(screen.getByRole('searchbox', { name: 'Search resources on OME' }));
     await userEvent.click(screen.getByRole('button', { name: 'Search' }));
 
-    expect(at(router)).toBe('/search?channel=ome.openstax');
+    expect(urlOf(router)).toBe('/search?channel=ome.openstax');
   });
 
   test('on a phone the filters and sort open behind a button that says if it is open', async () => {
@@ -247,7 +238,7 @@ describe('SearchPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Search without filters' }));
 
-    expect(at(router)).toBe('/search?q=python&sort=oldest');
+    expect(urlOf(router)).toBe('/search?q=python&sort=oldest');
     expect(document.activeElement).toBe(screen.getByRole('status'));
   });
 

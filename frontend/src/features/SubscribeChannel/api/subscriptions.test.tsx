@@ -1,46 +1,30 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { vi } from 'vitest';
-import type * as Api from '@/api';
 import { ApiError } from '@/api';
 import { useChannels } from '@/entities/channel';
-import { oapen, openstax } from '@/entities/channel/model/fixtures';
+import { channelSection, exploreAnswer, oapen, openstax } from '@/entities/channel/model/fixtures';
+import { apiClient } from '@/shared/testing/mockApi';
+import { createTestQueryClient, withQueryClient } from '@/shared/testing/queryClient';
 import { useSubscribe, useSubscribedResources, useSubscriptions } from './subscriptions';
 
-const get = vi.fn();
-const post = vi.fn();
+vi.mock('@/api', async (importOriginal) =>
+  (await import('@/shared/testing/mockApi')).withMockedClient(await importOriginal()),
+);
 
-vi.mock('@/api', async (importOriginal) => ({
-  ...(await importOriginal<typeof Api>()),
-  useApiClient: () => ({ get, post }),
-}));
+const { get, post } = apiClient;
 
-const clientInfo = { name: 'Odisee', slug: 'ome.odisee' };
 const explore = (subscribed: boolean) => ({
-  data: { clientInfo, sections: [{ type: 'channels', data: [{ ...openstax, subscribed }, oapen] }] },
+  data: exploreAnswer([channelSection([{ ...openstax, subscribed }, oapen])]),
 });
-
-function withCache() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return function Wrapper({ children }: { children: ReactNode }) {
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  };
-}
 
 function useSubscribeAndChannels() {
   return { subscribe: useSubscribe(openstax.slug), channels: useChannels() };
 }
 
-beforeEach(() => {
-  get.mockReset();
-  post.mockReset();
-});
-
 test('subscribing posts to the channel and marks it subscribed everywhere', async () => {
   get.mockResolvedValueOnce(explore(false)).mockResolvedValue(explore(true));
   post.mockResolvedValue({ data: { channel: openstax.slug, subscribed: true, since: '2026-12-09T21:00:00Z' } });
-  const { result } = renderHook(useSubscribeAndChannels, { wrapper: withCache() });
+  const { result } = renderHook(useSubscribeAndChannels, { wrapper: withQueryClient() });
   await waitFor(() => expect(result.current.channels.data).toBeDefined());
 
   act(() => result.current.subscribe.setSubscribed(true));
@@ -56,7 +40,7 @@ test('subscribing posts to the channel and marks it subscribed everywhere', asyn
 test('a failed unsubscribe says what failed and keeps the channel subscribed', async () => {
   get.mockResolvedValue(explore(true));
   post.mockRejectedValue(new ApiError('down', { kind: 'http', status: 500, body: null }));
-  const { result } = renderHook(useSubscribeAndChannels, { wrapper: withCache() });
+  const { result } = renderHook(useSubscribeAndChannels, { wrapper: withQueryClient() });
   await waitFor(() => expect(result.current.channels.data).toBeDefined());
 
   act(() => result.current.subscribe.setSubscribed(false));
@@ -75,7 +59,7 @@ test('the subscriptions are read page after page', async () => {
     },
   });
   get.mockResolvedValueOnce(page('ome.a', 2)).mockResolvedValueOnce(page('ome.b', 2));
-  const { result } = renderHook(() => useSubscriptions(), { wrapper: withCache() });
+  const { result } = renderHook(() => useSubscriptions(), { wrapper: withQueryClient() });
   await waitFor(() => expect(result.current.data?.map(({ slug }) => slug)).toEqual(['ome.a', 'ome.b']));
   expect(get).toHaveBeenCalledTimes(2);
 });
@@ -120,7 +104,7 @@ test('an unsubscribe takes the channel off the list at once and loads both lists
     unsubscribed = true;
     return Promise.resolve({ data: { channel: openstax.slug, subscribed: false, since: null } });
   });
-  const { result } = renderHook(useEverything, { wrapper: withCache() });
+  const { result } = renderHook(useEverything, { wrapper: withQueryClient() });
   await waitFor(() => expect(result.current.subscriptions.data).toHaveLength(1));
   await waitFor(() => expect(result.current.resources.data).toBeDefined());
   const listReads = () => get.mock.calls.filter(([url]) => url === SUBSCRIBED_URL).length;
@@ -142,7 +126,7 @@ test('the button is done as soon as the node answers, without waiting for Explor
     return exploreReads === 1 ? Promise.resolve(explore(false)) : new Promise(() => {});
   });
   post.mockResolvedValue({ data: { channel: openstax.slug, subscribed: true, since: '2026-12-09T21:00:00Z' } });
-  const { result } = renderHook(useSubscribeAndChannels, { wrapper: withCache() });
+  const { result } = renderHook(useSubscribeAndChannels, { wrapper: withQueryClient() });
   await waitFor(() => expect(result.current.channels.data).toBeDefined());
 
   act(() => result.current.subscribe.setSubscribed(true));
@@ -160,7 +144,7 @@ const channelGone = new ApiError('gone', {
 test('a channel that is gone when subscribing loads the channels again', async () => {
   get.mockResolvedValue(explore(false));
   post.mockRejectedValue(channelGone);
-  const { result } = renderHook(useSubscribeAndChannels, { wrapper: withCache() });
+  const { result } = renderHook(useSubscribeAndChannels, { wrapper: withQueryClient() });
   await waitFor(() => expect(result.current.channels.data).toBeDefined());
   const reads = get.mock.calls.length;
 
@@ -185,7 +169,7 @@ test.each([
 ])('%s does not load the channels again', async (_name, subscribe, error) => {
   get.mockResolvedValue(explore(!subscribe));
   post.mockRejectedValue(error);
-  const { result } = renderHook(useSubscribeAndChannels, { wrapper: withCache() });
+  const { result } = renderHook(useSubscribeAndChannels, { wrapper: withQueryClient() });
   await waitFor(() => expect(result.current.channels.data).toBeDefined());
   const reads = get.mock.calls.length;
 
@@ -200,11 +184,9 @@ test('a node without a database is asked once, not again and again', async () =>
   get.mockRejectedValue(
     new ApiError('no database', { kind: 'http', status: 503, body: { detail: 'This node runs without a database' } }),
   );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: 2, retryDelay: 0 } } });
+  const client = createTestQueryClient({ defaultOptions: { queries: { retry: 2, retryDelay: 0 } } });
   const { result } = renderHook(() => useSubscriptions(), {
-    wrapper: ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    ),
+    wrapper: withQueryClient(client),
   });
   await waitFor(() => expect(result.current.isError).toBe(true));
   expect(get).toHaveBeenCalledOnce();

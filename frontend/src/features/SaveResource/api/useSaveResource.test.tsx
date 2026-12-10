@@ -1,37 +1,28 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { vi } from 'vitest';
-import type * as Api from '@/api';
 import { ApiError, queryKeys } from '@/api';
 import { biology } from '@/entities/resource/model/fixtures';
+import { apiClient } from '@/shared/testing/mockApi';
+import { createTestQueryClient, withQueryClient } from '@/shared/testing/queryClient';
 import { refreshAfterError, useSaveResource } from './useSaveResource';
 
-const post = vi.fn();
+vi.mock('@/api', async (importOriginal) =>
+  (await import('@/shared/testing/mockApi')).withMockedClient(await importOriginal()),
+);
 
-vi.mock('@/api', async (importOriginal) => ({
-  ...(await importOriginal<typeof Api>()),
-  useApiClient: () => ({ post }),
-}));
-
-function withCache(client: QueryClient) {
-  return function Wrapper({ children }: { children: ReactNode }) {
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  };
-}
-
-beforeEach(() => post.mockReset());
+const { post } = apiClient;
 
 test('a card the library saved starts as Saved, with its link', () => {
   const { result } = renderHook(() => useSaveResource({ ...biology, savedUrl: 'https://dspace.example/items/1' }), {
-    wrapper: withCache(new QueryClient()),
+    wrapper: withQueryClient(new QueryClient()),
   });
   expect(result.current.state).toEqual({ kind: 'saved', cmsUrl: 'https://dspace.example/items/1' });
 });
 
 test('a card without a saved address starts as idle', () => {
   const { result } = renderHook(() => useSaveResource({ ...biology, savedUrl: null }), {
-    wrapper: withCache(new QueryClient()),
+    wrapper: withQueryClient(new QueryClient()),
   });
   expect(result.current.state).toEqual({ kind: 'idle' });
 });
@@ -41,9 +32,9 @@ const listKeys = (invalidate: { mock: { calls: unknown[][] } }) =>
 const EVERY_LIST = [queryKeys.resources, queryKeys.resource, queryKeys.subscribedResources, queryKeys.saved];
 
 function renderSave() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = createTestQueryClient();
   const invalidate = vi.spyOn(client, 'invalidateQueries');
-  const view = renderHook(() => useSaveResource(biology), { wrapper: withCache(client) });
+  const view = renderHook(() => useSaveResource(biology), { wrapper: withQueryClient(client) });
   return { ...view, invalidate };
 }
 

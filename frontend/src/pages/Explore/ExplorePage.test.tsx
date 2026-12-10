@@ -1,6 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { ApiError } from '@/api';
 import type * as ChannelModule from '@/entities/channel';
@@ -8,8 +7,9 @@ import { useChannels } from '@/entities/channel';
 import type * as UseChannelsModule from '@/entities/channel/api/useChannels';
 import { useNodeLibrary } from '@/entities/channel/api/useChannels';
 import { oapen, openstax } from '@/entities/channel/model/fixtures';
-import { AppWrapper } from '@/shared/testing/AppWrapper';
 import { chooseOption } from '@/shared/testing/chooseOption';
+import { mockQuery } from '@/shared/testing/mockQuery';
+import { renderRoutes } from '@/shared/testing/renderRoutes';
 import { ExplorePage } from './ExplorePage';
 
 vi.mock('@/entities/channel', async (importOriginal) => ({
@@ -24,27 +24,18 @@ vi.mock('@/entities/channel/api/useChannels', async (importOriginal) => ({
 type ChannelsQuery = ReturnType<typeof useChannels>;
 
 function answering(query: Partial<ChannelsQuery>, nodeChannel = 'ome.odisee') {
-  vi.mocked(useNodeLibrary).mockReturnValue({ data: { name: 'Odisee', channel: nodeChannel } } as ReturnType<
-    typeof useNodeLibrary
-  >);
-  vi.mocked(useChannels).mockReturnValue({
-    isPending: false,
-    isError: false,
-    refetch: vi.fn(),
-    ...query,
-  } as ChannelsQuery);
+  mockQuery(useNodeLibrary, { data: { name: 'Odisee', channel: nodeChannel } });
+  mockQuery(useChannels, query);
 }
 
 function renderExplore(url = '/explore') {
-  const router = createMemoryRouter(
+  return renderRoutes(
     [
       { path: '/explore', element: <ExplorePage /> },
       { path: '*', element: <p>Went elsewhere</p> },
     ],
-    { initialEntries: [url] },
+    url,
   );
-  render(<RouterProvider router={router} />, { wrapper: AppWrapper });
-  return router;
 }
 
 describe('ExplorePage', () => {
