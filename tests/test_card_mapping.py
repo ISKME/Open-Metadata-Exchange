@@ -217,8 +217,17 @@ def test_create_post_refers_to_an_earlier_article(
 # ---------- the routes ----------
 
 
-def node_logs(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
-    return [record for record in caplog.records if record.name == "server.main"]
+def node_log(
+    caplog: pytest.LogCaptureFixture, level: int, text: str
+) -> list[logging.LogRecord]:
+    """The records of the node at this level whose message holds `text`."""
+    return [
+        record
+        for record in caplog.records
+        if record.name == "server.main"
+        and record.levelno == level
+        and text in record.getMessage()
+    ]
 
 
 def client() -> TestClient:
@@ -353,11 +362,11 @@ def test_publish_answers_true_when_the_database_fails_after_posting(
     assert response.status_code == HTTPStatus.OK
     assert response.json() is True
     assert posts == [("<1@node.test>", "")]
-    logged = node_logs(caplog)
-    assert [record.levelno for record in logged] == [logging.WARNING, logging.ERROR]
-    lost_write = logged[-1]
+    assert (
+        len(node_log(caplog, logging.WARNING, f"{ITEM_URL} starts a new thread")) == 1
+    )
+    [lost_write] = node_log(caplog, logging.ERROR, "<1@node.test>")
     assert ITEM_URL in lost_write.getMessage()
-    assert "<1@node.test>" in lost_write.getMessage()
     assert lost_write.exc_info is not None
 
 
@@ -488,9 +497,7 @@ def test_save_works_when_the_database_does_not_answer(
         response = client().post(SAVE_URL, json={"id": 7})
     assert response.status_code == HTTPStatus.OK, response.text
     assert calls == [MESSAGE_ID]
-    logged = node_logs(caplog)
-    assert [record.levelno for record in logged] == [logging.WARNING, logging.ERROR]
-    lost_write = logged[-1]
-    assert MESSAGE_ID in lost_write.getMessage()
+    assert len(node_log(caplog, logging.WARNING, "Save asks the CMS only")) == 1
+    [lost_write] = node_log(caplog, logging.ERROR, MESSAGE_ID)
     assert ITEM.cms_id in lost_write.getMessage()
     assert lost_write.exc_info is not None

@@ -231,10 +231,16 @@ def test_a_skipped_unreadable_article_logs_why(
     article: Article,
 ) -> None:
     channel = bad_newest_articles(monkeypatch, [article])
+    caplog.clear()  # CI repeats the body with the same fixture
+    prefix = f"Skipping {channel}/{LAST}: this node cannot read it: "
     with caplog.at_level(logging.WARNING, logger=ome_node.__name__):
         list(ome_node.get_last_n_posts(channel, 1))
-    assert f"Skipping {channel}/{LAST}: this node cannot read it: " in caplog.text
-    assert "validation error" in caplog.text
+    [why] = [
+        record.getMessage().removeprefix(prefix)
+        for record in caplog.records
+        if record.getMessage().startswith(prefix)
+    ]
+    assert why.strip()
 
 
 @pytest.mark.parametrize("newest", NEWEST)

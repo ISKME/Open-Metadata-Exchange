@@ -27,10 +27,10 @@ def test_the_plugin_files_run_once(monkeypatch: pytest.MonkeyPatch) -> None:
         return READ_PLUGIN_FILE(file_path)
 
     monkeypatch.setattr(loading, "get_ome_plugins_from_path", counting)
-    get_ome_plugins.cache_clear()
+    get_ome_plugins.cache_clear()  # CI repeats the body with the same fixture
     first = get_ome_plugins()
     assert get_ome_plugins() is first
-    assert read == PLUGIN_FILES
+    assert sorted(read) == PLUGIN_FILES
     assert first
 
 

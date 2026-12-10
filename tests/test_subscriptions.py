@@ -295,20 +295,32 @@ def test_explore_keeps_working_when_the_database_does_not_answer() -> None:
     assert explore_subscribed() == dict.fromkeys(ON_INN, False)
 
 
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", url("ome.another-library")),
+        ("POST", url("ome.another-library", "subscribe")),
+        ("POST", url("ome.another-library", "unsubscribe")),
+        ("GET", "/api/imls/v2/collections/subscribed"),
+        ("GET", "/api/imls/v2/resources/saved"),
+        ("GET", "/api/imls/v2/resources/subscribed"),
+    ],
+)
 @pytest.mark.usefixtures("fake_inn", "database_without_answer")
 @pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
 def test_a_database_that_does_not_answer_gives_503(
-    caplog: pytest.LogCaptureFixture,
+    caplog: pytest.LogCaptureFixture, method: str, path: str
 ) -> None:
+    caplog.clear()  # CI repeats the body with the same fixture
     with caplog.at_level(logging.ERROR, logger="server.main"):
-        responses = [
-            client().get(url("ome.another-library")),
-            client().post(url("ome.another-library", "subscribe")),
-            client().get("/api/imls/v2/collections/subscribed"),
-        ]
-    for response in responses:
-        assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
-        assert response.json() == {"detail": "The node database does not answer"}
-    [logged, *_] = [r for r in caplog.records if r.name == "server.main"]
+        response = client().request(method, path)
+    assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+    assert response.json() == {"detail": "The node database does not answer"}
+    [logged] = [
+        record
+        for record in caplog.records
+        if record.name == "server.main"
+        and record.levelno == logging.ERROR
+        and path in record.getMessage()
+    ]
     assert logged.exc_info is not None
-    assert "/api/imls/v2/collections/ome.another-library/0" in logged.getMessage()
