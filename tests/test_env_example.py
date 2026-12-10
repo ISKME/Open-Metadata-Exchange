@@ -1,7 +1,6 @@
-"""`.env.example` lists the variables that the code reads, and only those.
-
-The tests grep the files rather than importing them, so a malformed example
-(e.g. a value where a comment is expected) still surfaces a clear failure.
+"""
+The tests grep the files rather than loading them, so a malformed example (a
+value where a comment is expected) still fails with a clear message.
 """
 
 import re
