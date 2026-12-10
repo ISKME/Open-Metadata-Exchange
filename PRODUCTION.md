@@ -71,9 +71,8 @@ INN reads `organization`, `hostname`, `peers`, `nntp_user`, `nntp_debug_user`,
 
 The variables in `.env` next to `docker-compose.yml` (`DSPACE_HOST`, `DSPACE_VER` and the other
 `DSPACE_*`) are only for the test DSpace of the profile `dev` and for the scripts in
-`scripts/`. `.env.example` also lists `OME_ENV`, `OME_ALLOWED_ORIGINS`, `OME_RATE_LIMIT`,
-`OME_LOG_LEVEL` and `SERVER_PORT`, but the API does not read them: CORS, a rate limit and the
-log level have no setting.
+`scripts/`. The API container does not read `.env`. CORS, a rate limit and the log level of
+the API have no setting.
 
 ## Start the node
 
