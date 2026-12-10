@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url';
 import type { ProxyOptions } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
-import svgr from 'vite-plugin-svgr';
 
 const SRC = fileURLToPath(new URL('./src', import.meta.url));
 
@@ -27,15 +26,11 @@ const OME_VERSION: string = JSON.parse(readFileSync(new URL('./package.json', im
 export default defineConfig(({ command }) => ({
   // The production build is served under /static/, Dockerfile-fe rewrites it to /imls/.
   base: command === 'build' ? '/static/' : '/',
-  plugins: [
-    react(),
-    svgr({ include: '**/*.svg', svgrOptions: { exportType: 'default' } }),
-  ],
+  plugins: [react()],
   resolve: {
     alias: [{ find: /^@\//, replacement: `${SRC}/` }],
   },
   define: {
-    __IS_DEV__: JSON.stringify(command === 'serve'),
     __OME_VERSION__: JSON.stringify(OME_VERSION),
   },
   server: {
