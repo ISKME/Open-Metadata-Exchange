@@ -50,6 +50,7 @@ from server.schemas import (
 )
 from server.subscriptions import Subscription
 from server.utils import (
+    OME_GROUP_PREFIX,
     card_of,
     explore_summary,
     own_channel,
@@ -478,8 +479,14 @@ async def subscribe(
     channel: ChannelInPath,
     pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
 ) -> SubscriptionState:
-    """Subscribe this library to a channel of the network."""
+    """Subscribe this library to a channel of the network.
+
+    Only an `ome.*` group is a channel: the other groups of INN never show on
+    Explore, so they cannot be subscribed to either.
+    """
     pool = require_db(pool)
+    if not channel.startswith(OME_GROUP_PREFIX):
+        raise channel_not_found(channel)
     try:
         await asyncio.to_thread(ome_node.channel_summary, channel)
     except ome_node.ChannelNotFoundError as error:

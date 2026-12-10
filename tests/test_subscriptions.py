@@ -208,6 +208,25 @@ def test_an_unknown_channel_cannot_be_subscribed_to(name: str) -> None:
         assert run(everything(database)) == []
 
 
+@needs_database
+@pytest.mark.usefixtures("fake_inn")
+@pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
+def test_a_group_on_inn_that_is_no_ome_group_cannot_be_subscribed_to(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def every_group_exists(name: str) -> ChannelSummary:
+        return ChannelSummary(
+            name=name, estimated_total_articles=0, first_article=1, last_article=0
+        )
+
+    monkeypatch.setattr(ome_node, "channel_summary", every_group_exists)
+    with node_with_database() as database:
+        response = client().post(url("local.test", "subscribe"))
+        assert response.status_code == HTTPStatus.NOT_FOUND
+        assert response.json() == {"detail": "Channel local.test not found"}
+        assert run(everything(database)) == []
+
+
 @pytest.mark.parametrize(
     "params", [{"tenant": "ome.another-library"}, {"per_page": "101"}, {"page": "0"}]
 )

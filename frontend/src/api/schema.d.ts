@@ -139,6 +139,9 @@ export interface paths {
         /**
          * Subscribe
          * @description Subscribe this library to a channel of the network.
+         *
+         *     Only an `ome.*` group is a channel: the other groups of INN never show on
+         *     Explore, so they cannot be subscribed to either.
          */
         post: operations["subscribe_api_imls_v2_channels__channel__subscribe_post"];
         delete?: never;
