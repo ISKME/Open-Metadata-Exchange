@@ -132,16 +132,6 @@ export function browseRedirectPath(search: string): string {
   return routes.explore;
 }
 
-// The API gives a resource as .../v2/resources/<channel>/materials/<id>, maybe with a trailing
-// slash, query or hash.
-const DETAIL_URL = /\/v2\/resources\/([^/]+)\/materials\/([^/?#]+)\/?(?:[?#].*)?$/;
-
-export function resourcePathFromDetailUrl(detailUrl: string | null | undefined): string | null {
-  const match = DETAIL_URL.exec(detailUrl ?? '');
-  if (!match?.[1] || !match[2]) return null;
-  return generatePath(routes.resource, { channel: match[1], id: match[2] });
-}
-
 interface OldRoute {
   prefix: string;
   // The old path is still a route of the app, so the router must not take it over
@@ -178,7 +168,7 @@ export const oldRoutes: readonly OldRoute[] = [
   },
 ];
 
-export const OLD_PREFIX = 'imls';
+const OLD_PREFIX = 'imls';
 const OLD_PREFIX_PATTERN = new RegExp(`^/${OLD_PREFIX}(?=/|$)`);
 
 // Router paths that may be an old route, with or without /imls. Without it is what the router

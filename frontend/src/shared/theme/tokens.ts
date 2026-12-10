@@ -16,7 +16,6 @@ export const color = {
   borderStrong: '#6b7280',
   danger: '#b42318',
   dangerTint: '#fdecea',
-  infoTint: '#e8effd',
 } as const;
 
 // Background and text of the channel tiles. The channel pages will pick one per channel.
@@ -74,7 +73,7 @@ export const contentMaxWidth = 1200;
 // The smallest touch target (WCAG 2.5.8 asks for 24, we use 44).
 export const targetSize = 44;
 
-export const iconSize = { md: 24, lg: 32 } as const;
+export const iconSize = { lg: 32 } as const;
 
 export const pillHeight = { tag: 28, filter: 32 } as const;
 
@@ -83,8 +82,6 @@ export const brandEdgeAlpha = 0.35;
 export const tileSize = { sm: 40, lg: 64 } as const;
 
 export const filterWidth = 320;
-
-export const textMeasure = 640;
 
 export const motion = {
   fast: 120,

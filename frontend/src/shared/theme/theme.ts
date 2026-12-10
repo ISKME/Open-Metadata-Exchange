@@ -9,7 +9,6 @@ import {
   shadow,
   space,
   targetSize,
-  tile,
   type,
   type TypeStyle,
 } from './tokens';
@@ -17,11 +16,9 @@ import {
 declare module '@mui/material/styles' {
   interface Palette {
     ome: typeof color;
-    tile: typeof tile;
   }
   interface PaletteOptions {
     ome: typeof color;
-    tile: typeof tile;
   }
 }
 
@@ -73,7 +70,6 @@ export function createOmeTheme(): Theme {
       background: { default: color.bg, paper: color.surface },
       divider: color.border,
       ome: color,
-      tile,
     },
     typography,
     spacing: [...space],

@@ -18,7 +18,7 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
   : [];
 
 // The error screen keeps the layout, so the tabs stay usable
-export const pageRoutes: RouteObject[] = [
+const pageRoutes: RouteObject[] = [
   {
     errorElement: <RouteError />,
     children: [
