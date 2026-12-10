@@ -1,5 +1,6 @@
 """One bad article or one missing group must not break the browse routes."""
 
+import logging
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from typing import NoReturn, Self
@@ -212,13 +213,14 @@ def test_each_unreadable_article_raises_validation_error(article: Article) -> No
 @pytest.mark.thread_unsafe(reason="replaces ome_node.ClientContextManager")
 def test_get_last_n_posts_skips_cancelled_and_unreadable_articles(
     monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
     newest: list[Article | None],
 ) -> None:
     channel = bad_newest_articles(monkeypatch, newest)
-    posts = list(ome_node.get_last_n_posts(channel, 3))
+    with caplog.at_level(logging.INFO, logger=ome_node.__name__):
+        posts = list(ome_node.get_last_n_posts(channel, 3))
     assert [post.id for post in posts] == newest_good(newest, 3)
-    assert f"Skipping {channel}/{LAST}" in capsys.readouterr().out
+    assert f"Skipping {channel}/{LAST}" in caplog.text
 
 
 @pytest.mark.parametrize("newest", NEWEST)

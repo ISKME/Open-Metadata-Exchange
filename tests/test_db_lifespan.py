@@ -1,5 +1,6 @@
 """FastAPI opens the node database at start. Needs INN, like every app test."""
 
+import logging
 import os
 
 import pytest
@@ -20,10 +21,13 @@ async def select_one(pool: AsyncConnectionPool) -> tuple[int] | None:
 
 
 @pytest.mark.thread_unsafe(reason="app.state belongs to the one app")
-def test_the_app_starts_without_a_database(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_app_starts_without_a_database(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     monkeypatch.delenv("OME_DATABASE_URL", raising=False)
-    with TestClient(app):
+    with caplog.at_level(logging.WARNING, logger="server.main"), TestClient(app):
         assert app.state.db is None
+    assert "the node runs without its database" in caplog.text
 
 
 @needs_database

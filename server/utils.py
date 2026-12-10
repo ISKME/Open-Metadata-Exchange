@@ -1,3 +1,4 @@
+import logging
 import math
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -42,6 +43,8 @@ from server.schemas import (
     UserInfo,
 )
 from server.subscriptions import Subscription
+
+logger = logging.getLogger(__name__)
 
 sort_options = [
     SortOption(name="Relevance", slug="search"),
@@ -473,7 +476,7 @@ def dated(posts: Iterable[Post], channel: str) -> list[Post]:
         if post.date:
             with_date.append(post)
         else:
-            print(f"Skipping card {post.id} of {channel}: it has no date", flush=True)
+            logger.warning("Skipping card %s of %s: it has no date", post.id, channel)
     return with_date
 
 
@@ -583,7 +586,7 @@ def readable_posts(channel: str) -> list[Post]:
     try:
         return dated(get_all_posts(channel), channel)
     except ChannelNotFoundError:
-        print(f"Skipping channel {channel}: it is not on INN", flush=True)
+        logger.warning("Skipping channel %s: it is not on INN", channel)
         return []
 
 
@@ -647,7 +650,7 @@ def saved_resources(
             )
     missing = [message_id for message_id in saved if message_id not in found]
     if missing:
-        print(f"Saved cards not on this node: {', '.join(missing)}", flush=True)
+        logger.warning("Saved cards not on this node: %s", ", ".join(missing))
     posts = sorted(found.values(), key=lambda post: order[post.message_id])
     answer = resources_response(
         posts,
@@ -713,7 +716,7 @@ def subjects_of(post: Post) -> list[str]:
         # A tag twice on one card would count the card twice for that subject
         return list(dict.fromkeys(card_of(post).subject_tags))
     except ValidationError:
-        print(f"Unreadable metadata.json in {post.channels[0]}/{post.id}", flush=True)
+        logger.warning("Unreadable metadata.json in %s/%s", post.channels[0], post.id)
         return []
 
 
@@ -728,7 +731,7 @@ def post_to_page(post: Post) -> ResourcePageResponse:
         card = card_of(post)
     except ValidationError:
         # A card from another node that this version cannot read: still show it
-        print(f"Unreadable metadata.json in {channel}/{post.id}", flush=True)
+        logger.warning("Unreadable metadata.json in %s/%s", channel, post.id)
         card = card_from_headers(post)
     channel_plugin = plugin_of(channel)
     return ResourcePageResponse(

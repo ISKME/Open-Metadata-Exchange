@@ -7,6 +7,7 @@ test, because CI repeats the body of a test with the same fixtures
 (``--iterations``). INN is a fake that knows a few channels.
 """
 
+import logging
 from collections.abc import AsyncIterator, Iterator
 from http import HTTPStatus
 
@@ -310,5 +311,9 @@ def test_explore_keeps_working_when_the_database_does_not_answer() -> None:
 
 @pytest.mark.usefixtures("fake_inn", "database_without_answer")
 @pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
-def test_the_channel_page_keeps_working_when_the_database_does_not_answer() -> None:
-    assert not is_subscribed("ome.another-library")
+def test_the_channel_page_keeps_working_when_the_database_does_not_answer(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.WARNING, logger="server.main"):
+        assert not is_subscribed("ome.another-library")
+    assert "ome.another-library shows as not subscribed" in caplog.text

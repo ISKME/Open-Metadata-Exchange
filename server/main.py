@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -66,13 +67,15 @@ from server.utils import (
 
 unused = httpx2
 
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Open the node database at start and close it at stop."""
     url = db.database_url()
     if not url:
-        print("No OME_DATABASE_URL: the node runs without its database", flush=True)
+        logger.warning("No OME_DATABASE_URL: the node runs without its database")
         app.state.db = None
         yield
         return
@@ -98,7 +101,7 @@ app.add_middleware(
 
 
 @app.get("/channels", response_class=HTMLResponse)
-async def show_channels(request: Request) -> HTMLResponse:
+def show_channels(request: Request) -> HTMLResponse:
     channels = ome_node.channels()
     channel_list = [ome_node.channel_summary(channel.name) for channel in channels]
     return templates.TemplateResponse(
@@ -109,7 +112,7 @@ async def show_channels(request: Request) -> HTMLResponse:
 
 
 @app.get("/channel/{channel_name:str}")
-async def show_channel_details(request: Request, channel_name: str) -> HTMLResponse:
+def show_channel_details(request: Request, channel_name: str) -> HTMLResponse:
     summary = ome_node.channel_summary(channel_name)
     posts = list(ome_node.get_last_n_posts(channel_name, 10))
     return templates.TemplateResponse(
@@ -120,9 +123,7 @@ async def show_channel_details(request: Request, channel_name: str) -> HTMLRespo
 
 
 @app.get("/api/list")
-async def main() -> list[Channel]:
-    print("Getting list of channels", flush=True)
-    print(f"{tuple(ome_node.channels())=}", flush=True)
+def main() -> list[Channel]:
     return list(ome_node.channels())
 
 
@@ -147,7 +148,7 @@ def channel_not_found(channel: str) -> HTTPException:
 
 
 @app.get("/api/channel/{name}", responses=CHANNEL_RESPONSES)
-async def get_channel_synopsis(name: ChannelInPath) -> ChannelSummaryResponse:
+def get_channel_synopsis(name: ChannelInPath) -> ChannelSummaryResponse:
     try:
         return get_channel_summary(name)
     except ome_node.ChannelNotFoundError as error:
@@ -193,7 +194,7 @@ async def ask_database[T](
         async with pool.connection() as conn:
             return await query(conn)
     except (psycopg.OperationalError, PoolTimeout) as error:
-        print(f"{when_down}: {error}", flush=True)
+        logger.warning("%s: %s", when_down, error)
         return None
 
 
@@ -267,7 +268,7 @@ async def create_post(
             if earlier := await card_mapping.by_cms_id(conn, item.cms_id):
                 references = earlier.message_id
     sent = await asyncio.to_thread(ome_node.create_post, post, references)
-    print(f"Sent: {sent}")
+    logger.info("Published %s as %s", meta.url, sent)
     # pynntp returns the Message-ID (or True); a failed post raises instead.
     if item is not None and pool is not None and isinstance(sent, str):
         channel = next(iter(plugin.newsgroups), "")
@@ -411,7 +412,7 @@ async def save_card(
 
 
 @app.get("/api/imls/v2/collections/browse/")
-async def browse(
+def browse(
     sortby: str = "timestamp", per_page: Annotated[int, Query(ge=1, le=100)] = 10
 ) -> BrowseResponse:
     return browse_results(sortby, per_page)
@@ -492,7 +493,7 @@ async def channel_summary(
     pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
 ) -> ChannelSummaryResponse:
     try:
-        summary = get_channel_summary(channel)
+        summary = await asyncio.to_thread(get_channel_summary, channel)
     except ome_node.ChannelNotFoundError as error:
         raise channel_not_found(channel) from error
     found = await ask_database(
@@ -507,7 +508,7 @@ async def channel_summary(
 @app.get(
     "/api/imls/v2/collections/{channel}/{_id}/resources", responses=CHANNEL_RESPONSES
 )
-async def get_channel(channel: ChannelInPath, _id: int) -> ChannelResourcesResponse:
+def get_channel(channel: ChannelInPath, _id: int) -> ChannelResourcesResponse:
     try:
         return get_channel_resources(channel)
     except ome_node.ChannelNotFoundError as error:

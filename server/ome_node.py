@@ -12,6 +12,7 @@
 
 # PYTHONPATH="." server/ome_node.py
 
+import logging
 import sys
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -45,6 +46,8 @@ DEFAULT_NEWSGROUP_NAMES: set[str] = {
     "local.general",
     "local.test",
 }
+
+logger = logging.getLogger(__name__)
 
 NO_SUCH_GROUP = 411
 NO_SUCH_ARTICLE = 423
@@ -212,7 +215,7 @@ def get_last_n_posts(channel: str, num: int = 3) -> Iterator[Post]:
             except nntp.NNTPTemporaryError as error:
                 if error.code != NO_SUCH_ARTICLE:
                     raise
-                print(f"Skipping {channel}/{i}: no such article", flush=True)
+                logger.info("Skipping %s/%s: no such article", channel, i)
                 continue
             try:
                 post = from_post(
@@ -221,7 +224,7 @@ def get_last_n_posts(channel: str, num: int = 3) -> Iterator[Post]:
                     )
                 )
             except ValidationError:
-                print(f"Skipping {channel}/{i}: this node cannot read it", flush=True)
+                logger.warning("Skipping %s/%s: this node cannot read it", channel, i)
                 continue
             found += 1
             yield post
