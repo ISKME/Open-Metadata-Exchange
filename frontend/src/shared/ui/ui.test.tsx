@@ -41,6 +41,12 @@ describe('SearchField', () => {
     expect(screen.getByRole('search')).toBeTruthy();
   });
 
+  test('names the field with a real label', () => {
+    renderWithTheme(<SearchField label="Search resources" onSearch={vi.fn()} />);
+    const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search resources' });
+    expect([...(input.labels ?? [])].map((label) => label.textContent)).toEqual(['Search resources']);
+  });
+
   test('a new query replaces the text and keeps the focus in the field', () => {
     const theme = createOmeTheme();
     const field = (query: string) => (
