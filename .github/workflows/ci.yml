@@ -59,7 +59,7 @@ jobs:
           enable-cache: true
       - run: uv python install  # Version from pyproject.toml project.requires-python
       - run: uv sync --group dev
-      - run: uv run pytest --iterations=8 --parallel-threads=auto --ignore-gil-enabled
+      - run: uv run pytest --iterations=8 --parallel-threads=auto
       - run: uv run scripts/nntp_io.py
 
   peering:  # Two INN nodes built from this commit must exchange articles. See tests/peering/
