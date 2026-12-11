@@ -10,6 +10,7 @@ classifiers = [
   "Programming Language :: Python :: 3 :: Only",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
 ]
 dependencies = [
   "fastapi[standard]>=0.165.2",
@@ -64,7 +65,7 @@ skip = """\
   """
 
 [tool.pyproject-fmt]
-max_supported_python = "3.14"
+max_supported_python = "3.15"
 
 [tool.ty]
 src.exclude = [ "server/plugins/moodle/extract-mbz3.py" ]
@@ -107,7 +108,7 @@ autoapi_dirs = [ "server", "src" ]
 exclude_patterns = [
   ".*/*",
   "fe",
-  "fe2/node_modules",
+  "frontend/node_modules",
   # "LICENSE.rst",
   "src/Open_Metadata_Exchange.egg-info",
   "Thumbs.db",
