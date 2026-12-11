@@ -107,7 +107,7 @@ autoapi_dirs = [ "server", "src" ]
 exclude_patterns = [
   ".*/*",
   "fe",
-  "fe2/node_modules",
+  "frontend/node_modules",
   # "LICENSE.rst",
   "src/Open_Metadata_Exchange.egg-info",
   "Thumbs.db",
