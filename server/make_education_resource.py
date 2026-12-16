@@ -13,9 +13,6 @@ from pydantic import BaseModel
 
 from server.oercommons_models import Model as OERCommonsModel
 
-# from server.openlibrary_work_models import Model as OpenLibraryWorkModel
-# from server.openlibrary_authors_models import Model as OpenLibraryAuthorsModel
-
 
 class EducationResource(BaseModel):
     """
@@ -33,8 +30,6 @@ class EducationResource(BaseModel):
         last_modified_date: Description of last_modified_date
         usage: Description of usage
     """
-
-    # from .pedigree_record import PedigreeRecord
 
     title: str = ""
     description: str = ""
