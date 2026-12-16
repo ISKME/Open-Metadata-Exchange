@@ -69,6 +69,15 @@ describe('AppLayout', () => {
     expect(document.title).toBe('Explore · OME');
   });
 
+  test('marks Home on Search, and on a page opened from its results', async () => {
+    const router = renderLayout({ embedded: true }, '/search');
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBe('page');
+
+    await act(() => router.navigate('/explore', { state: { fromSearch: '/search?q=python' } }));
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'Explore' }).getAttribute('aria-current')).toBeNull();
+  });
+
   test('the skip link is the first stop and moves focus to main', async () => {
     const user = userEvent.setup();
     renderLayout({ embedded: false });

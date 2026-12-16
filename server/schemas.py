@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 from server.plugins.ome_plugin import SavedItem
 
@@ -209,6 +209,7 @@ class ResourceDetailData(BaseModel):
     license_bucket_title: str
     visits: int
     collections: list[str]
+    subjects: list[str] = []
 
 
 class ChannelSummaryData(BaseModel):
@@ -216,6 +217,14 @@ class ChannelSummaryData(BaseModel):
     slug: str
     educationLevels: list[str]
     logo: str | None
+    library: str
+    subjects: list[str] = Field(
+        default=[],
+        description=(
+            "The subjects of the newest cards of the channel only, the most common "
+            "first: older cards are not read."
+        ),
+    )
     numCollections: int
     lastModified: datetime
 
@@ -358,3 +367,25 @@ class ChannelResourcesResponse(BaseModel):
     response: ResponseCode
     userInfo: UserInfo
     clientInfo: ClientInfo
+
+
+DEFAULT_PER_PAGE = 30
+SearchSort = Literal["newest", "oldest", "title"]
+
+
+# Dot-separated components of letters, digits, "+", "-" and "_" (RFC 5536 3.1.4)
+NEWSGROUP_NAME = r"^[A-Za-z0-9+_-]+(\.[A-Za-z0-9+_-]+)*$"
+# An NNTP argument is at most 497 octets (RFC 3977 3.1): INN answers 501 to more
+NEWSGROUP_NAME_MAX_LENGTH = 497
+
+
+class SearchParams(BaseModel):
+    tenant: str | None = Field(
+        None, pattern=NEWSGROUP_NAME, max_length=NEWSGROUP_NAME_MAX_LENGTH
+    )
+    query: str = Field("", alias="f.search")
+    channel: list[str] = []
+    subject: list[str] = []
+    per_page: int = Field(DEFAULT_PER_PAGE, ge=1, le=100)
+    page: int = Field(1, ge=1)
+    sort: SearchSort = "newest"

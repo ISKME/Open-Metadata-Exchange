@@ -23,7 +23,7 @@ export function ComponentGallery() {
   const [lastSearch, setLastSearch] = useState('');
 
   return (
-    <Box sx={{ maxWidth: tokens.contentMaxWidth, marginInline: 'auto', padding: { xs: 4, md: 6 } }}>
+    <Stack spacing={6} sx={{ maxWidth: tokens.contentMaxWidth, marginInline: 'auto', padding: { xs: 4, md: 6 } }}>
       <PageHeader
         title="Components"
         description="The shared components and design tokens of OME."
@@ -113,6 +113,6 @@ export function ComponentGallery() {
           </Card>
         </Stack>
       </Section>
-    </Box>
+    </Stack>
   );
 }

@@ -5,10 +5,12 @@ import { vi } from 'vitest';
 import { ApiError } from '@/api';
 import type * as ChannelModule from '@/entities/channel';
 import { useChannels, type Channel } from '@/entities/channel';
+import { openstax } from '@/entities/channel/model/fixtures';
 import type * as ResourceModule from '@/entities/resource';
 import { useResources } from '@/entities/resource';
 import { biology, python, resultOf } from '@/entities/resource/model/fixtures';
-import { ThemeWrapper } from '@/shared/testing/ThemeWrapper';
+import { searchStateOf } from '@/shared/config/routes';
+import { AppWrapper } from '@/shared/testing/AppWrapper';
 import { HomePage } from './HomePage';
 
 vi.mock('@/entities/channel', async (importOriginal) => ({
@@ -20,14 +22,7 @@ vi.mock('@/entities/resource', async (importOriginal) => ({
   useResources: vi.fn(),
 }));
 
-const channel = (slug: string): Channel => ({
-  name: slug,
-  slug,
-  educationLevels: [],
-  logo: null,
-  numCollections: 1,
-  lastModified: '2026-12-01T10:00:00Z',
-});
+const channel = (slug: string): Channel => ({ ...openstax, name: slug, slug });
 
 function answering(
   resources: Partial<ReturnType<typeof useResources>>,
@@ -43,7 +38,7 @@ function renderHome() {
     { path: '/', element: <HomePage /> },
     { path: '*', element: <p>Elsewhere</p> },
   ]);
-  render(<RouterProvider router={router} />, { wrapper: ThemeWrapper });
+  render(<RouterProvider router={router} />, { wrapper: AppWrapper });
   return router;
 }
 
@@ -54,14 +49,14 @@ describe('HomePage', () => {
     answering({ data: resultOf([biology, python]) });
     renderHome();
 
-    expect(useResources).toHaveBeenCalledWith({ query: '', channels: [] }, 3);
-    expect(screen.getByRole('heading', { level: 1, name: 'What’s new in OME' })).toBeTruthy();
+    expect(useResources).toHaveBeenCalledWith(searchStateOf(''), 3);
+    expect(screen.getByRole('heading', { level: 1, name: 'New in OME' })).toBeTruthy();
     const newResources = section('New resources');
     expect(newResources.getAllByRole('heading', { level: 3 }).map((title) => title.textContent)).toEqual([
       'Biology 2e',
       'Think Python',
     ]);
-    expect(newResources.getByRole('link', { name: 'All new resources' }).getAttribute('href')).toBe('/search');
+    expect(newResources.getByRole('link', { name: 'Search all resources' }).getAttribute('href')).toBe('/search');
   });
 
   test('shows three channels and a link to all of them', () => {
@@ -69,8 +64,9 @@ describe('HomePage', () => {
     renderHome();
 
     const channels = section('Channels');
-    expect(channels.getAllByRole('listitem')).toHaveLength(3);
-    expect(channels.getByRole('link', { name: 'Explore all channels' }).getAttribute('href')).toBe('/explore');
+    expect(channels.getAllByRole('article')).toHaveLength(3);
+    expect(channels.getAllByRole('button', { name: /^Subscribe to / })).toHaveLength(3);
+    expect(channels.getByRole('link', { name: 'All channels' }).getAttribute('href')).toBe('/explore');
   });
 
   test('a search opens Search with the query', async () => {
@@ -82,21 +78,17 @@ describe('HomePage', () => {
     expect(router.state.location.pathname + router.state.location.search).toBe('/search?q=cell+biology');
   });
 
-  test('Learn about OME links to the pages of each task', () => {
+  test('Get started with OME links to the page of each task', () => {
     answering({ data: resultOf([]) });
     renderHome();
 
-    const learn = section('Learn about OME');
-    const hrefs = Object.fromEntries(
-      learn.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]),
-    );
-    expect(hrefs).toEqual({
-      'Manage shared OER': '/my-library/shared-collections',
-      'Search for OER': '/search',
-      'Discover channels': '/explore',
-      'Subscribed channels': '/my-library/subscribed-updates',
-      Preferences: '/my-library/subscribed-preferences',
-    });
+    const tasks = section('Get started with OME');
+    const hrefOf = (title: string) => tasks.getByRole('link', { name: new RegExp(`^${title}`) }).getAttribute('href');
+    expect(tasks.getAllByRole('link')).toHaveLength(4);
+    expect(hrefOf('Search for resources')).toBe('/search');
+    expect(hrefOf('Discover channels')).toBe('/explore');
+    expect(hrefOf('Manage what you share')).toBe('/my-library/shared-collections');
+    expect(hrefOf('Stay updated')).toBe('/my-library/subscribed-updates');
   });
 
   test('says when no resources or channels are shared yet', () => {
@@ -116,7 +108,7 @@ describe('HomePage', () => {
     expect(section('New resources').getByText('The list could not be refreshed')).toBeTruthy();
     expect(section('New resources').getByRole('link', { name: 'Biology 2e' })).toBeTruthy();
     expect(section('Channels').getByText('The list could not be refreshed')).toBeTruthy();
-    expect(section('Channels').getAllByRole('listitem')).toHaveLength(1);
+    expect(section('Channels').getAllByRole('article')).toHaveLength(1);
   });
 
   test('a failed load says why per section and can try again', async () => {

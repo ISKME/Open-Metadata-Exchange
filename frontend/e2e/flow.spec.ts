@@ -13,11 +13,15 @@ const SAVED = {
   cms_url: 'https://repo.example.org/items/6bb452d9-d7e5-4f34-a534-630dbb6d4d31',
 };
 
-async function saveAnswering(page: Page, channel: string): Promise<() => unknown> {
+async function saveAnswering(
+  page: Page,
+  channel: string,
+  answer: { status: number; json: unknown } = { status: 200, json: SAVED },
+): Promise<() => unknown> {
   let body: unknown;
   await page.route(`**/api/channel/${channel}/save`, async (route) => {
     body = route.request().postDataJSON();
-    await route.fulfill({ json: SAVED });
+    await route.fulfill(answer);
   });
   return () => body;
 }
@@ -41,7 +45,7 @@ async function expectHomeLoaded(page: Page): Promise<void> {
 test.describe('Home', () => {
   test('shows the newest resources and the channels', async ({ page }, testInfo) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'What’s new in OME' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'New in OME' })).toBeVisible();
     await expectHomeLoaded(page);
     const newResources = page.getByRole('region', { name: 'New resources' });
     await expect(newResources.getByRole('heading', { level: 3 }).first()).toHaveText('Accessible web design: a checklist');
@@ -67,17 +71,24 @@ test.describe('Home', () => {
   test('the links lead to the pages of each task', async ({ page }) => {
     await page.goto('/');
     const links = {
-      'All new resources': '/search',
-      'Explore all channels': '/explore',
-      'Manage shared OER': '/my-library/shared-collections',
-      'Search for OER': '/search',
-      'Discover channels': '/explore',
-      'Subscribed channels': '/my-library/subscribed-updates',
-      Preferences: '/my-library/subscribed-preferences',
+      'Search all resources': '/search',
+      'All channels': '/explore',
     };
-    await Promise.all(Object.entries(links).map(
-      ([name, href]) => expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('href', href),
-    ));
+    const tasks = {
+      'Search for resources': '/search',
+      'Discover channels': '/explore',
+      'Manage what you share': '/my-library/shared-collections',
+      'Stay updated': '/my-library/subscribed-updates',
+    };
+    const getStarted = page.getByRole('region', { name: 'Get started with OME' });
+    await Promise.all([
+      ...Object.entries(links).map(
+        ([name, href]) => expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('href', href),
+      ),
+      ...Object.entries(tasks).map(
+        ([name, href]) => expect(getStarted.getByRole('link', { name: new RegExp(`^${name}`) })).toHaveAttribute('href', href),
+      ),
+    ]);
   });
 });
 
@@ -86,17 +97,37 @@ test.describe('Explore', () => {
     await page.goto('/explore');
     await expect(page.getByRole('heading', { level: 1, name: 'Explore channels' })).toBeVisible();
     await expect(page.getByText('4 channels')).toBeVisible();
-    const channels = page.getByRole('main').getByRole('listitem');
+    const channels = page.getByRole('main').getByRole('article');
     await expect(channels).toHaveCount(4);
     await expect(channels.getByRole('link')).toHaveCount(4);
+    await expect(channels.getByRole('button', { name: /^Subscribe to / })).toHaveCount(4);
+    await expect(page.getByText('by OAPEN Library · No resources yet')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Metadata from OpenStax open textbooks' })).toHaveAttribute(
       'href',
       '/collection-details/ome.openstax/0/resources',
     );
-    await expect(page.getByText('No resources yet')).toBeVisible();
     const odisee = channels.filter({ hasText: 'Metadata from a DSpace repository' });
     await expect(odisee.getByText('OD', { exact: true })).toBeVisible();
     await attachScreenshot(page, testInfo);
+  });
+
+  test('the filters narrow the channels down and keep their choice in the URL', async ({ page }, testInfo) => {
+    await page.goto('/explore');
+    await expect(page.getByText('4 channels')).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Filter channels' }).fill('openstax');
+    await expect(page.getByText('1 channel', { exact: true })).toBeVisible();
+    await expect(page).toHaveURL('/explore?filter=openstax');
+    await page.getByRole('searchbox', { name: 'Filter channels' }).fill('');
+    await expect(page).toHaveURL('/explore');
+    await expect(page.getByText('4 channels')).toBeVisible();
+    const subject = page.getByRole('combobox', { name: 'Subject' });
+    if (testInfo.project.name === 'phone') {
+      await expect(subject).toBeHidden();
+      await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    }
+    await subject.selectOption('biology');
+    await expect(page).toHaveURL('/explore?subject=biology');
+    await expect(page.getByRole('main').getByRole('article')).toHaveCount(1);
   });
 });
 
@@ -161,6 +192,18 @@ test.describe('Resource', () => {
 });
 
 test.describe('Search', () => {
+  test.describe(() => {
+    test.use({ allowServerErrors: true });
+
+    test('a library that does not answer says so and offers Try again', async ({ page }) => {
+      await saveAnswering(page, 'ome.openstax', { status: 502, json: { detail: 'The CMS is unreachable' } });
+      await page.goto('/search?q=biology');
+      await page.getByRole('button', { name: 'Save: Biology 2e' }).click();
+      await expect(page.getByRole('alert')).toHaveText('Your library did not answer. Try again later.');
+      await expect(page.getByRole('button', { name: 'Try again: Biology 2e' })).toBeFocused();
+    });
+  });
+
   test('shows the results for the query of the URL', async ({ page }, testInfo) => {
     await page.goto('/search?q=biology');
     await expect(page.getByRole('heading', { level: 1, name: 'Search' })).toBeVisible();
@@ -169,11 +212,29 @@ test.describe('Search', () => {
     await attachScreenshot(page, testInfo);
   });
 
+  test('Save sends the card to the node and moves focus to the link to the saved item', async ({ page }) => {
+    const savedBody = await saveAnswering(page, 'ome.openstax');
+    await page.goto('/search?q=biology');
+    await page.getByRole('button', { name: 'Save: Biology 2e' }).click();
+    const saved = page.getByRole('link', { name: /^Saved/ });
+    await expect(saved).toHaveAttribute('href', SAVED.cms_url);
+    await expect(saved).toBeFocused();
+    expect(savedBody()).toEqual({ id: 1 });
+  });
+
+  test('a resource the library has already counts as saved', async ({ page }) => {
+    await saveAnswering(page, 'ome.openstax', { status: 409, json: { detail: SAVED } });
+    await page.goto('/search?q=biology');
+    await page.getByRole('button', { name: 'Save: Biology 2e' }).click();
+    await expect(page.getByRole('link', { name: /^Saved/ })).toHaveAttribute('href', SAVED.cms_url);
+  });
+
+
   test('a channel narrows the results and Clear filters shows them all again', async ({ page }, testInfo) => {
     await page.goto('/search');
     await expect(page.getByRole('status')).toHaveText('6 resources');
-    const openstax = page.getByRole('checkbox', { name: 'Metadata from OpenStax open textbooks (2)' });
-    const filters = page.getByRole('button', { name: 'Filters' });
+    const openstax = page.getByRole('checkbox', { name: 'Metadata from OpenStax open textbooks 2' });
+    const filters = page.getByRole('button', { name: 'Filters', exact: true });
     if (testInfo.project.name === 'phone') {
       await expect(openstax).toBeHidden();
       await filters.click();
@@ -185,9 +246,26 @@ test.describe('Search', () => {
     await expect(openstax).toBeChecked();
     await expect(page).toHaveURL('/search?channel=ome.openstax');
     await expect(page.getByRole('status')).toHaveText('2 resources');
+    await expect(page.getByRole('button', { name: 'Remove filter Metadata from OpenStax open textbooks' })).toBeVisible();
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(page).toHaveURL('/search');
     await expect(page.getByRole('status')).toHaveText('6 resources');
+  });
+
+  test('a subject narrows the results and the sort orders them', async ({ page }, testInfo) => {
+    await page.goto('/search');
+    await expect(page.getByRole('status')).toHaveText('6 resources');
+    if (testInfo.project.name === 'phone') await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    const mathematics = page.getByRole('checkbox', { name: 'mathematics 2' });
+    await mathematics.click();
+    await expect(page).toHaveURL('/search?subject=mathematics');
+    await expect(page.getByRole('status')).toHaveText('2 resources');
+    await page.getByRole('combobox', { name: 'Sort' }).filter({ visible: true }).selectOption('Title A to Z');
+    await expect(page).toHaveURL('/search?subject=mathematics&sort=title');
+    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([
+      'Introductory Statistics 2e',
+      'Linear Algebra',
+    ]);
   });
 
   test('an old f.search link searches for its query', async ({ page }) => {
@@ -283,7 +361,7 @@ test.describe('Layout', () => {
   test('after a link, the title names the page and focus is on its heading', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveTitle('Home · OME');
-    await expect(page.getByRole('heading', { level: 1, name: 'What’s new in OME' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'New in OME' })).toBeVisible();
     await page.getByRole('contentinfo').getByRole('link', { name: 'Accessibility statement' }).click();
     await expect(page).toHaveTitle('Accessibility statement · OME');
     await expect(page.getByRole('heading', { level: 1, name: 'Accessibility statement' })).toBeFocused();

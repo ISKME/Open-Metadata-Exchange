@@ -23,6 +23,7 @@ export const biology: Resource = {
   license_bucket_title: '',
   visits: 0,
   collections: [],
+  subjects: ['Biology'],
 };
 
 export const python: Resource = {
@@ -30,6 +31,7 @@ export const python: Resource = {
   id: 2,
   title: 'Think Python',
   abstract: '',
+  subjects: [],
   channel: 'ome.oapen_books',
   thumbnail: '',
 };
@@ -38,9 +40,15 @@ export function resultOf(resources: Resource[], total = resources.length): Searc
   return {
     resources,
     total,
+    page: 1,
+    pageCount: 1,
     channels: [
       { slug: 'ome.openstax', name: 'OpenStax', count: 1 },
       { slug: 'ome.oapen_books', name: '', count: 1 },
+    ],
+    subjects: [
+      { name: 'Biology', count: 1 },
+      { name: 'Computer Science', count: 1 },
     ],
   };
 }

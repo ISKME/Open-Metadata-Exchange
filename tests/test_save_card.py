@@ -247,3 +247,18 @@ def test_from_post_keeps_the_message_id() -> None:
         body="Body",
     )
     assert ome_node.from_post(article).message_id == MESSAGE_ID
+
+
+@pytest.mark.usefixtures("saving_plugin")
+@pytest.mark.thread_unsafe(reason="replaces ome_node.get_post and the plugin")
+def test_a_failing_news_server_is_no_missing_card(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def failing(_channel: str, _number: int) -> Post:
+        raise nntp.NNTPTemporaryError(400, "Service temporarily unavailable")
+
+    monkeypatch.setattr(ome_node, "get_post", failing)
+    response = TestClient(app, raise_server_exceptions=False).post(
+        SAVE_URL, json={"id": 7}
+    )
+    assert response.status_code == HTTPStatus.INTERNAL_SERVER_ERROR

@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { contentMaxWidth } from '@/shared/theme/tokens';
-import { documentTitle, pageFor } from './navigation';
+import { activeTab, documentTitle, pageFor } from './navigation';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 import { SkipLink } from './SkipLink';
@@ -42,7 +42,7 @@ function useRestoreTitleOnUnmount() {
 }
 
 export function AppLayout({ embedded, cmsUrl }: LayoutOptions) {
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const page = pageFor(pathname);
   const mainRef = useRef<HTMLElement>(null);
   const nodeHost = window.location.host;
@@ -64,7 +64,7 @@ export function AppLayout({ embedded, cmsUrl }: LayoutOptions) {
         </Band>
       )}
       <Band border="bottom">
-        <TabNav active={page.tab} />
+        <TabNav active={activeTab(page, state)} />
       </Band>
       {/* A CMS page has its own main: one inside another confuses landmark navigation */}
       <Box

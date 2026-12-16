@@ -79,7 +79,7 @@ Record when a test needs an answer the recordings do not have, or when the API c
    curl -s http://localhost:5001/api/imls/v2/collections/browse/
    API=$(docker compose ps -q fastapi-server)
    docker cp frontend/e2e/seed_cards.py $API:/app/seed_cards.py
-   docker exec -w /app $API uv run python seed_cards.py
+   docker exec -e NNTP_SERVER=nntp-server -w /app $API uv run python seed_cards.py
    ```
 
 2. Remove the recordings, then run the tests against the node. All of them:

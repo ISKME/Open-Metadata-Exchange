@@ -1,5 +1,5 @@
 import { matchPath } from 'react-router';
-import { routes } from '@/shared/config/routes';
+import { fromSearchOf, routes } from '@/shared/config/routes';
 
 export const tabs = [
   { key: 'home', label: 'Home', to: routes.home },
@@ -21,7 +21,7 @@ const pages: readonly (Omit<PageInfo, 'path'> & { pattern: string })[] = [
   { pattern: routes.channelPage, title: 'Channel', tab: 'explore' },
   { pattern: routes.resource, title: 'Resource', tab: 'explore' },
   { pattern: routes.library, title: 'Library', tab: 'explore' },
-  { pattern: routes.search, title: 'Search', tab: null },
+  { pattern: routes.search, title: 'Search', tab: 'home' },
   { pattern: `${routes.myLibrary}/*`, title: 'My Library', tab: 'myLibrary' },
   { pattern: routes.accessibility, title: 'Accessibility statement', tab: null },
   { pattern: routes.devComponents, title: 'Components', tab: null },
@@ -33,6 +33,10 @@ export function pageFor(pathname: string): PageInfo {
     if (match) return { path: match.pathnameBase, title, tab };
   }
   return { path: pathname, title: 'Page not found', tab: null };
+}
+
+export function activeTab(page: PageInfo, locationState: unknown): TabKey | null {
+  return fromSearchOf(locationState) ? 'home' : page.tab;
 }
 
 export function documentTitle(pageTitle: string): string {

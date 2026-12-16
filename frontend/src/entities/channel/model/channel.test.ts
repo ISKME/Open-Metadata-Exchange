@@ -5,6 +5,8 @@ import { channelCount, channelsOf, displayName, initials, resourceCount, tileOf,
 const openstax: Channel = {
   name: 'OpenStax',
   slug: 'ome.openstax',
+  library: 'Odisee',
+  subjects: [],
   educationLevels: [],
   logo: null,
   numCollections: 2,

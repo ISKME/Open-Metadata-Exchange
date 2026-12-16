@@ -35,7 +35,7 @@ test.describe(() => {
 
   test('the CMS keeps its own styles', async ({ page }) => {
     await page.goto(OME_PAGE);
-    await expect(ome(page).getByRole('heading', { level: 1, name: 'What’s new in OME' })).toBeVisible();
+    await expect(ome(page).getByRole('heading', { level: 1, name: 'New in OME' })).toBeVisible();
     const cms = await page.evaluate(() => ({
       headingFont: getComputedStyle(document.getElementById('cms-heading')!).fontFamily,
       textMargin: getComputedStyle(document.getElementById('cms-text')!).marginTop,

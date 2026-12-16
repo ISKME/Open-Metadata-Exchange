@@ -20,27 +20,77 @@ export function channelPath(slug: string): string {
   return generatePath(routes.channelPage, { name: slug, id: CHANNEL_ID });
 }
 
+export const SEARCH_SORTS = ['newest', 'oldest', 'title'] as const;
+export type SearchSort = (typeof SEARCH_SORTS)[number];
+
 export interface SearchState {
   query: string;
   channels: string[];
+  subjects: string[];
+  sort: SearchSort;
+  page: number;
 }
+
+export const FIRST_PAGE = 1;
+const DEFAULT_SORT: SearchSort = 'newest';
 
 const QUERY = 'q';
 const OLD_QUERY = 'f.search';
 const CHANNEL = 'channel';
+const SUBJECT = 'subject';
+const SORT = 'sort';
+const PAGE = 'page';
 
-export function searchPath({ query = '', channels = [] }: Partial<SearchState> = {}): string {
+export function withPage(params: URLSearchParams, page: number): URLSearchParams {
+  if (page > FIRST_PAGE) params.set(PAGE, String(page));
+  return params;
+}
+
+export function pageOf(params: URLSearchParams): number {
+  const page = Number(params.get(PAGE));
+  return Number.isInteger(page) && page > FIRST_PAGE ? page : FIRST_PAGE;
+}
+
+export function oneOf<T extends string>(options: readonly T[], value: string | null, fallback: T): T {
+  return options.find((option) => option === value) ?? fallback;
+}
+
+export function searchPath({
+  query = '',
+  channels = [],
+  subjects = [],
+  sort = DEFAULT_SORT,
+  page = FIRST_PAGE,
+}: Partial<SearchState> = {}): string {
   const params = new URLSearchParams();
   if (query) params.set(QUERY, query);
   channels.forEach((channel) => params.append(CHANNEL, channel));
-  const search = params.toString();
+  subjects.forEach((subject) => params.append(SUBJECT, subject));
+  if (sort !== DEFAULT_SORT) params.set(SORT, sort);
+  const search = withPage(params, page).toString();
   return search ? `${routes.search}?${search}` : routes.search;
+}
+
+export interface FromSearch {
+  fromSearch: string;
+}
+
+export function fromSearchOf(state: unknown): string | null {
+  if (typeof state !== 'object' || state === null || !('fromSearch' in state)) return null;
+  const { fromSearch } = state;
+  if (typeof fromSearch !== 'string') return null;
+  return fromSearch === routes.search || fromSearch.startsWith(`${routes.search}?`) ? fromSearch : null;
 }
 
 export function searchStateOf(search: string): SearchState {
   const params = new URLSearchParams(search);
-  const channels = [...new Set(params.getAll(CHANNEL))];
-  return { query: params.get(QUERY) ?? params.get(OLD_QUERY) ?? '', channels };
+  return {
+    query: params.get(QUERY) ?? params.get(OLD_QUERY) ?? '',
+    channels: [...new Set(params.getAll(CHANNEL))],
+    subjects: [...new Set(params.getAll(SUBJECT))],
+    sort: oneOf(SEARCH_SORTS, params.get(SORT), DEFAULT_SORT),
+    page: pageOf(params),
+  };
 }
 
 export function browseRedirectPath(search: string): string {

@@ -9,7 +9,8 @@ from fastapi.testclient import TestClient
 
 from server import main, ome_node, utils
 from server.main import app
-from server.schemas import ChannelSummary, Post
+from server.plugins.ome_plugin import EducationResource
+from server.schemas import Attachment, ChannelSummary, Post, SearchParams
 
 client = TestClient(app)
 SEARCH = "/api/imls/v2/resources/"
@@ -22,6 +23,24 @@ CARDS = {
     "ome.oapen_books": [("Think Python", "How to think like a computer scientist.", 2)],
     "ome.empty": [],
 }
+SUBJECTS = {
+    "Biology 2e": ["Biology"],
+    "Introduction to Python": ["Computer Science"],
+    "Think Python": ["Computer Science", "Mathematics"],
+}
+
+
+def metadata_json(title: str, text: str) -> list[Attachment]:
+    card = EducationResource(
+        title=title, description=text, subject_tags=SUBJECTS[title]
+    )
+    return [
+        Attachment(
+            filename="metadata.json",
+            mime_subtype="json",
+            data=card.model_dump_json().encode(),
+        )
+    ]
 
 
 def a_post(channel: str, number: int, card: tuple[str, str, int]) -> Post:
@@ -32,7 +51,7 @@ def a_post(channel: str, number: int, card: tuple[str, str, int]) -> Post:
         admin_contact="librarian@ome.test",
         subject=title,
         body=text,
-        attachments=[],
+        attachments=metadata_json(title, text) if title in SUBJECTS else [],
         date=datetime(2026, 12, day, tzinfo=UTC),
     )
 
@@ -80,9 +99,17 @@ def titles(resources: dict) -> list[str]:
     return [item["title"] for item in resources["items"]]
 
 
+def filter_counts(resources: dict, keyword: str) -> dict[str, int]:
+    (found,) = [f for f in resources["filters"] if f["keyword"] == keyword]
+    return {item["slug"]: item["numResources"] for item in found["items"]}
+
+
 def counts(resources: dict) -> dict[str, int]:
-    (channel_filter,) = resources["filters"]
-    return {item["slug"]: item["numResources"] for item in channel_filter["items"]}
+    return filter_counts(resources, "channel")
+
+
+def subject_counts(resources: dict) -> dict[str, int]:
+    return filter_counts(resources, "subject")
 
 
 def test_without_a_query_every_card_shows_newest_first() -> None:
@@ -175,9 +202,8 @@ def test_every_card_shows_the_logo_of_its_channel() -> None:
     assert {item["thumbnail"] for item in items} == {plugin.logo}
 
 
-def test_a_query_of_only_spaces_is_no_query(three_channels: list[int]) -> None:
+def test_a_query_of_only_spaces_is_no_query() -> None:
     assert search({"f.search": "   "}) == search({})
-    assert set(three_channels) == {30}
 
 
 def test_tenant_gives_the_cards_of_that_channel(
@@ -187,18 +213,15 @@ def test_tenant_gives_the_cards_of_that_channel(
 
     def channel_resources(slug: str) -> object:
         asked.append(slug)
-        return utils.search_resources("", [], 30)
+        return utils.search_resources(SearchParams())
 
     monkeypatch.setattr(main, "get_channel_resources", channel_resources)
     search({"tenant": "ome.openstax", "f.search": "python"})
     assert asked == ["ome.openstax"]
 
 
-def test_without_a_query_it_reads_only_a_page_and_counts_every_card(
-    three_channels: list[int],
-) -> None:
+def test_without_a_query_the_channel_counts_hold_every_card_that_was_read() -> None:
     resources = search({"per_page": "1"})
-    assert three_channels == [1, 1, 1]
     assert counts(resources) == {
         "ome.openstax": 2,
         "ome.oapen_books": 1,
@@ -206,11 +229,181 @@ def test_without_a_query_it_reads_only_a_page_and_counts_every_card(
     }
 
 
-def test_a_query_reads_every_card_of_every_channel(
-    three_channels: list[int],
+@pytest.mark.parametrize(
+    "params",
+    [{}, {"f.search": "python"}, {"page": "2", "per_page": "1"}, {"sort": "title"}],
+)
+def test_every_search_reads_every_card_of_every_channel(
+    three_channels: list[int], params: dict[str, str]
 ) -> None:
-    search({"f.search": "python"})
+    search(params)
     assert three_channels == [sys.maxsize] * len(CARDS)
+
+
+def test_the_subject_counts_do_not_change_with_the_page_or_the_sort() -> None:
+    first_page = subject_counts(search({"per_page": "1"}))
+    assert subject_counts(search({"per_page": "1", "page": "2"})) == first_page
+    assert subject_counts(search({"sort": "title"})) == first_page
+
+
+def test_a_subject_keeps_the_cards_with_that_subject() -> None:
+    resources = search({"subject": "Computer Science"})
+    assert titles(resources) == ["Think Python", "Introduction to Python"]
+    assert resources["pagination"]["count"] == 2
+
+
+def test_more_than_one_subject_keeps_the_cards_with_any_of_them() -> None:
+    resources = search({"subject": ["Biology", "Mathematics"]})
+    assert titles(resources) == ["Biology 2e", "Think Python"]
+
+
+def test_the_subject_filter_counts_before_it_narrows_down() -> None:
+    resources = search({"subject": "Biology"})
+    assert subject_counts(resources) == {
+        "Computer Science": 2,
+        "Biology": 1,
+        "Mathematics": 1,
+    }
+
+
+def test_the_subject_filter_follows_the_query_and_the_channels() -> None:
+    resources = search({"f.search": "python", "channel": "ome.openstax"})
+    assert subject_counts(resources) == {"Computer Science": 1}
+
+
+def test_the_channel_counts_follow_the_subjects() -> None:
+    assert counts(search({"subject": "Biology"})) == {
+        "ome.openstax": 1,
+        "ome.oapen_books": 0,
+        "ome.empty": 0,
+    }
+
+
+@pytest.mark.parametrize(
+    ("sort", "expected"),
+    [
+        ("newest", ["Biology 2e", "Think Python", "Introduction to Python"]),
+        ("oldest", ["Introduction to Python", "Think Python", "Biology 2e"]),
+        ("title", ["Biology 2e", "Introduction to Python", "Think Python"]),
+    ],
+)
+def test_the_cards_come_in_the_chosen_order(sort: str, expected: list[str]) -> None:
+    resources = search({"sort": sort})
+    assert titles(resources) == expected
+    assert resources["sortBy"] == sort
+
+
+def test_an_unknown_sort_is_refused() -> None:
+    response = client.get(SEARCH, params={"sort": "visits"})
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+def test_a_page_shows_the_cards_after_the_pages_before_it() -> None:
+    resources = search({"per_page": "2", "page": "2"})
+    assert titles(resources) == ["Introduction to Python"]
+    assert resources["pagination"] == {
+        "count": 3,
+        "numPages": 2,
+        "page": 2,
+        "perPage": 2,
+        "perPageOptions": [2],
+    }
+
+
+def test_the_counts_and_pages_hold_only_the_cards_that_can_be_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def summary(slug: str) -> ChannelSummary:
+        return ChannelSummary(
+            name=slug, estimated_total_articles=50, first_article=1, last_article=50
+        )
+
+    monkeypatch.setattr(utils, "channel_summary", summary)
+    pagination = search({"per_page": "2"})["pagination"]
+    assert pagination["count"] == sum(len(cards) for cards in CARDS.values())
+    assert pagination["numPages"] == 2
+
+
+def test_a_page_past_the_last_one_is_empty() -> None:
+    assert titles(search({"per_page": "2", "page": "3"})) == []
+
+
+def test_page_0_is_refused() -> None:
+    response = client.get(SEARCH, params={"page": "0"})
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+def test_each_card_carries_its_subjects() -> None:
+    items = search({"f.search": "think"})["items"]
+    assert [item["subjects"] for item in items] == [["Computer Science", "Mathematics"]]
+
+
+def with_extra_card(monkeypatch: pytest.MonkeyPatch, extra: Post) -> None:
+    last_posts = utils.get_last_n_posts
+
+    def with_extra(slug: str, num: int = 3) -> list[Post]:
+        posts = list(last_posts(slug, num))
+        return [extra, *posts] if slug == "ome.empty" else posts
+
+    monkeypatch.setattr(utils, "get_last_n_posts", with_extra)
+
+
+def test_a_card_this_node_cannot_read_is_found_without_subjects(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    unreadable = Post(
+        id=9,
+        channels=["ome.empty"],
+        admin_contact="librarian@ome.test",
+        subject="From a newer node",
+        body="",
+        attachments=[
+            Attachment(
+                filename="metadata.json", mime_subtype="json", data=b'{"title": 5}'
+            )
+        ],
+        date=datetime(2026, 12, 4, tzinfo=UTC),
+    )
+    with_extra_card(monkeypatch, unreadable)
+
+    subjects = {item["title"]: item["subjects"] for item in search({})["items"]}
+    assert subjects["From a newer node"] == []
+    assert "From a newer node" not in titles(search({"subject": "Biology"}))
+
+
+def test_the_title_sort_ignores_case(monkeypatch: pytest.MonkeyPatch) -> None:
+    lowercase = a_post("ome.empty", 9, ("algebra notes", "", 4))
+    with_extra_card(monkeypatch, lowercase)
+    assert titles(search({"sort": "title"}))[:2] == ["algebra notes", "Biology 2e"]
+
+
+def test_a_subject_twice_on_one_card_counts_the_card_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    card = EducationResource(
+        title="Twice", description="", subject_tags=["Biology", "Biology"]
+    )
+    twice = Post(
+        id=9,
+        channels=["ome.empty"],
+        admin_contact="librarian@ome.test",
+        subject="Twice",
+        body="",
+        attachments=[
+            Attachment(
+                filename="metadata.json",
+                mime_subtype="json",
+                data=card.model_dump_json().encode(),
+            )
+        ],
+        date=datetime(2026, 12, 4, tzinfo=UTC),
+    )
+    with_extra_card(monkeypatch, twice)
+    resources = search({})
+    assert subject_counts(resources)["Biology"] == 2
+    assert next(i for i in resources["items"] if i["title"] == "Twice")["subjects"] == [
+        "Biology"
+    ]
 
 
 def test_a_query_finds_a_card_behind_many_newer_cards(

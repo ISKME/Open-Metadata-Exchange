@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
 import { useState } from 'react';
-import { logoSize, radius } from '@/shared/theme/tokens';
+import { radius, tileSize } from '@/shared/theme/tokens';
 import { initials, tileOf, type Channel } from '../model/channel';
 
 export function ChannelLogo({ channel }: { channel: Pick<Channel, 'slug' | 'logo'> }) {
@@ -13,8 +13,8 @@ export function ChannelLogo({ channel }: { channel: Pick<Channel, 'slug' | 'logo
       aria-hidden
       sx={{
         flexShrink: 0,
-        inlineSize: logoSize,
-        blockSize: logoSize,
+        inlineSize: tileSize.sm,
+        blockSize: tileSize.sm,
         borderRadius: `${radius.md}px`,
         backgroundColor: bg,
         color: fg,

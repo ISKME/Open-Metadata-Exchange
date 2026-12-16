@@ -26,9 +26,9 @@ test('the menu stays under /imls', async ({ page }) => {
   await expect(menu.getByRole('link', { name: 'My Library' })).toHaveAttribute('href', '/imls/my-library');
 });
 
-test('the links of Learn about OME stay under /imls', async ({ page }) => {
+test('the links of Get started with OME stay under /imls', async ({ page }) => {
   await page.goto('/imls');
-  await page.getByRole('link', { name: 'Discover channels', exact: true }).click();
+  await page.getByRole('link', { name: /^Discover channels/ }).click();
   await expect(page).toHaveURL('/imls/explore');
 });
 

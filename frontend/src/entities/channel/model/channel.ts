@@ -1,4 +1,5 @@
 import type { Schemas } from '@/api';
+import { counted, shortDate } from '@/shared/lib';
 import { tile } from '@/shared/theme/tokens';
 
 export type Channel = Schemas['ChannelSummaryData'];
@@ -20,12 +21,18 @@ export function channelsOf(summary: Schemas['ExploreSummary']): Channel[] {
 
 export function resourceCount(count: number): string {
   if (count === 0) return 'No resources yet';
-  if (count === 1) return '1 resource';
-  return `${count} resources`;
+  return counted(count, 'resource', 'resources');
 }
 
 export function channelCount(count: number): string {
-  return count === 1 ? '1 channel' : `${count} channels`;
+  return counted(count, 'channel', 'channels');
+}
+
+export function channelMeta(channel: Channel, { withLibrary }: { withLibrary: boolean }): string {
+  const parts = [resourceCount(channel.numCollections)];
+  if (channel.numCollections > 0) parts.push(`updated ${shortDate(channel.lastModified)}`);
+  if (withLibrary) parts.unshift(`by ${channel.library}`);
+  return parts.join(' · ');
 }
 
 export function displayName({ name, slug }: Pick<Channel, 'name' | 'slug'>): string {

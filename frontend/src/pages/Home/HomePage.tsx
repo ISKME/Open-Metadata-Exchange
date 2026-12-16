@@ -1,20 +1,18 @@
-import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useId, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { loadErrorMessage } from '@/api';
 import { useResources } from '@/entities/resource';
-import { routes, searchPath } from '@/shared/config/routes';
-import { iconSize, textMeasure } from '@/shared/theme/tokens';
-import { AppLink, Card, CardList, EmptyState, ErrorState, LoadingState, SearchField } from '@/shared/ui';
-import { ChannelList } from '@/widgets/ChannelList';
+import { routes, searchPath, searchStateOf } from '@/shared/config/routes';
+import { AppLink, EmptyState, ErrorState, LoadingRows, PageHeader, RowList, SearchField, TaskLink } from '@/shared/ui';
+import { ChannelRows, ChannelsLoader } from '@/widgets/ChannelList';
 import { ResourceList } from '@/widgets/ResourceList';
-import { learnAbout } from './learnAbout';
+import { getStarted } from './getStarted';
 
 const NEW_RESOURCES = 3;
 const CHANNELS = 3;
-const NO_SEARCH = { query: '', channels: [] };
+const NEW_SEARCH = searchStateOf('');
 
 interface HomeSectionProps {
   title: string;
@@ -25,7 +23,7 @@ interface HomeSectionProps {
 function HomeSection({ title, more, children }: HomeSectionProps) {
   const headingId = useId();
   return (
-    <Stack component="section" spacing={4} aria-labelledby={headingId}>
+    <Stack component="section" spacing={3} aria-labelledby={headingId}>
       <Stack
         direction="row"
         spacing={4}
@@ -42,10 +40,10 @@ function HomeSection({ title, more, children }: HomeSectionProps) {
 }
 
 function NewResources() {
-  const { data: result, isPending, isError, error, refetch } = useResources(NO_SEARCH, NEW_RESOURCES);
+  const { data: result, isPending, isError, error, refetch } = useResources(NEW_SEARCH, NEW_RESOURCES);
   const retry = () => void refetch();
 
-  if (isPending) return <LoadingState title="Loading the newest resources…" />;
+  if (isPending) return <LoadingRows title="Loading the newest resources…" rows={NEW_RESOURCES} lines={3} />;
   if (!result) {
     return (
       <ErrorState title="The newest resources could not be loaded" message={loadErrorMessage(error)} onRetry={retry} />
@@ -64,58 +62,33 @@ function NewResources() {
   );
 }
 
-function LearnAbout() {
-  return (
-    <HomeSection title="Learn about OME">
-      <CardList sx={{ gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' } }}>
-        {learnAbout.map(({ title, text, icon, links }) => (
-          <li key={title}>
-            <Card component="article" sx={{ blockSize: '100%' }}>
-              <Stack spacing={2}>
-                <Box aria-hidden sx={{ color: 'primary.main', '& svg': { fontSize: iconSize.lg } }}>
-                  {icon}
-                </Box>
-                <Typography variant="h3">{title}</Typography>
-                <Typography variant="body1" color="text.secondary">
-                  {text}
-                </Typography>
-                {links.map(({ label, to }) => (
-                  <AppLink key={label} to={to}>
-                    {label}
-                  </AppLink>
-                ))}
-              </Stack>
-            </Card>
-          </li>
-        ))}
-      </CardList>
-    </HomeSection>
-  );
-}
-
 export function HomePage() {
   const navigate = useNavigate();
 
   return (
-    <Stack spacing={8}>
+    <Stack spacing={7}>
       <SearchField label="Search resources on OME" onSearch={(query) => navigate(searchPath({ query }))} />
-      <Stack spacing={2} sx={{ alignItems: 'center', textAlign: 'center' }}>
-        <Typography variant="overline" component="p" color="text.secondary">
-          Just shared
-        </Typography>
-        <Typography variant="h1">What’s new in OME</Typography>
-        <Typography variant="body1" color="text.secondary" sx={{ maxInlineSize: textMeasure }}>
-          Add channels and resources to your library from the libraries sharing metadata on the Open Metadata Exchange
-          (OME).
-        </Typography>
-      </Stack>
-      <HomeSection title="New resources" more={{ label: 'All new resources', to: routes.search }}>
+      <PageHeader
+        title="New in OME"
+        description="The newest resources and channels shared by the libraries on this node."
+      />
+      <HomeSection title="New resources" more={{ label: 'Search all resources', to: routes.search }}>
         <NewResources />
       </HomeSection>
-      <HomeSection title="Channels" more={{ label: 'Explore all channels', to: routes.explore }}>
-        <ChannelList limit={CHANNELS} titleAs="h3" />
+      <HomeSection title="Channels" more={{ label: 'All channels', to: routes.explore }}>
+        <ChannelsLoader loadingRows={CHANNELS}>
+          {(channels) => <ChannelRows channels={channels.slice(0, CHANNELS)} titleAs="h3" />}
+        </ChannelsLoader>
       </HomeSection>
-      <LearnAbout />
+      <HomeSection title="Get started with OME">
+        <RowList>
+          {getStarted.map((task) => (
+            <li key={task.title}>
+              <TaskLink {...task} />
+            </li>
+          ))}
+        </RowList>
+      </HomeSection>
     </Stack>
   );
 }

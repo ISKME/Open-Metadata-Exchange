@@ -1,0 +1,35 @@
+import { resultOf } from '@/entities/resource/model/fixtures';
+import type { SearchState } from '@/shared/config/routes';
+import { activeFilters, channelOptions, subjectOptions, withoutFilters } from './searchFilters';
+
+const search: SearchState = {
+  query: 'python',
+  channels: ['ome.openstax', 'ome.gone'],
+  subjects: ['Biology'],
+  sort: 'title',
+  page: 3,
+};
+
+test('the options name each channel by its name, else its slug, with the counts of the result', () => {
+  expect(channelOptions(resultOf([]))).toEqual([
+    { value: 'ome.openstax', label: 'OpenStax', count: 1 },
+    { value: 'ome.oapen_books', label: 'ome.oapen_books', count: 1 },
+  ]);
+  expect(subjectOptions(resultOf([]))[0]).toEqual({ value: 'Biology', label: 'Biology', count: 1 });
+});
+
+test('without a result there are no options yet', () => {
+  expect(channelOptions(undefined)).toEqual([]);
+  expect(subjectOptions(undefined)).toEqual([]);
+});
+
+test('each active filter knows the search without it, on the first page', () => {
+  const filters = activeFilters(search, resultOf([]));
+  expect(filters.map(({ label }) => label)).toEqual(['OpenStax', 'ome.gone', 'Biology']);
+  expect(filters[0]?.without).toEqual({ ...search, channels: ['ome.gone'], page: 1 });
+  expect(filters[2]?.without).toEqual({ ...search, subjects: [], page: 1 });
+});
+
+test('clearing the filters keeps the query and the sort', () => {
+  expect(withoutFilters(search)).toEqual({ query: 'python', channels: [], subjects: [], sort: 'title', page: 1 });
+});

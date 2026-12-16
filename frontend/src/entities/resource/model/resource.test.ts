@@ -1,22 +1,18 @@
 import type { Schemas } from '@/api';
-import {
-  resourcePath,
-  resultSummary,
-  searchRequest,
-  searchResultOf,
-  searchStatus,
-  updatedOn,
-  type Resource,
-} from './resource';
+import type { SearchState } from '@/shared/config/routes';
+import { resultOf } from './fixtures';
+import { resourcePath, resultSummary, searchRequest, searchResultOf, searchStatus, type Resource } from './resource';
+
+const NEW_SEARCH: SearchState = { query: '', channels: [], subjects: [], sort: 'newest', page: 1 };
 
 function answer(filters: Schemas['Filter'][], items: Resource[] = [], count = items.length) {
   return {
     resources: {
       items,
       filters,
-      sortBy: 'timestamp',
+      sortBy: 'newest',
       sortByOptions: [],
-      pagination: { count, numPages: 1, page: 1, perPage: 30, perPageOptions: [30] },
+      pagination: { count, numPages: 2, page: 2, perPage: 30, perPageOptions: [30] },
     },
   } as unknown as Schemas['ChannelResourcesResponse'];
 }
@@ -30,30 +26,56 @@ const channelFilter: Schemas['Filter'] = {
   ],
 };
 
+const subjectFilter: Schemas['Filter'] = {
+  name: 'Subject',
+  keyword: 'subject',
+  items: [{ name: 'Biology', slug: 'Biology', isSelected: false, numResources: 3, level: 0, icons: [] }],
+};
+
 describe('searchRequest', () => {
-  test('sends the query, every channel and the page size', () => {
-    const { url, params } = searchRequest({ query: 'cell biology', channels: ['ome.openstax', 'ome.odisee'] }, 3);
+  test('sends the query, every channel and subject, the sort, the page and the page size', () => {
+    const { url, params } = searchRequest(
+      {
+        query: 'cell biology',
+        channels: ['ome.openstax', 'ome.odisee'],
+        subjects: ['Biology'],
+        sort: 'title',
+        page: 2,
+      },
+      3,
+    );
     expect(url).toBe('/api/imls/v2/resources/');
-    expect(params.toString()).toBe('f.search=cell+biology&channel=ome.openstax&channel=ome.odisee&per_page=3');
+    expect(params.toString()).toBe(
+      'f.search=cell+biology&sort=title&page=2&channel=ome.openstax&channel=ome.odisee&subject=Biology&per_page=3',
+    );
   });
 
   test('sends an empty query as an empty f.search', () => {
-    expect(searchRequest({ query: '', channels: [] }).params.toString()).toBe('f.search=');
+    expect(searchRequest(NEW_SEARCH).params.toString()).toBe('f.search=&sort=newest&page=1');
   });
 });
 
 describe('searchResultOf', () => {
-  test('takes the resources, the total and the channels with their counts', () => {
-    const result = searchResultOf(answer([channelFilter], [], 45));
-    expect(result.total).toBe(45);
-    expect(result.channels).toEqual([
-      { slug: 'ome.openstax', name: 'OpenStax', count: 2 },
-      { slug: 'ome.odisee', name: 'Odisee', count: 0 },
-    ]);
+  test('takes the resources, the total, the pages and both filters with their counts', () => {
+    const result = searchResultOf(answer([channelFilter, subjectFilter], [], 45));
+    expect(result).toEqual({
+      resources: [],
+      total: 45,
+      page: 2,
+      pageCount: 2,
+      channels: [
+        { slug: 'ome.openstax', name: 'OpenStax', count: 2 },
+        { slug: 'ome.odisee', name: 'Odisee', count: 0 },
+      ],
+      subjects: [{ name: 'Biology', count: 3 }],
+    });
   });
 
-  test('throws when the answer has no channel filter', () => {
-    expect(() => searchResultOf(answer([]))).toThrow('no channel filter');
+  test.each([
+    ['channel', [subjectFilter]],
+    ['subject', [channelFilter]],
+  ])('throws when the answer has no %s filter', (keyword, filters) => {
+    expect(() => searchResultOf(answer(filters))).toThrow(`no ${keyword} filter`);
   });
 });
 
@@ -61,21 +83,24 @@ test('resourcePath links to the resource page', () => {
   expect(resourcePath({ channel: 'ome.openstax', id: 1 })).toBe('/channels/ome.openstax/resources/1');
 });
 
-test('updatedOn gives the day of the card in UTC', () => {
-  expect(updatedOn('2026-12-03T23:30:00Z')).toBe('Updated Dec 3, 2026');
-});
+describe('resultSummary', () => {
+  test.each([
+    [0, '', '0 resources'],
+    [1, '', '1 resource'],
+    [3, 'python', '3 resources for “python”'],
+  ])('%i resources for "%s" is "%s"', (total, query, text) => {
+    expect(resultSummary(resultOf([], total), query)).toBe(text);
+  });
 
-test.each([
-  [0, 0, '', '0 resources'],
-  [1, 1, '', '1 resource'],
-  [3, 3, 'python', '3 resources for “python”'],
-  [45, 30, 'python', '30 of 45 resources for “python”'],
-])('resultSummary of %i total, %i shown, "%s" is "%s"', (total, shown, query, text) => {
-  expect(resultSummary(total, shown, query)).toBe(text);
+  test('names the page when there is more than one', () => {
+    expect(resultSummary({ ...resultOf([], 45), page: 2, pageCount: 2 }, 'python')).toBe(
+      '45 resources for “python” · page 2 of 2',
+    );
+  });
 });
 
 describe('searchStatus', () => {
-  const result = { resources: [], total: 0, channels: [] };
+  const result = resultOf([]);
 
   test('says it is searching, also while the old results stay on screen', () => {
     expect(searchStatus({ query: 'python', result, searching: true })).toBe('Searching…');

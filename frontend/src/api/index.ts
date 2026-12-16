@@ -1,7 +1,7 @@
 import type { components } from './schema';
 
 export { ApiProvider, useApiClient, type ApiProviderProps } from './ApiProvider';
-export { ApiError, setOldPagesApiUrl, type ApiErrorKind } from './client';
+export { ApiError, isHttpError, setOldPagesApiUrl, type ApiErrorKind } from './client';
 export { loadErrorMessage } from './loadErrorMessage';
 export type { components, paths } from './schema';
 

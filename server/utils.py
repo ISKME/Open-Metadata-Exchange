@@ -35,6 +35,8 @@ from server.schemas import (
     ResourceSummaryData,
     ResponseCode,
     ResponseCodeExtended,
+    SearchParams,
+    SearchSort,
     SortOption,
     UserInfo,
 )
@@ -97,12 +99,27 @@ def get_latest_articles(num: int) -> list[Post]:
     return newest_first[:num]
 
 
+CHANNEL_SUBJECT_DEPTH = 10
+
+
+def subject_counts(posts: Iterable[Post]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for post in posts:
+        for subject in subjects_of(post):
+            counts[subject] = counts.get(subject, 0) + 1
+    return counts
+
+
+def most_common_subjects(counts: dict[str, int]) -> list[str]:
+    return sorted(counts, key=lambda subject: (-counts[subject], subject.casefold()))
+
+
 def get_active_channels(num: int = -1) -> list[ChannelSummaryData]:
     """The `num` most recently active channels on this node, or all with -1."""
     channels = []
     for slug, description, plugin in get_channels_on_this_node():
         summary = channel_summary(slug)
-        posts = list(get_last_n_posts(slug, 1))
+        posts = list(get_last_n_posts(slug, CHANNEL_SUBJECT_DEPTH))
         latest_post = posts[0] if posts else None
         channel = ChannelSummaryData(
             id=0,
@@ -110,6 +127,8 @@ def get_active_channels(num: int = -1) -> list[ChannelSummaryData]:
             slug=slug,
             educationLevels=[],
             logo=plugin.logo if plugin else None,
+            library=plugin.site_name if plugin else "",
+            subjects=most_common_subjects(subject_counts(posts)),
             numCollections=summary.estimated_total_articles,
             lastModified=latest_post.date
             if latest_post
@@ -186,6 +205,7 @@ def post_to_details(post: Post) -> ResourceDetailData:
         license_bucket_title="Read the Fine Print",
         visits=22,
         collections=post.channels,
+        subjects=subjects_of(post),
     )
 
 
@@ -447,9 +467,6 @@ def get_channel_resources(
     )
 
 
-DEFAULT_PER_PAGE = 30
-
-
 def dated(posts: Iterable[Post], channel: str) -> list[Post]:
     with_date = []
     for post in posts:
@@ -465,24 +482,50 @@ def matches(post: Post, words: list[str]) -> bool:
     return all(word in text for word in words)
 
 
-def search_resources(
-    query: str, selected_channels: list[str], per_page: int = DEFAULT_PER_PAGE
-) -> ChannelResourcesResponse:
+SORTS: dict[SearchSort, SortOption] = {
+    "newest": SortOption(name="Newest first", slug="newest"),
+    "oldest": SortOption(name="Oldest first", slug="oldest"),
+    "title": SortOption(name="Title A to Z", slug="title"),
+}
+SUBJECT_FILTER = "subject"
+
+
+def sorted_posts(posts: list[Post], sort: SearchSort) -> list[Post]:
+    if sort == "title":
+        return sorted(posts, key=lambda post: post.subject.casefold())
+    return sorted(posts, key=attrgetter("date"), reverse=sort == "newest")
+
+
+def subject_filter(posts: list[Post], selected_subjects: list[str]) -> list[FilterItem]:
+    counts = subject_counts(posts)
+    return [
+        FilterItem(
+            name=subject,
+            slug=subject,
+            isSelected=subject in selected_subjects,
+            numResources=counts[subject],
+            level=0,
+            icons=[],
+        )
+        for subject in most_common_subjects(counts)
+    ]
+
+
+def search_resources(params: SearchParams) -> ChannelResourcesResponse:
     plugin = site_plugin
-    words = query.casefold().split()
+    subjects = params.subject
+    selected_channels = params.channel
+    page, per_page = params.page, params.per_page
+    words = params.query.casefold().split()
     found: dict[str, list[Post]] = {}
     counts: dict[str, int] = {}
     logos: dict[str, str] = {}
     channel_filter = []
     for slug, description, channel_plugin in get_channels_on_this_node():
         logos[slug] = channel_plugin.logo
-        if words:
-            every_card = dated(get_all_posts(slug), slug)
-            found[slug] = [post for post in every_card if matches(post, words)]
-            counts[slug] = len(found[slug])
-        else:
-            found[slug] = dated(get_last_n_posts(slug, per_page), slug)
-            counts[slug] = channel_summary(slug).estimated_total_articles
+        matching = [p for p in dated(get_all_posts(slug), slug) if matches(p, words)]
+        found[slug] = matching
+        counts[slug] = len([p for p in matching if has_any_subject(p, subjects)])
         channel_filter.append(
             FilterItem(
                 name=description,
@@ -496,22 +539,33 @@ def search_resources(
     shown_channels = [
         slug for slug in found if not selected_channels or slug in selected_channels
     ]
-    shown = [post for slug in shown_channels for post in found[slug]]
+    in_channels = [post for slug in shown_channels for post in found[slug]]
+    shown = [post for post in in_channels if has_any_subject(post, subjects)]
     total = sum(counts[slug] for slug in shown_channels)
-    newest_first = sorted(shown, key=attrgetter("date"), reverse=True)
-    items = [post_to_details(post) for post in newest_first[:per_page]]
+    first = (page - 1) * per_page
+    items = [
+        post_to_details(p)
+        for p in sorted_posts(shown, params.sort)[first : first + per_page]
+    ]
     for item in items:
         item.thumbnail = logos.get(item.channel)
     return ChannelResourcesResponse(
         resources=CollectionDetails(
             items=items,
-            filters=[Filter(name="Channel", keyword="channel", items=channel_filter)],
-            sortBy="timestamp",
-            sortByOptions=[],
+            filters=[
+                Filter(name="Channel", keyword="channel", items=channel_filter),
+                Filter(
+                    name="Subject",
+                    keyword=SUBJECT_FILTER,
+                    items=subject_filter(in_channels, subjects),
+                ),
+            ],
+            sortBy=params.sort,
+            sortByOptions=list(SORTS.values()),
             pagination=PaginationOptions(
                 count=total,
-                numPages=max(1, math.ceil(total / per_page)),
-                page=1,
+                numPages=max(1, math.ceil(len(shown) / per_page)),
+                page=page,
                 perPage=per_page,
                 perPageOptions=[per_page],
             ),
@@ -541,6 +595,19 @@ def card_of(post: Post) -> EducationResource:
         if attachment.filename == "metadata.json":
             return EducationResource.model_validate_json(attachment.data)
     return card_from_headers(post)
+
+
+def subjects_of(post: Post) -> list[str]:
+    try:
+        # A tag twice on one card would count the card twice for that subject
+        return list(dict.fromkeys(card_of(post).subject_tags))
+    except ValidationError:
+        print(f"Unreadable metadata.json in {post.channels[0]}/{post.id}", flush=True)
+        return []
+
+
+def has_any_subject(post: Post, subjects: list[str]) -> bool:
+    return not subjects or not set(subjects).isdisjoint(subjects_of(post))
 
 
 def post_to_page(post: Post) -> ResourcePageResponse:

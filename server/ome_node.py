@@ -195,6 +195,10 @@ def get_post(channel: str, message_id: int) -> Post:
         )
 
 
+def is_missing(error: nntp.NNTPTemporaryError) -> bool:
+    return error.code in {NO_SUCH_ARTICLE, NO_SUCH_GROUP}
+
+
 def get_last_n_posts(channel: str, num: int = 3) -> Iterator[Post]:
     """The newest `num` articles of a channel that this node can read, newest first.
 

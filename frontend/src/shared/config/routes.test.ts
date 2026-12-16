@@ -1,12 +1,14 @@
 import {
   browseRedirectPath,
   channelPath,
+  fromSearchOf,
   oldRoutes,
   newPathForOldRoute,
   oldRoutePaths,
   resourcePathFromDetailUrl,
   searchPath,
   searchStateOf,
+  type SearchState,
 } from './routes';
 
 describe('newPathForOldRoute', () => {
@@ -98,6 +100,8 @@ describe('oldRoutes', () => {
   );
 });
 
+const NEW_SEARCH: SearchState = { query: '', channels: [], subjects: [], sort: 'newest', page: 1 };
+
 describe('searchPath', () => {
   test.each([
     [{}, '/search'],
@@ -107,6 +111,9 @@ describe('searchPath', () => {
       '/search?q=python&channel=ome.openstax&channel=ome.odisee',
     ],
     [{ channels: ['ome.openstax'] }, '/search?channel=ome.openstax'],
+    [{ subjects: ['Biology', 'Art & design'] }, '/search?subject=Biology&subject=Art+%26+design'],
+    [{ sort: 'title' as const, page: 3 }, '/search?sort=title&page=3'],
+    [{ sort: 'newest' as const, page: 1 }, '/search'],
   ])('%o gives %s', (state, path) => {
     expect(searchPath(state)).toBe(path);
   });
@@ -114,20 +121,36 @@ describe('searchPath', () => {
 
 describe('searchStateOf', () => {
   test.each([
-    ['', { query: '', channels: [] }],
+    ['', NEW_SEARCH],
     [
       '?q=python&channel=ome.openstax&channel=ome.odisee',
-      { query: 'python', channels: ['ome.openstax', 'ome.odisee'] },
+      { ...NEW_SEARCH, query: 'python', channels: ['ome.openstax', 'ome.odisee'] },
     ],
-    ['?f.search=biology', { query: 'biology', channels: [] }],
-    ['?q=new&f.search=old', { query: 'new', channels: [] }],
-    ['?channel=ome.openstax&channel=ome.openstax', { query: '', channels: ['ome.openstax'] }],
+    ['?f.search=biology', { ...NEW_SEARCH, query: 'biology' }],
+    ['?q=new&f.search=old', { ...NEW_SEARCH, query: 'new' }],
+    ['?channel=ome.openstax&channel=ome.openstax', { ...NEW_SEARCH, channels: ['ome.openstax'] }],
+    ['?subject=Art&subject=Art', { ...NEW_SEARCH, subjects: ['Art'] }],
+    ['?sort=oldest&page=2', { ...NEW_SEARCH, sort: 'oldest', page: 2 }],
   ])('%s gives %o', (search, state) => {
     expect(searchStateOf(search)).toEqual(state);
   });
 
+  test.each(['?sort=visits', '?sort='])('an unknown sort in %s is the newest first', (search) => {
+    expect(searchStateOf(search).sort).toBe('newest');
+  });
+
+  test.each(['?page=0', '?page=-2', '?page=1.5', '?page=two', '?page='])('%s is the first page', (search) => {
+    expect(searchStateOf(search).page).toBe(1);
+  });
+
   test('reads back what searchPath writes', () => {
-    const state = { query: 'cell biology & more', channels: ['ome.openstax'] };
+    const state: SearchState = {
+      query: 'cell biology & more',
+      channels: ['ome.openstax'],
+      subjects: ['Biology'],
+      sort: 'title',
+      page: 4,
+    };
     expect(searchStateOf(new URL(searchPath(state), 'http://x').search)).toEqual(state);
   });
 });
@@ -146,4 +169,18 @@ describe('browseRedirectPath', () => {
 
 test('channelPath links to the legacy channel page with the id 0', () => {
   expect(channelPath('ome.openstax')).toBe('/collection-details/ome.openstax/0/resources');
+});
+
+describe('fromSearchOf', () => {
+  test('gives the results of Search a link came from', () => {
+    expect(fromSearchOf({ fromSearch: '/search?q=python' })).toBe('/search?q=python');
+    expect(fromSearchOf({ fromSearch: '/search' })).toBe('/search');
+  });
+
+  test.each([null, 'text', {}, { fromSearch: 3 }, { fromSearch: '/searching' }, { fromSearch: 'https://example.org' }])(
+    'gives nothing for %j',
+    (state) => {
+      expect(fromSearchOf(state)).toBeNull();
+    },
+  );
 });

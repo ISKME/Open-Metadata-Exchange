@@ -1,4 +1,4 @@
-import { documentTitle, pageFor } from './navigation';
+import { activeTab, documentTitle, pageFor } from './navigation';
 
 describe('pageFor', () => {
   test.each([
@@ -7,7 +7,7 @@ describe('pageFor', () => {
     ['/collection-details/ome.openstax/1/resources', 'Channel', 'explore'],
     ['/channels/ome.openstax/resources/1', 'Resource', 'explore'],
     ['/libraries/ome.odisee', 'Library', 'explore'],
-    ['/search', 'Search', null],
+    ['/search', 'Search', 'home'],
     ['/my-library', 'My Library', 'myLibrary'],
     ['/my-library/shared-collections', 'My Library', 'myLibrary'],
     ['/accessibility', 'Accessibility statement', null],
@@ -19,6 +19,19 @@ describe('pageFor', () => {
   test('a sub-path of My Library is still the My Library page', () => {
     expect(pageFor('/my-library/shared-collections').path).toBe('/my-library');
     expect(pageFor('/libraries/ome.odisee').path).toBe('/libraries/ome.odisee');
+  });
+});
+
+describe('activeTab', () => {
+  const resource = pageFor('/channels/ome.openstax/resources/1');
+
+  test('is the tab of the page', () => {
+    expect(activeTab(resource, null)).toBe('explore');
+    expect(activeTab(resource, { fromSearch: 'https://example.org' })).toBe('explore');
+  });
+
+  test('is Home for a page opened from the results of Search', () => {
+    expect(activeTab(resource, { fromSearch: '/search?q=python' })).toBe('home');
   });
 });
 

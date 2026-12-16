@@ -6,6 +6,8 @@ import { ChannelLogo } from './ChannelLogo';
 const odisee: Channel = {
   name: 'Odisee',
   slug: 'ome.odisee',
+  library: 'Odisee',
+  subjects: [],
   educationLevels: [],
   logo: 'https://node.example/api/imls/demo/odisee.svg',
   numCollections: 2,

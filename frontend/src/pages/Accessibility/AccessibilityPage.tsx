@@ -31,9 +31,9 @@ export function AccessibilityPage() {
           Known problems
         </Typography>
         <Typography>
-          Home, the channel, resource and library pages, Search and My Library still come from the earlier frontend.
-          They are rebuilt one by one. Until then some of their controls do not work with a keyboard or a screen reader,
-          some have no main heading, and some do not fit a narrow screen.
+          The channel, resource and library pages and My Library still come from the earlier frontend. They are rebuilt
+          one by one. Until then some of their controls do not work with a keyboard or a screen reader, some have no
+          main heading, and some do not fit a narrow screen.
         </Typography>
       </Stack>
       <Stack component="section" spacing={3} aria-labelledby="a11y-report">
