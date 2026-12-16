@@ -31,8 +31,12 @@ describe('activeTab', () => {
     expect(activeTab(resource, { fromSearch: 'https://example.org' })).toBe('explore');
   });
 
-  test('is Home for a page opened from the results of Search', () => {
+  test('is Home for a resource opened from the results of Search', () => {
     expect(activeTab(resource, { fromSearch: '/search?q=python' })).toBe('home');
+  });
+
+  test('stays the tab of another page that carries the state of Search', () => {
+    expect(activeTab(pageFor('/explore'), { fromSearch: '/search?q=python' })).toBe('explore');
   });
 });
 

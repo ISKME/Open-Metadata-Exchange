@@ -13,7 +13,6 @@ interface StateBlockProps {
   message?: string;
   // Above the text, such as a spinner
   visual?: ReactNode;
-  // Below the text, such as a button
   action?: ReactNode;
 }
 
@@ -29,7 +28,14 @@ function StateBlock({ title, titleAs = 'p', message, visual, action }: StateBloc
           {message}
         </Typography>
       )}
-      {action && <Stack sx={{ paddingBlockStart: 2 }}>{action}</Stack>}
+      {action && (
+        <Stack
+          direction="row"
+          sx={{ paddingBlockStart: 2, flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 4 }}
+        >
+          {action}
+        </Stack>
+      )}
     </Stack>
   );
 }
@@ -75,18 +81,14 @@ export function ErrorState({ title = 'Something went wrong', titleAs, message, o
         message={message}
         action={
           (onRetry || action) && (
-            <Stack
-              direction="row"
-              spacing={3}
-              sx={{ alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}
-            >
+            <>
               {onRetry && (
                 <Button variant="secondary" onClick={onRetry}>
                   Try again
                 </Button>
               )}
               {action}
-            </Stack>
+            </>
           )
         }
       />

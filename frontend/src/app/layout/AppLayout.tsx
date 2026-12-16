@@ -64,7 +64,7 @@ export function AppLayout({ embedded, cmsUrl }: LayoutOptions) {
         </Band>
       )}
       <Band border="bottom">
-        <TabNav active={activeTab(page, state)} />
+        <TabNav active={activeTab(page, state)} pathname={pathname} />
       </Band>
       {/* A CMS page has its own main: one inside another confuses landmark navigation */}
       <Box

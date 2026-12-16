@@ -12,7 +12,7 @@
     "lint:ts:fix": "eslint \"**/*.{ts,tsx}\" --fix",
     "lint:scss": "npx stylelint \"**/*.scss\"",
     "lint:scss:fix": "npx stylelint \"**/*.scss\" --fix",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.legacy.json",
+    "typecheck": "tsc -p tsconfig.json",
     "unit": "vitest run",
     "e2e": "playwright test",
     "lighthouse": "lhci autorun",

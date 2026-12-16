@@ -39,11 +39,14 @@ export function channelCount(count: number): string {
   return counted(count, 'channel', 'channels');
 }
 
-export function channelMeta(channel: Channel, { withLibrary }: { withLibrary: boolean }): string {
+export function channelMeta(channel: Channel): string {
   const parts = [resourceCount(channel.numCollections)];
   if (channel.numCollections > 0) parts.push(`updated ${shortDate(channel.lastModified)}`);
-  if (withLibrary) parts.unshift(`by ${channel.library}`);
   return parts.join(' · ');
+}
+
+export function hasLibrary(channel: Channel): boolean {
+  return channel.library.trim() !== '';
 }
 
 export function displayName({ name, slug }: Pick<Channel, 'name' | 'slug'>): string {

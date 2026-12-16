@@ -99,9 +99,13 @@ test.describe('Explore', () => {
     await expect(page.getByText('4 channels')).toBeVisible();
     const channels = page.getByRole('main').getByRole('article');
     await expect(channels).toHaveCount(4);
-    await expect(channels.getByRole('link')).toHaveCount(4);
+    await expect(channels.getByRole('heading').getByRole('link')).toHaveCount(4);
     await expect(channels.getByRole('button', { name: /^Subscribe to / })).toHaveCount(4);
-    await expect(page.getByText('by OAPEN Library · No resources yet')).toBeVisible();
+    await expect(page.getByText('· No resources yet')).toBeVisible();
+    await expect(channels.getByRole('link', { name: 'OAPEN Library', exact: true })).toHaveAttribute(
+      'href',
+      '/libraries/OAPEN%20Library',
+    );
     await expect(page.getByRole('link', { name: 'Metadata from OpenStax open textbooks' })).toHaveAttribute(
       'href',
       OPENSTAX_CHANNEL,
@@ -226,7 +230,7 @@ test.describe('Search', () => {
     await page.getByRole('link', { name: 'Biology 2e', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Biology 2e' })).toBeVisible();
     const tabs = page.getByRole('navigation', { name: 'Main' });
-    await expect(tabs.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+    await expect(tabs.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'true');
     await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Search results' }).click();
     await expect(page).toHaveURL('/search?q=biology');
     await expect(page.getByRole('link', { name: 'Biology 2e', exact: true })).toBeVisible();
@@ -334,6 +338,16 @@ test.describe('My Library', () => {
     await attachScreenshot(page, testInfo);
   });
 
+  test('Shared and the library page of this node lead to each other', async ({ page }) => {
+    await page.goto('/my-library/shared');
+    await page.getByRole('link', { name: /^See the library page of / }).click();
+    await expect(page).toHaveURL(/\/libraries\//);
+    await expect(page.getByText('This is the library of this node.')).toBeVisible();
+    await page.getByRole('link', { name: 'See what it shares in My Library' }).click();
+    await expect(page).toHaveURL('/my-library/shared');
+    await expect(page.getByRole('main').getByRole('article').first()).toBeVisible();
+  });
+
   test('an old sub-page moves to its section', async ({ page }) => {
     await page.goto('/my-library/subscribed-updates');
     await expect(page).toHaveURL('/my-library/subscribed');
@@ -342,8 +356,26 @@ test.describe('My Library', () => {
 });
 
 test.describe('Library page', () => {
-  test.fixme('loads for a channel', async ({ page }) => {
-    await page.goto('/libraries/ome.odisee');
+  test('lists the channels of the library', async ({ page }, testInfo) => {
+    await page.goto('/libraries/OpenStax');
+    await expect(page.getByRole('heading', { level: 1, name: 'OpenStax' })).toBeVisible();
+    const channels = page.getByRole('region', { name: 'Channels of this library' });
+    await expect(channels.getByRole('link', { name: 'Metadata from OpenStax open textbooks' })).toHaveAttribute(
+      'href',
+      OPENSTAX_CHANNEL,
+    );
+    await attachScreenshot(page, testInfo);
+  });
+
+  test('an old link with a channel opens the page of its library', async ({ page }) => {
+    await page.goto('/libraries/ome.openstax');
+    await expect(page).toHaveURL('/libraries/OpenStax');
+  });
+
+  test('the channel page leads to its library', async ({ page }) => {
+    await page.goto(OPENSTAX_CHANNEL);
+    await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'OpenStax' }).click();
+    await expect(page).toHaveURL('/libraries/OpenStax');
   });
 });
 
@@ -372,18 +404,24 @@ test.describe('Old links', () => {
     });
   });
 
-  test('a path that never existed shows Page not found', async ({ page }) => {
+  test('a path that never existed shows Page not found, with a way to Home and Explore', async ({ page }) => {
     await page.goto('/does-not-exist');
-    await expect(page.getByText('Page not found')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+    await expect(page).toHaveTitle('Page not found · OME');
+    await expect(page.getByRole('main').getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/');
+    await expect(page.getByRole('main').getByRole('link', { name: 'Explore channels' })).toHaveAttribute(
+      'href',
+      '/explore',
+    );
   });
 });
 
 test.describe('Error screen', () => {
   test.use({ allowPageErrors: true, playRecordedApi: false });
 
-  test('when the old pages cannot be loaded, it offers a retry and a way home', async ({ page }) => {
-    await page.route('**/assets/LegacyApp-*.js', (route) => route.abort());
-    await page.goto('/does-not-exist');
+  test('when a page cannot be loaded, it offers a retry and a way home', async ({ page }) => {
+    await page.route('**/assets/Explore-*.js', (route) => route.abort());
+    await page.goto('/explore');
     const alert = page.getByRole('alert');
     await expect(alert).toContainText('could not be shown');
     await expect(alert.getByRole('button', { name: 'Try again' })).toBeVisible();
@@ -422,30 +460,5 @@ test.describe('Layout', () => {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'My Library' }).click();
     await expect(page).toHaveTitle('My Library · OME');
     await expect(page.getByRole('heading', { level: 1, name: 'My Library' })).toBeFocused();
-  });
-});
-
-test.describe('Styles of the old pages', () => {
-  test.use({ allowPageErrors: true, playRecordedApi: false });
-
-  test('stay inside their root and never reach the rest of the page', async ({ page }) => {
-    await page.route('**/api/**', (route) => route.fulfill({ json: {} }));
-    await page.goto('/does-not-exist');
-    await expect(page.locator('.ome-legacy')).toBeVisible();
-    const outside = await page.evaluate(() => {
-      const host = document.createElement('div');
-      host.innerHTML = '<p>Host text</p>';
-      document.body.append(host);
-      const text = getComputedStyle(host.querySelector('p')!);
-      return {
-        textColorVariable: getComputedStyle(document.documentElement).getPropertyValue('--text-color'),
-        textMarginTop: text.marginTop,
-        textFont: text.fontFamily,
-      };
-    });
-    expect(outside.textColorVariable).toBe('');
-    expect(outside.textMarginTop).not.toBe('4px');
-    expect(outside.textMarginTop).not.toBe('0px');
-    expect(outside.textFont).not.toContain('ABeeZee');
   });
 });

@@ -3,9 +3,6 @@ import type { Locator, Page } from '@playwright/test';
 import { desktopRecording, expect, expectNoHorizontalScroll, test } from './fixtures';
 
 const WIDTHS = [320, 768, 1024];
-const LEGACY_PAGES = [
-  '/libraries/odisee',
-] as const satisfies readonly `/${string}`[];
 const EXPLORE_API = '**/api/imls/v2/explore-oer-exchange/';
 const RESOURCES_API = '**/api/imls/v2/resources/?*';
 const NO_RESOURCES = {
@@ -213,9 +210,35 @@ const REBUILT_PAGES: RebuiltPage[] = [
     ready: (page) => page.getByRole('heading', { level: 1, name: 'My Library has no such page' }),
   },
   {
+    name: 'Library page',
+    path: '/libraries/OpenStax',
+    prepare: (page) =>
+      page.routeFromHAR(desktopRecording('library-page-lists-the-channels-of-the-library'), { url: EXPLORE_API }),
+    ready: (page) => page.getByRole('region', { name: 'Channels of this library' }).getByRole('article').first(),
+  },
+  { name: 'Library page while loading', path: '/libraries/OpenStax', ready: (page) => page.locator('.MuiSkeleton-root') },
+  {
+    name: 'Library page of an unknown library',
+    path: '/libraries/Nobody',
+    prepare: (page) =>
+      page.routeFromHAR(desktopRecording('library-page-lists-the-channels-of-the-library'), { url: EXPLORE_API }),
+    ready: (page) => page.getByRole('heading', { level: 1, name: 'This library is not on this node' }),
+  },
+  {
+    name: 'Library page when the node fails',
+    path: '/libraries/OpenStax',
+    prepare: (page) => page.route(EXPLORE_API, (route) => route.fulfill({ status: 404, json: {} })),
+    ready: (page) => page.getByRole('heading', { level: 1, name: 'The library could not be loaded' }),
+  },
+  {
     name: 'Accessibility statement',
     path: '/accessibility',
     ready: (page) => page.getByRole('heading', { level: 1, name: 'Accessibility statement' }),
+  },
+  {
+    name: 'Page not found',
+    path: '/does-not-exist',
+    ready: (page) => page.getByRole('heading', { level: 1, name: 'Page not found' }),
   },
   {
     name: 'the error screen',
@@ -226,14 +249,8 @@ const REBUILT_PAGES: RebuiltPage[] = [
 ];
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 
-async function hideLegacyPages(page: Page): Promise<void> {
-  await page.addStyleTag({ content: '.ome-legacy { display: none !important; }' });
-}
-
-async function expectNoAxeViolations(page: Page, { legacy = false } = {}): Promise<void> {
-  const axe = new AxeBuilder({ page }).withTags(AXE_TAGS);
-  if (legacy) axe.disableRules(['page-has-heading-one']);
-  const { violations } = await axe.analyze();
+async function expectNoAxeViolations(page: Page): Promise<void> {
+  const { violations } = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
   const summary = violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`);
   expect(summary, 'axe violations').toEqual([]);
 }
@@ -247,18 +264,6 @@ test.beforeEach(async ({ page }) => {
 for (const width of WIDTHS) {
   test.describe(`${width} px wide`, () => {
     test.use({ viewport: { width, height: 800 } });
-
-    for (const path of LEGACY_PAGES) {
-      test(`the layout around ${path}`, async ({ page }) => {
-        await page.goto(path);
-        await expect(page.getByRole('main')).toBeVisible();
-        await expect(page.locator('.ome-legacy')).toBeAttached();
-        await expect(page.getByRole('heading', { name: 'This page could not be shown' })).toHaveCount(0);
-        await hideLegacyPages(page);
-        await expectNoHorizontalScroll(page);
-        await expectNoAxeViolations(page, { legacy: true });
-      });
-    }
 
     for (const { name, path, prepare, act, ready } of REBUILT_PAGES) {
       test(name, async ({ page }) => {

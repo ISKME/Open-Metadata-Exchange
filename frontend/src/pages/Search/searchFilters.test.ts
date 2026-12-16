@@ -1,6 +1,6 @@
 import { resultOf } from '@/entities/resource/model/fixtures';
 import type { SearchState } from '@/shared/config/routes';
-import { activeFilters, channelOptions, subjectOptions, withoutFilters } from './searchFilters';
+import { activeFilterCount, activeFilters, channelOptions, subjectOptions, withoutFilters } from './searchFilters';
 
 const search: SearchState = {
   query: 'python',
@@ -32,4 +32,11 @@ test('each active filter knows the search without it, on the first page', () => 
 
 test('clearing the filters keeps the query and the sort', () => {
   expect(withoutFilters(search)).toEqual({ query: 'python', channels: [], subjects: [], sort: 'title', page: 1 });
+});
+
+describe('activeFilterCount', () => {
+  test('counts the channels and subjects, not the query or the sort', () => {
+    expect(activeFilterCount(search)).toBe(3);
+    expect(activeFilterCount({ ...search, channels: [], subjects: [] })).toBe(0);
+  });
 });

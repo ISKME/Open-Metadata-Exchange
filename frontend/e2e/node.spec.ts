@@ -14,7 +14,7 @@ test('a deep link loads the pages and their styles', async ({ page }) => {
     if (response.status() >= 400 && !response.url().includes('/api/')) failedFiles.push(response.url());
   });
   await page.goto('/imls/does-not-exist');
-  await expect(page.locator('.ome-legacy')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
   expect(failedFiles).toEqual([]);
 });
 
@@ -38,8 +38,8 @@ test('an old link moves to its new route under /imls', async ({ page }) => {
   await expectNoPageNotFound(page);
 });
 
-test('when the old pages cannot be loaded, the error screen links to Home under /imls', async ({ page }) => {
-  await page.route('**/imls/assets/LegacyApp-*.js', (route) => route.abort());
-  await page.goto('/imls/does-not-exist');
+test('when a page cannot be loaded, the error screen links to Home under /imls', async ({ page }) => {
+  await page.route('**/imls/assets/Explore-*.js', (route) => route.abort());
+  await page.goto('/imls/explore');
   await expect(page.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/imls');
 });

@@ -91,12 +91,38 @@ describe('MyLibraryPage', () => {
     expect(shared.getByRole('link', { name: 'See every resource in OpenStax' }).getAttribute('href')).toBe(
       '/channels/ome.openstax',
     );
+    expect(shared.getByRole('link', { name: 'See the library page of OpenStax' }).getAttribute('href')).toBe(
+      '/libraries/OpenStax',
+    );
+  });
+
+  test('Shared has no link to a library page when the channel names no library', () => {
+    answering();
+    vi.mocked(useChannels).mockReturnValue({
+      ...loaded,
+      data: [{ ...openstax, library: ' ' }],
+    } as unknown as ReturnType<typeof useChannels>);
+    renderLibrary('/my-library/shared');
+    expect(screen.queryByRole('link', { name: /^See the library page/ })).toBeNull();
+  });
+
+  test('an empty Shared without a library on its channel shows no action below its message', () => {
+    answering({ data: odisee }, { data: resultOf([]) });
+    vi.mocked(useChannels).mockReturnValue({ ...loaded, data: [{ ...openstax, library: '' }] } as unknown as ReturnType<
+      typeof useChannels
+    >);
+    renderLibrary('/my-library/shared');
+    const shared = within(screen.getByRole('region', { name: 'Shared by Odisee' }));
+    expect(shared.getByText('Your library shares nothing yet')).toBeTruthy();
+    expect(shared.queryAllByRole('link')).toHaveLength(0);
+    expect(shared.queryAllByRole('button')).toHaveLength(0);
   });
 
   test('Shared says when the library shares nothing yet', () => {
     answering({ data: odisee }, { data: resultOf([]) });
     renderLibrary('/my-library/shared');
     expect(screen.getByText('Your library shares nothing yet')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See the library page of OpenStax' })).toBeTruthy();
   });
 
   test('Shared leaves the count out without the channel list, instead of the count of the newest cards', () => {
@@ -116,6 +142,7 @@ describe('MyLibraryPage', () => {
     renderLibrary('/my-library/shared');
     expect(screen.getByText('The channel of your library is not on this node')).toBeTruthy();
     expect(screen.queryByText('Your library shares nothing yet')).toBeNull();
+    expect(screen.queryByRole('link', { name: /^See the library page/ })).toBeNull();
     expect(consoleError).toHaveBeenCalledWith('The channel of Odisee, ome.odisee, is not on this node');
     consoleError.mockRestore();
   });

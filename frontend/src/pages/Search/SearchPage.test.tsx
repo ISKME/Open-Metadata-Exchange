@@ -72,8 +72,8 @@ describe('SearchPage', () => {
   });
 
   test('a resource opened from the results remembers them, for its way back', async () => {
-    answering({ data: resultOf([biology]) });
-    const url = '/search?q=python&subject=Biology';
+    answering({ data: resultOf([biology], 40) });
+    const url = '/search?q=python&subject=Biology&page=2';
     const router = createMemoryRouter(
       [
         { path: '/search', element: <SearchPage /> },
@@ -244,6 +244,8 @@ describe('SearchPage', () => {
   test('with filters and no results, a button searches again without the filters', async () => {
     answering({ data: resultOf([]) });
     const router = renderSearch('/search?q=python&channel=ome.openstax&sort=oldest');
+    expect(screen.getByText('Try other words, or search without the filters.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Explore channels' }).getAttribute('href')).toBe('/explore');
 
     await userEvent.click(screen.getByRole('button', { name: 'Search without filters' }));
 

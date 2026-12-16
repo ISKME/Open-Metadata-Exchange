@@ -6,7 +6,7 @@ import { SubscribeButton } from '@/features/SubscribeChannel';
 import { EmptyState, ErrorState, LoadingRows, RowList, type CardHeading } from '@/shared/ui';
 
 export interface ChannelRowsProps {
-  channels: Channel[];
+  channels: readonly Channel[];
   titleAs?: CardHeading;
   withLibrary?: boolean;
 }

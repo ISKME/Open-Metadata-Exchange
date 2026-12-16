@@ -2,6 +2,7 @@ import {
   browseRedirectPath,
   channelPath,
   fromSearchOf,
+  fromSearchState,
   oldRoutes,
   newPathForOldRoute,
   oldRoutePaths,
@@ -9,6 +10,7 @@ import {
   searchPath,
   searchStateOf,
   channelSearchStateOf,
+  libraryPath,
   myLibraryPath,
   type SearchState,
 } from './routes';
@@ -197,6 +199,14 @@ test('channelSearchStateOf reads a search without channels: the channel is in th
   });
 });
 
+describe('fromSearchState', () => {
+  test('is a state that fromSearchOf reads back as the same search', () => {
+    const state = fromSearchState({ query: 'python', channels: [], subjects: ['Biology'], sort: 'newest', page: 2 });
+    expect(fromSearchOf(state)).toBe(state.fromSearch);
+    expect(state.fromSearch).toMatch(/^\/search\?/);
+  });
+});
+
 describe('fromSearchOf', () => {
   test('gives the results of Search a link came from', () => {
     expect(fromSearchOf({ fromSearch: '/search?q=python' })).toBe('/search?q=python');
@@ -213,4 +223,8 @@ describe('fromSearchOf', () => {
 
 test('myLibraryPath links to a section of My Library', () => {
   expect(myLibraryPath('shared')).toBe('/my-library/shared');
+});
+
+test('libraryPath links to the page of a library by its name', () => {
+  expect(libraryPath('Odisee Hogeschool')).toBe('/libraries/Odisee%20Hogeschool');
 });

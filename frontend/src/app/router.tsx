@@ -1,10 +1,10 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import { HomePage } from '@/pages/Home';
+import { NotFoundPage } from '@/pages/NotFound';
 import { SearchPage } from '@/pages/Search';
 import { oldRoutePaths, routes } from '@/shared/config/routes';
 import { BrowseRedirect } from './BrowseRedirect';
 import { AppLayout, type LayoutOptions } from './layout/AppLayout';
-import { LegacyPages } from './LegacyPages';
 import { OldRouteRedirect } from './OldRouteRedirect';
 import { RouteError } from './RouteError';
 
@@ -24,7 +24,7 @@ export const pageRoutes: RouteObject[] = [
     children: [
       ...oldRoutePaths.map((path) => ({ path, element: <OldRouteRedirect /> })),
       ...devRoutes,
-      // In the main bundle, so the first page and the results of a search wait for one download less
+      // In the main bundle, so the first page and the results of a search wait for one download less.
       { path: routes.home, Component: HomePage },
       { path: routes.search, Component: SearchPage },
       {
@@ -41,6 +41,10 @@ export const pageRoutes: RouteObject[] = [
         lazy: async () => ({ Component: (await import('@/pages/Resource')).ResourcePage }),
       },
       {
+        path: routes.library,
+        lazy: async () => ({ Component: (await import('@/pages/Library')).LibraryPage }),
+      },
+      {
         path: routes.myLibrary,
         lazy: async () => ({ Component: (await import('@/pages/MyLibrary')).MyLibraryPage }),
       },
@@ -52,7 +56,8 @@ export const pageRoutes: RouteObject[] = [
         path: routes.accessibility,
         lazy: async () => ({ Component: (await import('@/pages/Accessibility')).AccessibilityPage }),
       },
-      { path: '*', element: <LegacyPages /> },
+      // Not lazy: OldRouteRedirect imports NotFoundPage, so it is in the main bundle already
+      { path: '*', Component: NotFoundPage },
     ],
   },
 ];

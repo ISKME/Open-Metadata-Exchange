@@ -2,8 +2,9 @@ import Typography from '@mui/material/Typography';
 import type { ReactNode } from 'react';
 import { channelPath } from '@/shared/config/routes';
 import { ListRow, RowTitle, type CardHeading } from '@/shared/ui';
-import { channelMeta, displayName, type Channel } from '../model/channel';
+import { displayName, type Channel } from '../model/channel';
 import { ChannelLogo } from './ChannelLogo';
+import { ChannelMeta } from './ChannelMeta';
 
 export interface ChannelRowProps {
   channel: Channel;
@@ -19,7 +20,7 @@ export function ChannelRow({ channel, titleAs = 'h2', withLibrary = false, actio
         {displayName(channel)}
       </RowTitle>
       <Typography variant="body2" color="text.secondary">
-        {channelMeta(channel, { withLibrary })}
+        <ChannelMeta channel={channel} withLibrary={withLibrary} />
       </Typography>
     </ListRow>
   );

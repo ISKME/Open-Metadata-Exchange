@@ -3,8 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { ApiError } from '@/api';
-import type * as ChannelModule from '@/entities/channel';
-import { useChannels } from '@/entities/channel';
+import { useChannels } from '@/entities/channel/api/useChannels';
 import { oapen, openstax } from '@/entities/channel/model/fixtures';
 import type * as ResourceModule from '@/entities/resource';
 import { useResources } from '@/entities/resource';
@@ -12,10 +11,7 @@ import { biology, resultOf } from '@/entities/resource/model/fixtures';
 import { AppWrapper } from '@/shared/testing/AppWrapper';
 import { ChannelPage } from './ChannelPage';
 
-vi.mock('@/entities/channel', async (importOriginal) => ({
-  ...(await importOriginal<typeof ChannelModule>()),
-  useChannels: vi.fn(),
-}));
+vi.mock('@/entities/channel/api/useChannels', () => ({ useChannels: vi.fn() }));
 vi.mock('@/entities/resource', async (importOriginal) => ({
   ...(await importOriginal<typeof ResourceModule>()),
   useResources: vi.fn(),
@@ -47,11 +43,19 @@ describe('ChannelPage', () => {
     renderChannel();
 
     expect(screen.getByRole('heading', { level: 1, name: 'OpenStax' })).toBeTruthy();
-    expect(screen.getByText('by OpenStax · 2 resources · updated 1 Dec 2026')).toBeTruthy();
+    expect(screen.getByText('2 resources · updated 1 Dec 2026', { exact: false })).toBeTruthy();
+    const libraryLinks = screen
+      .getAllByRole('link', { name: 'OpenStax' })
+      .filter((link) => !link.closest('nav'))
+      .map((link) => link.getAttribute('href'));
+    expect(libraryLinks).toEqual(['/libraries/OpenStax']);
     expect(screen.getByRole('button', { name: 'Subscribe to OpenStax' })).toBeTruthy();
     const breadcrumb = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
     expect(breadcrumb.getByRole('link', { name: 'Explore' }).getAttribute('href')).toBe('/explore');
-    expect(breadcrumb.getByText('OpenStax').getAttribute('aria-current')).toBe('page');
+    expect(breadcrumb.getByRole('link', { name: 'OpenStax' }).getAttribute('href')).toBe('/libraries/OpenStax');
+    expect(
+      screen.getByRole('navigation', { name: 'Breadcrumb' }).querySelector('[aria-current="page"]')?.textContent,
+    ).toBe('OpenStax');
   });
 
   test('searches the resources of this channel with the search of the URL', () => {
@@ -68,6 +72,7 @@ describe('ChannelPage', () => {
     const resources = within(screen.getByRole('region', { name: 'Resources' }));
     expect(resources.getByRole('heading', { level: 3, name: 'Biology 2e' })).toBeTruthy();
     expect(resources.getByRole('status').textContent).toBe('1 resource for “cells”');
+    expect(screen.getByRole('button', { name: 'Filters (1)', hidden: true })).toBeTruthy();
   });
 
   test('a row leaves out the channel, as every row has the same one', () => {

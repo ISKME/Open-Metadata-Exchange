@@ -69,13 +69,16 @@ describe('AppLayout', () => {
     expect(document.title).toBe('Explore · OME');
   });
 
-  test('marks Home on Search, and on a page opened from its results', async () => {
+  test('marks Home as the section of Search, and the page itself on Home', async () => {
     const router = renderLayout({ embedded: true }, '/search');
-    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBe('true');
 
     await act(() => router.navigate('/explore', { state: { fromSearch: '/search?q=python' } }));
+    expect(screen.getByRole('link', { name: 'Explore' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBeNull();
+
+    await act(() => router.navigate('/'));
     expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBe('page');
-    expect(screen.getByRole('link', { name: 'Explore' }).getAttribute('aria-current')).toBeNull();
   });
 
   test('the skip link is the first stop and moves focus to main', async () => {

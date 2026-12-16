@@ -25,15 +25,11 @@ export function AccessibilityPage() {
           <li>Animations stop when your device asks for less motion.</li>
         </Typography>
       </Stack>
-      {/* Remove a page from this list once it is rebuilt */}
       <Stack component="section" spacing={3} aria-labelledby="a11y-known">
         <Typography variant="h2" id="a11y-known">
           Known problems
         </Typography>
-        <Typography>
-          The library page still comes from the earlier frontend. Until it is rebuilt, some of its controls do not work
-          with a keyboard or a screen reader, it has no main heading, and it does not fit a narrow screen.
-        </Typography>
+        <Typography>There are no known problems.</Typography>
       </Stack>
       <Stack component="section" spacing={3} aria-labelledby="a11y-report">
         <Typography variant="h2" id="a11y-report">

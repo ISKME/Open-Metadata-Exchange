@@ -11,7 +11,7 @@ const SKELETON_HEIGHT = 128;
 export interface EntityHeaderProps {
   kind: string;
   title: string;
-  meta: string;
+  meta: ReactNode;
   tile: ReactNode;
   action?: ReactNode;
 }

@@ -4,8 +4,8 @@ import { vi } from 'vitest';
 import { ThemeWrapper } from '@/shared/testing/ThemeWrapper';
 import { createAppRoutes } from './router';
 
-vi.mock('@legacy', () => ({
-  default: () => {
+vi.mock('@/pages/NotFound', () => ({
+  NotFoundPage: () => {
     throw new Error('render failed');
   },
 }));

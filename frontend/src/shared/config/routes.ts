@@ -27,6 +27,10 @@ export function myLibraryPath(section: LibrarySection): string {
   return generatePath(routes.myLibrarySection, { section });
 }
 
+export function libraryPath(name: string): string {
+  return generatePath(routes.library, { name });
+}
+
 export interface SearchState {
   query: string;
   channels: string[];
@@ -92,6 +96,11 @@ export interface FromSearch {
   fromSearch: string;
 }
 
+export function fromSearchState(search: SearchState): FromSearch {
+  return { fromSearch: searchPath(search) };
+}
+
+// History state is untyped and survives a reload, so only a path into Search is used as the way back
 export function fromSearchOf(state: unknown): string | null {
   if (typeof state !== 'object' || state === null || !('fromSearch' in state)) return null;
   const { fromSearch } = state;
@@ -155,7 +164,7 @@ export const oldRoutes: readonly OldRoute[] = [
   {
     prefix: 'microsite',
     pattern: /^\/microsite\/([^/]+)\/?$/,
-    toNewPath: ([name = '']) => generatePath(routes.library, { name }),
+    toNewPath: ([name = '']) => libraryPath(name),
   },
   {
     prefix: 'site-collections',

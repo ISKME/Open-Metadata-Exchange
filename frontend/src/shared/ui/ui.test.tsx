@@ -17,6 +17,7 @@ import {
   Pagination,
   SearchField,
   SelectField,
+  TabLinks,
   withValue,
 } from '.';
 
@@ -256,5 +257,31 @@ describe('EntityHeader', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'OpenStax' })).toBeTruthy();
     expect(screen.getByText('Channel')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Do' })).toBeTruthy();
+  });
+});
+
+describe('TabLinks', () => {
+  const links = [
+    { key: 'home', label: 'Home', to: '/' },
+    { key: 'explore', label: 'Explore', to: '/explore' },
+  ] as const;
+
+  test('marks the active tab as the page, without a current path', () => {
+    renderWithTheme(
+      <MemoryRouter>
+        <TabLinks label="Main" links={links} active="explore" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Explore' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBeNull();
+  });
+
+  test('marks the active tab as the section when the current path is another page', () => {
+    renderWithTheme(
+      <MemoryRouter>
+        <TabLinks label="Main" links={links} active="explore" currentPath="/channels/ome.openstax" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Explore' }).getAttribute('aria-current')).toBe('true');
   });
 });

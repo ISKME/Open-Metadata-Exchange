@@ -4,10 +4,19 @@ import { visuallyHidden } from '@mui/utils';
 import { useEffect, useId } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { loadErrorMessage } from '@/api';
-import { displayName, resourceCount, useChannels, useNodeLibrary, type NodeLibrary } from '@/entities/channel';
+import {
+  displayName,
+  hasLibrary,
+  resourceCount,
+  useChannels,
+  useNodeLibrary,
+  type Channel,
+  type NodeLibrary,
+} from '@/entities/channel';
 import { useResources } from '@/entities/resource';
 import {
   channelPath,
+  libraryPath,
   LIBRARY_SECTIONS,
   MY_LIBRARY_START,
   myLibraryPath,
@@ -55,15 +64,17 @@ function SharedSection({ library }: { library: NodeLibrary }) {
   const searched = result.channels.find(({ slug }) => slug === library.channel);
   if (!searched) return <MissingChannel library={library} />;
   const channelName = displayName(searched);
+  const nodeChannel = channels?.find(({ slug }) => slug === library.channel);
   if (result.resources.length === 0) {
     return (
       <EmptyState
         title="Your library shares nothing yet"
         message={`What ${library.name} publishes in ${channelName} shows here.`}
+        action={libraryPageLink(nodeChannel)}
       />
     );
   }
-  const total = channels?.find(({ slug }) => slug === library.channel)?.numCollections;
+  const total = nodeChannel?.numCollections;
   return (
     <Stack spacing={4}>
       {total !== undefined && (
@@ -73,8 +84,14 @@ function SharedSection({ library }: { library: NodeLibrary }) {
       )}
       <ResourceList result={result} titleAs="h3" withChannel={false} withSave={false} />
       <AppLink to={channelPath(library.channel)}>See every resource in {channelName}</AppLink>
+      {libraryPageLink(nodeChannel)}
     </Stack>
   );
+}
+
+function libraryPageLink(channel: Channel | undefined) {
+  if (!channel || !hasLibrary(channel)) return undefined;
+  return <AppLink to={libraryPath(channel.library)}>See the library page of {channel.library}</AppLink>;
 }
 
 function MissingChannel({ library }: { library: NodeLibrary }) {
