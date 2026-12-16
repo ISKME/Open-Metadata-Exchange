@@ -2,9 +2,7 @@
 import { Navigate, RouteObject } from 'react-router';
 import { routes } from '@/shared/config/routes';
 import { NotFoundPage } from 'pages/NotFoundPage';
-import { Home } from 'pages/Home';
 import { Library } from 'pages/Library';
-import { SearchResources } from 'pages/SearchResources';
 import { MicrositeCollections } from 'pages/MicrositeCollections';
 import { SharedPreferences } from 'widgets/SharedPreferences';
 import { SubscribedPreferences } from 'widgets/SubscribedPreferences';
@@ -18,9 +16,7 @@ import { SharedContent } from '../../../widgets/SharedContent';
 import { LibraryContent } from '../../../widgets/LibraryContent';
 
 export enum AppRoutes {
-  HOME = 'home',
   LIBRARY = 'library',
-  SEARCH = 'search',
   DETAILS = 'details',
   MICROSITE = 'microsite',
   ASSET = 'asset',
@@ -28,9 +24,7 @@ export enum AppRoutes {
 }
 
 export const RoutePath: Record<AppRoutes, string> = {
-  [AppRoutes.HOME]: routes.home,
   [AppRoutes.LIBRARY]: `${routes.myLibrary}/*`,
-  [AppRoutes.SEARCH]: routes.search,
   [AppRoutes.DETAILS]: routes.channelPage,
   [AppRoutes.MICROSITE]: routes.library,
   [AppRoutes.ASSET]: routes.resource,
@@ -38,14 +32,6 @@ export const RoutePath: Record<AppRoutes, string> = {
 };
 
 export const routeConfig: Record<AppRoutes, RouteObject> = {
-  [AppRoutes.HOME]: {
-    path: RoutePath.home,
-    element: (
-      <IMLSThemeProvider>
-        <Home />
-      </IMLSThemeProvider>
-    ),
-  },
   [AppRoutes.LIBRARY]: {
     path: RoutePath.library,
     element: (
@@ -92,14 +78,6 @@ export const routeConfig: Record<AppRoutes, RouteObject> = {
         element: <SharedUpdates />,
       },
     ],
-  },
-  [AppRoutes.SEARCH]: {
-    path: RoutePath.search,
-    element: (
-      <IMLSThemeProvider>
-        <SearchResources />
-      </IMLSThemeProvider>
-    ),
   },
   [AppRoutes.DETAILS]: {
     path: RoutePath.details,

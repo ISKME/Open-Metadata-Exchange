@@ -6,7 +6,12 @@ from operator import attrgetter
 from pydantic import ValidationError
 
 from server.get_ome_plugins import get_ome_plugins
-from server.ome_node import ChannelNotFoundError, channel_summary, get_last_n_posts
+from server.ome_node import (
+    ChannelNotFoundError,
+    channel_summary,
+    get_all_posts,
+    get_last_n_posts,
+)
 from server.ome_node import channels as channels_on_inn
 from server.ome_node import plugin as site_plugin
 from server.plugins.ome_plugin import EducationResource, OMEPlugin
@@ -439,6 +444,85 @@ def get_channel_resources(
             email=plugin.librarian_contact, isAuthenticated=True, name=""
         ),
         clientInfo=ClientInfo(name=plugin.site_name, slug=tenant_slug),
+    )
+
+
+DEFAULT_PER_PAGE = 30
+
+
+def dated(posts: Iterable[Post], channel: str) -> list[Post]:
+    with_date = []
+    for post in posts:
+        if post.date:
+            with_date.append(post)
+        else:
+            print(f"Skipping card {post.id} of {channel}: it has no date", flush=True)
+    return with_date
+
+
+def matches(post: Post, words: list[str]) -> bool:
+    text = f"{post.subject} {post.body}".casefold()
+    return all(word in text for word in words)
+
+
+def search_resources(
+    query: str, selected_channels: list[str], per_page: int = DEFAULT_PER_PAGE
+) -> ChannelResourcesResponse:
+    plugin = site_plugin
+    words = query.casefold().split()
+    found: dict[str, list[Post]] = {}
+    counts: dict[str, int] = {}
+    logos: dict[str, str] = {}
+    channel_filter = []
+    for slug, description, channel_plugin in get_channels_on_this_node():
+        logos[slug] = channel_plugin.logo
+        if words:
+            every_card = dated(get_all_posts(slug), slug)
+            found[slug] = [post for post in every_card if matches(post, words)]
+            counts[slug] = len(found[slug])
+        else:
+            found[slug] = dated(get_last_n_posts(slug, per_page), slug)
+            counts[slug] = channel_summary(slug).estimated_total_articles
+        channel_filter.append(
+            FilterItem(
+                name=description,
+                slug=slug,
+                isSelected=slug in selected_channels,
+                numResources=counts[slug],
+                level=0,
+                icons=[channel_plugin.logo],
+            )
+        )
+    shown_channels = [
+        slug for slug in found if not selected_channels or slug in selected_channels
+    ]
+    shown = [post for slug in shown_channels for post in found[slug]]
+    total = sum(counts[slug] for slug in shown_channels)
+    newest_first = sorted(shown, key=attrgetter("date"), reverse=True)
+    items = [post_to_details(post) for post in newest_first[:per_page]]
+    for item in items:
+        item.thumbnail = logos.get(item.channel)
+    return ChannelResourcesResponse(
+        resources=CollectionDetails(
+            items=items,
+            filters=[Filter(name="Channel", keyword="channel", items=channel_filter)],
+            sortBy="timestamp",
+            sortByOptions=[],
+            pagination=PaginationOptions(
+                count=total,
+                numPages=max(1, math.ceil(total / per_page)),
+                page=1,
+                perPage=per_page,
+                perPageOptions=[per_page],
+            ),
+        ),
+        response=ResponseCode(code=200, message="Successful operation"),
+        userInfo=UserInfo(
+            email=plugin.librarian_contact, isAuthenticated=True, name=""
+        ),
+        clientInfo=ClientInfo(
+            name=plugin.site_name, slug=next(iter(plugin.newsgroups.keys()), "")
+        ),
     )
 
 

@@ -4,14 +4,20 @@ import { desktopRecording, expect, expectNoHorizontalScroll, test } from './fixt
 
 const WIDTHS = [320, 768, 1024];
 const LEGACY_PAGES = [
-  '/',
-  '/search',
   '/collection-details/ome.openstax/1/resources',
   '/channels/ome.openstax/resources/1',
   '/libraries/odisee',
   '/my-library',
 ] as const satisfies readonly `/${string}`[];
 const EXPLORE_API = '**/api/imls/v2/explore-oer-exchange/';
+const RESOURCES_API = '**/api/imls/v2/resources/?*';
+const NO_RESOURCES = {
+  resources: {
+    items: [],
+    filters: [{ name: 'Channel', keyword: 'channel', items: [] }],
+    pagination: { count: 0, numPages: 1, page: 1, perPage: 30, perPageOptions: [30] },
+  },
+};
 
 interface RebuiltPage {
   name: string;
@@ -21,6 +27,38 @@ interface RebuiltPage {
 }
 
 const REBUILT_PAGES: RebuiltPage[] = [
+  {
+    name: 'Home with resources and channels',
+    path: '/',
+    prepare: (page) => page.routeFromHAR(desktopRecording('home-shows-the-newest-resources-and-the-channels'), { url: '**/api/**' }),
+    ready: (page) => page.getByRole('region', { name: 'Channels' }).getByRole('article').first(),
+  },
+  { name: 'Home while loading', path: '/', ready: (page) => page.getByText('Loading the newest resources…') },
+  {
+    name: 'Home when the node fails',
+    path: '/',
+    prepare: (page) => page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} })),
+    ready: (page) => page.getByRole('alert').filter({ hasText: 'The newest resources could not be loaded' }),
+  },
+  {
+    name: 'Search with results',
+    path: '/search?q=biology',
+    prepare: (page) => page.routeFromHAR(desktopRecording('search-shows-the-results-for-the-query-of-the-url'), { url: RESOURCES_API }),
+    ready: (page) => page.getByRole('main').getByRole('article').first(),
+  },
+  { name: 'Search while searching', path: '/search?q=biology', ready: (page) => page.getByRole('status').filter({ hasText: 'Searching…' }) },
+  {
+    name: 'Search without results',
+    path: '/search?q=nothing',
+    prepare: (page) => page.route(RESOURCES_API, (route) => route.fulfill({ json: NO_RESOURCES })),
+    ready: (page) => page.getByText('No resources found'),
+  },
+  {
+    name: 'Search when the node fails',
+    path: '/search?q=biology',
+    prepare: (page) => page.route(RESOURCES_API, (route) => route.fulfill({ status: 404, json: {} })),
+    ready: (page) => page.getByRole('alert').filter({ hasText: 'The search could not be done' }),
+  },
   {
     name: 'Explore with channels',
     path: '/explore',

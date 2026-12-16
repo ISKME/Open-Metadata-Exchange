@@ -3,8 +3,7 @@
 Playwright tests for today's user flow: every kept page loads, its links and buttons lead to the
 same pages, and search and Save to my library keep working. The flow
 tests run on a desktop and on a phone (Pixel 7). One test per page attaches a full-page screenshot
-to the report and fails when the page scrolls sideways (on a phone the old Search page is let
-through until #346). A test also fails on an
+to the report and fails when the page scrolls sideways. A test also fails on an
 uncaught error in the page, except in the tests where `allowPageErrors` is set: their page is
 broken today, gets an empty API answer, or cannot load its code.
 The new frontend has to keep them passing. CI runs them on every pull request
@@ -26,8 +25,10 @@ the error screen. Add a rebuilt page and its states to `REBUILT_PAGES`.
 
 `npm run lighthouse` measures the rebuilt pages in `lighthouserc.cjs` against the budget of the
 proposal: LCP under 2.5 s, CLS under 0.1, and total blocking time under 200 ms in place of INP.
-It needs `npm run build:prod` first, and answers the API from a desktop recording
-(`E2E_RECORDING`). The reports go to `lighthouse/`. Add a rebuilt page to its `url` list.
+It needs `npm run build:prod` first, and answers the API from the desktop recordings in its
+`RECORDINGS` (`E2E_RECORDING` takes several files, separated by commas). `serve.mjs` compresses
+the build as the nginx of a node does. The reports go to `lighthouse/`. Add a rebuilt page to its
+`url` list, and the recording of its data to `RECORDINGS`.
 
 `dspace.spec.ts` checks OME in the real DSpace UI of the dev stack, with real data. It only runs
 with `E2E_DSPACE_URL=http://localhost:4001 npx playwright test --project=dspace`.
@@ -36,8 +37,9 @@ Apart from `dspace.spec.ts`, the tests do not need a node. Each test plays back 
 from a local node with the cards of `seed_cards.py`. Requests to other sites are blocked. Tests
 with `playRecordedApi: false` (Old links, Error screen, Layout, Styles of the old pages, the
 error tests of `cms.spec.ts` and `node.spec.ts`) answer the API themselves and need no recording.
-`quality.spec.ts` and `npm run lighthouse` play the desktop recording of "Explore lists every
-channel of the node", so record it again when the Explore answer changes.
+`quality.spec.ts` and `npm run lighthouse` play the desktop recordings of "Explore lists every
+channel of the node", "Home shows the newest resources and the channels" and "Search shows the
+results for the query of the URL", so record them again when their answers change.
 
 Layout checks the skip link, the page titles and where focus goes. Styles of the old pages checks
 that their CSS stays inside `.ome-legacy` and never reaches the page around the app. The old pages

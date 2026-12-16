@@ -8,6 +8,7 @@ Host header it received.
 Skipped when Docker is not installed.
 """
 
+import gzip
 import json
 import re
 import shutil
@@ -41,6 +42,7 @@ class Echo(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 http.server.ThreadingHTTPServer(("", 8000), Echo).serve_forever()
 """
+APP_BUNDLE = "export const app = 'OME';\n" * 20
 PING_API = "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/')"
 
 # Paths that FastAPI serves, and that the website must pass on to it.
@@ -86,6 +88,8 @@ def site(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     root = tmp_path_factory.mktemp("html")
     (root / "imls").mkdir()
     (root / "imls" / "index.html").write_text("<html>OME frontend</html>\n")
+    (root / "imls" / "assets").mkdir()
+    (root / "imls" / "assets" / "app.js").write_text(APP_BUNDLE)
     shutil.copy(START_PAGE, root / "index.html")
     # pytest makes its folders for the owner only; nginx workers run as another user.
     for path in (
@@ -93,6 +97,8 @@ def site(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
         root / "imls",
         root / "index.html",
         root / "imls" / "index.html",
+        root / "imls" / "assets",
+        root / "imls" / "assets" / "app.js",
     ):
         path.chmod(0o755)
 
@@ -204,6 +210,15 @@ def test_frontend_page_is_served(site: str) -> None:
     status, body = get(f"{site}/imls/")
     assert status == 200
     assert "OME frontend" in body
+
+
+def test_the_app_bundle_is_compressed(site: str) -> None:
+    request = urllib.request.Request(  # noqa: S310 - local URL
+        f"{site}/imls/assets/app.js", headers={"Accept-Encoding": "gzip"}
+    )
+    with urllib.request.urlopen(request, timeout=5) as response:  # noqa: S310
+        assert response.headers["Content-Encoding"] == "gzip"
+        assert gzip.decompress(response.read()).decode() == APP_BUNDLE
 
 
 def test_start_page_has_no_fixed_host() -> None:

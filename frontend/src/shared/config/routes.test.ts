@@ -6,6 +6,7 @@ import {
   oldRoutePaths,
   resourcePathFromDetailUrl,
   searchPath,
+  searchStateOf,
 } from './routes';
 
 describe('newPathForOldRoute', () => {
@@ -98,8 +99,36 @@ describe('oldRoutes', () => {
 });
 
 describe('searchPath', () => {
-  test('puts the query in f.search, encoded', () => {
-    expect(searchPath('cell biology & more')).toBe('/search?f.search=cell+biology+%26+more');
+  test.each([
+    [{}, '/search'],
+    [{ query: 'cell biology & more' }, '/search?q=cell+biology+%26+more'],
+    [
+      { query: 'python', channels: ['ome.openstax', 'ome.odisee'] },
+      '/search?q=python&channel=ome.openstax&channel=ome.odisee',
+    ],
+    [{ channels: ['ome.openstax'] }, '/search?channel=ome.openstax'],
+  ])('%o gives %s', (state, path) => {
+    expect(searchPath(state)).toBe(path);
+  });
+});
+
+describe('searchStateOf', () => {
+  test.each([
+    ['', { query: '', channels: [] }],
+    [
+      '?q=python&channel=ome.openstax&channel=ome.odisee',
+      { query: 'python', channels: ['ome.openstax', 'ome.odisee'] },
+    ],
+    ['?f.search=biology', { query: 'biology', channels: [] }],
+    ['?q=new&f.search=old', { query: 'new', channels: [] }],
+    ['?channel=ome.openstax&channel=ome.openstax', { query: '', channels: ['ome.openstax'] }],
+  ])('%s gives %o', (search, state) => {
+    expect(searchStateOf(search)).toEqual(state);
+  });
+
+  test('reads back what searchPath writes', () => {
+    const state = { query: 'cell biology & more', channels: ['ome.openstax'] };
+    expect(searchStateOf(new URL(searchPath(state), 'http://x').search)).toEqual(state);
   });
 });
 
@@ -107,9 +136,9 @@ describe('browseRedirectPath', () => {
   test.each([
     ['', '/explore'],
     ['?tenant=ome.odisee', '/collection-details/ome.odisee/0/resources'],
-    ['?tenant=ome.odisee&f.search=biology', '/search?f.search=biology'],
+    ['?tenant=ome.odisee&f.search=biology', '/search?q=biology&channel=ome.odisee'],
     ['?f.search=', '/explore'],
-    ['?f.search=biology', '/search?f.search=biology'],
+    ['?f.search=biology', '/search?q=biology'],
   ])('Browse with "%s" goes to %s', (search, path) => {
     expect(browseRedirectPath(search)).toBe(path);
   });

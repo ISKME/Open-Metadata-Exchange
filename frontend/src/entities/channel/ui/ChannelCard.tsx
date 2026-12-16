@@ -1,11 +1,16 @@
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { channelPath } from '@/shared/config/routes';
-import { AppLink, Card } from '@/shared/ui';
+import { AppLink, Card, type CardHeading } from '@/shared/ui';
 import { displayName, resourceCount, type Channel } from '../model/channel';
 import { ChannelLogo } from './ChannelLogo';
 
-export function ChannelCard({ channel }: { channel: Channel }) {
+export interface ChannelCardProps {
+  channel: Channel;
+  titleAs?: CardHeading;
+}
+
+export function ChannelCard({ channel, titleAs = 'h2' }: ChannelCardProps) {
   return (
     <Card
       component="article"
@@ -20,7 +25,7 @@ export function ChannelCard({ channel }: { channel: Channel }) {
     >
       <ChannelLogo channel={channel} />
       <Stack spacing={1} sx={{ minInlineSize: 0 }}>
-        <Typography variant="h3" component="h2" sx={{ overflowWrap: 'anywhere' }}>
+        <Typography variant="h3" component={titleAs} sx={{ overflowWrap: 'anywhere' }}>
           <AppLink
             to={channelPath(channel.slug)}
             sx={{ '&::after': { content: '""', position: 'absolute', inset: 0 } }}

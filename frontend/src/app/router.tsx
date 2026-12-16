@@ -1,4 +1,6 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
+import { HomePage } from '@/pages/Home';
+import { SearchPage } from '@/pages/Search';
 import { oldRoutePaths, routes } from '@/shared/config/routes';
 import { BrowseRedirect } from './BrowseRedirect';
 import { AppLayout, type LayoutOptions } from './layout/AppLayout';
@@ -22,6 +24,9 @@ export const pageRoutes: RouteObject[] = [
     children: [
       ...oldRoutePaths.map((path) => ({ path, element: <OldRouteRedirect /> })),
       ...devRoutes,
+      // In the main bundle, so the first page and the results of a search wait for one download less
+      { path: routes.home, Component: HomePage },
+      { path: routes.search, Component: SearchPage },
       {
         path: routes.explore,
         lazy: async () => ({ Component: (await import('@/pages/Explore')).ExplorePage }),

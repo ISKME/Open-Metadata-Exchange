@@ -227,7 +227,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Resources */
+        /**
+         * Get Resources
+         * @description The cards of one channel with tenant, or else a search over every channel.
+         *
+         *     The search takes a query in f.search and any number of channels in channel.
+         */
         get: operations["get_resources_api_imls_v2_resources__get"];
         put?: never;
         post?: never;
@@ -1164,8 +1169,11 @@ export interface operations {
     };
     get_resources_api_imls_v2_resources__get: {
         parameters: {
-            query: {
-                tenant: string;
+            query?: {
+                tenant?: string | null;
+                "f.search"?: string;
+                channel?: string[] | null;
+                per_page?: number;
             };
             header?: never;
             path?: never;

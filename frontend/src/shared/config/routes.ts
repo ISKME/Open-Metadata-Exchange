@@ -20,15 +20,34 @@ export function channelPath(slug: string): string {
   return generatePath(routes.channelPage, { name: slug, id: CHANNEL_ID });
 }
 
-export function searchPath(query: string): string {
-  return `${routes.search}?${new URLSearchParams({ 'f.search': query })}`;
+export interface SearchState {
+  query: string;
+  channels: string[];
+}
+
+const QUERY = 'q';
+const OLD_QUERY = 'f.search';
+const CHANNEL = 'channel';
+
+export function searchPath({ query = '', channels = [] }: Partial<SearchState> = {}): string {
+  const params = new URLSearchParams();
+  if (query) params.set(QUERY, query);
+  channels.forEach((channel) => params.append(CHANNEL, channel));
+  const search = params.toString();
+  return search ? `${routes.search}?${search}` : routes.search;
+}
+
+export function searchStateOf(search: string): SearchState {
+  const params = new URLSearchParams(search);
+  const channels = [...new Set(params.getAll(CHANNEL))];
+  return { query: params.get(QUERY) ?? params.get(OLD_QUERY) ?? '', channels };
 }
 
 export function browseRedirectPath(search: string): string {
   const params = new URLSearchParams(search);
-  const query = params.get('f.search');
-  if (query) return searchPath(query);
+  const query = params.get(OLD_QUERY);
   const tenant = params.get('tenant');
+  if (query) return searchPath({ query, channels: tenant ? [tenant] : [] });
   if (tenant) return channelPath(tenant);
   return routes.explore;
 }

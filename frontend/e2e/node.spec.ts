@@ -28,7 +28,7 @@ test('the menu stays under /imls', async ({ page }) => {
 
 test('the links of Learn about OME stay under /imls', async ({ page }) => {
   await page.goto('/imls');
-  await page.getByRole('link', { name: 'Discover OER collections', exact: true }).click();
+  await page.getByRole('link', { name: 'Discover channels', exact: true }).click();
   await expect(page).toHaveURL('/imls/explore');
 });
 
@@ -40,6 +40,6 @@ test('an old link moves to its new route under /imls', async ({ page }) => {
 
 test('when the old pages cannot be loaded, the error screen links to Home under /imls', async ({ page }) => {
   await page.route('**/imls/assets/LegacyApp-*.js', (route) => route.abort());
-  await page.goto('/imls/search');
+  await page.goto('/imls/my-library');
   await expect(page.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/imls');
 });

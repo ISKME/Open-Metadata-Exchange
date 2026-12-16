@@ -37,6 +37,11 @@ def test_an_article_keeps_its_own_date() -> None:
     assert post.date == datetime(2026, 11, 21, 19, tzinfo=UTC)
 
 
+def test_a_date_without_a_time_zone_is_in_utc() -> None:
+    post = ome_node.from_post(an_article({"Date": "Wed, 01 Jan 2020 10:00:00"}))
+    assert post.date == datetime(2020, 1, 1, 10, tzinfo=UTC)
+
+
 def test_an_article_with_a_latin_1_header_the_node_does_not_use_is_read() -> None:
     organization = b"Universit\xe9".decode("utf-8", "surrogateescape")
     post = ome_node.from_post(

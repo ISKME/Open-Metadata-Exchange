@@ -33,44 +33,47 @@ test.describe('Navigation', () => {
   });
 });
 
+async function expectHomeLoaded(page: Page): Promise<void> {
+  await expect(page.getByRole('region', { name: 'New resources' }).getByRole('article')).toHaveCount(3);
+  await expect(page.getByRole('region', { name: 'Channels' }).getByRole('article')).toHaveCount(3);
+}
+
 test.describe('Home', () => {
-  test('shows the newest cards', async ({ page }, testInfo) => {
+  test('shows the newest resources and the channels', async ({ page }, testInfo) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'OME' })).toBeVisible();
-    const cards = page.getByRole('main').getByRole('link').filter({ has: page.getByRole('heading', { level: 3 }) });
-    await expect(cards).toHaveCount(3);
+    await expect(page.getByRole('heading', { level: 1, name: 'What’s new in OME' })).toBeVisible();
+    await expectHomeLoaded(page);
+    const newResources = page.getByRole('region', { name: 'New resources' });
+    await expect(newResources.getByRole('heading', { level: 3 }).first()).toHaveText('Accessible web design: a checklist');
     await attachScreenshot(page, testInfo);
   });
 
-  test('a card opens its channel page', async ({ page }) => {
+  test('a resource opens its resource page', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', { name: /Accessible web design/ }).click();
-    await expect(page).toHaveURL('/collection-details/ome.odisee/2/resources');
+    await expectHomeLoaded(page);
+    await page.getByRole('link', { name: 'Accessible web design: a checklist' }).click();
+    await expect(page).toHaveURL('/channels/ome.odisee/resources/2');
   });
 
-  test.describe(() => {
-    test.use({ allowPageErrors: true });
-
-    test('the search opens Search with the query', async ({ page }) => {
-      await page.goto('/');
-      await page.getByRole('textbox', { name: 'Search collections' }).fill('biology');
-      await page.getByRole('button', { name: 'Search', exact: true }).click();
-      await expect(page).toHaveURL(/\/search\?f\.search=biology$/);
-    });
-  });
-
-  test('View all opens Explore', async ({ page }) => {
+  test('the search opens Search with the query', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'View all the collections in OME' }).click();
-    await expect(page).toHaveURL(/\/explore$/);
+    await expectHomeLoaded(page);
+    await page.getByRole('searchbox', { name: 'Search resources on OME' }).fill('biology');
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await expect(page).toHaveURL('/search?q=biology');
+    await expect(page.getByRole('status')).toHaveText('1 resource for “biology”');
   });
 
-  test('the links of Learn About lead to the same pages', async ({ page }) => {
+  test('the links lead to the pages of each task', async ({ page }) => {
     await page.goto('/');
     const links = {
+      'All new resources': '/search',
+      'Explore all channels': '/explore',
       'Manage shared OER': '/my-library/shared-collections',
       'Search for OER': '/search',
-      'Discover OER collections': '/channels',
+      'Discover channels': '/explore',
+      'Subscribed channels': '/my-library/subscribed-updates',
+      Preferences: '/my-library/subscribed-preferences',
     };
     await Promise.all(Object.entries(links).map(
       ([name, href]) => expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('href', href),
@@ -104,13 +107,9 @@ test.describe('Old Browse URLs', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Explore channels' })).toBeVisible();
   });
 
-  test.describe(() => {
-    test.use({ allowPageErrors: true });
-
-    test('/channels with a query opens Search', async ({ page }) => {
-      await page.goto('/channels?f.search=biology');
-      await expect(page).toHaveURL(/\/search\?f\.search=biology$/);
-    });
+  test('/channels with a query opens Search', async ({ page }) => {
+    await page.goto('/channels?f.search=biology');
+    await expect(page).toHaveURL('/search?q=biology');
   });
 });
 
@@ -162,13 +161,38 @@ test.describe('Resource', () => {
 });
 
 test.describe('Search', () => {
-  test.use({ allowPageErrors: true });
-  test('opens from a URL and searches for its query', async ({ page }, testInfo) => {
-    const search = page.waitForRequest((request) => request.url().includes('/api/imls/v2/resources/?f.search=biology'));
-    await page.goto('/search?f.search=biology');
-    await search;
+  test('shows the results for the query of the URL', async ({ page }, testInfo) => {
+    await page.goto('/search?q=biology');
     await expect(page.getByRole('heading', { level: 1, name: 'Search' })).toBeVisible();
-    await attachScreenshot(page, testInfo, { allowSidewaysScroll: testInfo.project.name === 'phone' });
+    await expect(page.getByRole('status')).toHaveText('1 resource for “biology”');
+    await expect(page.getByRole('link', { name: 'Biology 2e', exact: true })).toHaveAttribute('href', BIOLOGY_RESOURCE);
+    await attachScreenshot(page, testInfo);
+  });
+
+  test('a channel narrows the results and Clear filters shows them all again', async ({ page }, testInfo) => {
+    await page.goto('/search');
+    await expect(page.getByRole('status')).toHaveText('6 resources');
+    const openstax = page.getByRole('checkbox', { name: 'Metadata from OpenStax open textbooks (2)' });
+    const filters = page.getByRole('button', { name: 'Filters' });
+    if (testInfo.project.name === 'phone') {
+      await expect(openstax).toBeHidden();
+      await filters.click();
+    } else {
+      await expect(filters).toBeHidden();
+    }
+    // Not check(): it looks at the box right after the click, before the navigation that ticks it
+    await openstax.click();
+    await expect(openstax).toBeChecked();
+    await expect(page).toHaveURL('/search?channel=ome.openstax');
+    await expect(page.getByRole('status')).toHaveText('2 resources');
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(page).toHaveURL('/search');
+    await expect(page.getByRole('status')).toHaveText('6 resources');
+  });
+
+  test('an old f.search link searches for its query', async ({ page }) => {
+    await page.goto('/search?f.search=biology');
+    await expect(page.getByRole('status')).toHaveText('1 resource for “biology”');
   });
 });
 
@@ -203,7 +227,7 @@ test.describe('Old links', () => {
     '/imls': '/',
     '/imls/explore-oer-exchange': '/explore',
     '/imls/browse': '/explore',
-    '/imls/browse/?f.search=biology': '/search?f.search=biology',
+    '/imls/browse/?f.search=biology': '/search?q=biology',
     '/imls/collection-details/ome.openstax/1/resources': OPENSTAX_CHANNEL,
     '/imls/search?f.search=biology': '/search?f.search=biology',
     '/imls/asset/ome.openstax/materials/1': BIOLOGY_RESOURCE,
@@ -215,10 +239,7 @@ test.describe('Old links', () => {
     test(`${oldPath} moves to ${newPath}`, async ({ page }) => {
       await page.route('**/api/**', (route) => route.fulfill({ json: {} }));
       await page.goto(oldPath);
-      // Pinned on the path and the query it carried: Home adds an empty f.search after it loads.
-      const expected = new URL(newPath, page.url());
-      await expect(page).toHaveURL((url) => url.pathname === expected.pathname
-        && [...expected.searchParams].every(([key, value]) => url.searchParams.get(key) === value));
+      await expect(page).toHaveURL(newPath);
       await expectNoPageNotFound(page);
     });
   });
@@ -234,7 +255,7 @@ test.describe('Error screen', () => {
 
   test('when the old pages cannot be loaded, it offers a retry and a way home', async ({ page }) => {
     await page.route('**/assets/LegacyApp-*.js', (route) => route.abort());
-    await page.goto('/search');
+    await page.goto('/my-library/shared-collections');
     const alert = page.getByRole('alert');
     await expect(alert).toContainText('could not be shown');
     await expect(alert.getByRole('button', { name: 'Try again' })).toBeVisible();
@@ -262,7 +283,7 @@ test.describe('Layout', () => {
   test('after a link, the title names the page and focus is on its heading', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveTitle('Home · OME');
-    await expect(page.locator('.ome-legacy')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'What’s new in OME' })).toBeVisible();
     await page.getByRole('contentinfo').getByRole('link', { name: 'Accessibility statement' }).click();
     await expect(page).toHaveTitle('Accessibility statement · OME');
     await expect(page.getByRole('heading', { level: 1, name: 'Accessibility statement' })).toBeFocused();
@@ -278,7 +299,7 @@ test.describe('Styles of the old pages', () => {
 
   test('stay inside their root and never reach the rest of the page', async ({ page }) => {
     await page.route('**/api/**', (route) => route.fulfill({ json: {} }));
-    await page.goto('/');
+    await page.goto('/my-library/shared-collections');
     await expect(page.locator('.ome-legacy')).toBeVisible();
     // Values the old styles would leak: 36px (h3 in SharedPreferences), 4px and 0px (reset.scss
     // on * and p), ABeeZee and --text-color (variables/global.scss)

@@ -13,7 +13,7 @@ vi.mock('@legacy', () => ({
 describe('RouteError on the routes of the app', () => {
   test('a page that throws shows an error with a retry and a way home inside the layout, and logs it', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const router = createMemoryRouter(createAppRoutes({ embedded: true }), { initialEntries: ['/search'] });
+    const router = createMemoryRouter(createAppRoutes({ embedded: true }), { initialEntries: ['/my-library'] });
     render(<RouterProvider router={router} />, { wrapper: ThemeWrapper });
 
     expect(await screen.findByRole('heading', { level: 1, name: 'This page could not be shown' })).toBeTruthy();

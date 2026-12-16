@@ -140,13 +140,9 @@ export async function expectNoHorizontalScroll(page: Page): Promise<void> {
   expect(width.page, 'Page wider than the window').toBeLessThanOrEqual(width.window);
 }
 
-export async function attachScreenshot(
-  page: Page,
-  testInfo: TestInfo,
-  { allowSidewaysScroll = false }: { allowSidewaysScroll?: boolean } = {},
-): Promise<void> {
+export async function attachScreenshot(page: Page, testInfo: TestInfo): Promise<void> {
   await waitForApiAnswers(page);
-  if (!allowSidewaysScroll) await expectNoHorizontalScroll(page);
+  await expectNoHorizontalScroll(page);
   await testInfo.attach(`${testInfo.project.name} screenshot`, {
     body: await page.screenshot({ fullPage: true }),
     contentType: 'image/png',

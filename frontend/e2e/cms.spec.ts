@@ -4,7 +4,7 @@ import { expect, test } from './fixtures';
 const OME_PAGE = '/library/ome';
 
 function ome(page: Page) {
-  return page.getByRole('region', { name: 'OME' });
+  return page.getByRole('region', { name: 'OME', exact: true });
 }
 
 test.beforeEach(async ({ page }) => {
@@ -20,11 +20,11 @@ test.afterEach(async ({ page }) => {
 });
 
 test.describe(() => {
-  test.use({ recordingOf: 'home-shows-the-newest-cards' });
+  test.use({ recordingOf: 'home-shows-the-newest-resources-and-the-channels' });
 
   test('Home shows its cards between the header and footer of the CMS', async ({ page }) => {
     await page.goto(OME_PAGE);
-    await expect(ome(page).getByRole('link').filter({ has: page.getByRole('heading', { level: 3 }) })).toHaveCount(3);
+    await expect(ome(page).getByRole('region', { name: 'New resources' }).getByRole('article')).toHaveCount(3);
     await expect(page.locator('#cms-heading')).toBeVisible();
     await expect(page.getByText(/^OME node at/)).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Explore' })).toHaveAttribute(
@@ -35,7 +35,7 @@ test.describe(() => {
 
   test('the CMS keeps its own styles', async ({ page }) => {
     await page.goto(OME_PAGE);
-    await expect(page.locator('.ome-legacy')).toBeVisible();
+    await expect(ome(page).getByRole('heading', { level: 1, name: 'What’s new in OME' })).toBeVisible();
     const cms = await page.evaluate(() => ({
       headingFont: getComputedStyle(document.getElementById('cms-heading')!).fontFamily,
       textMargin: getComputedStyle(document.getElementById('cms-text')!).marginTop,
@@ -48,20 +48,18 @@ test.describe(() => {
     await page.goto(OME_PAGE);
     await expect(ome(page)).toBeVisible();
     await expect(page).not.toHaveTitle('Example Library');
-    await expect(page.locator('.ome-legacy')).toBeVisible();
+    await expect(ome(page).getByRole('region', { name: 'New resources' }).getByRole('article')).toHaveCount(3);
     const omeStyles = page.locator('style[data-emotion^="ome"]');
     const stylesBefore = await omeStyles.count();
     await page.evaluate(() => document.getElementById('ome')?.remove());
     await expect(ome(page)).toHaveCount(0);
     await expect(page).toHaveTitle('Example Library');
     await page.evaluate(() => {
-      history.replaceState(null, '', '/library/ome');
       const container = document.createElement('div');
       Object.assign(container.dataset, { ome: '', basePath: '/library/ome', nonce: 'e2e' });
       document.body.append(container);
     });
-    await expect(ome(page)).toBeVisible();
-    await expect(page.locator('.ome-legacy')).toBeVisible();
+    await expect(ome(page).getByRole('region', { name: 'New resources' }).getByRole('article')).toHaveCount(3);
     expect(await omeStyles.count()).toBe(stylesBefore);
   });
 });

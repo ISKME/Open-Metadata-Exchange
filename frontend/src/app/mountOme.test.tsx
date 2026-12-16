@@ -63,13 +63,13 @@ describe('mountOme', () => {
 
   test('accepts an empty cmsUrl in a CMS page, as a missing data attribute gives', async () => {
     const { container, stop } = await mount({ embedded: true, cmsUrl: undefined });
-    expect(within(container).getByRole('region', { name: 'OME' })).toBeTruthy();
+    expect(await within(container).findByRole('region', { name: 'OME' })).toBeTruthy();
     stop();
   });
 
   test('on its own the footer links to a valid cmsUrl', async () => {
     const { container, stop } = await mount({ cmsUrl: 'https://library.example' });
-    const link = within(container).getByRole('link', { name: 'Back to the library website' });
+    const link = await within(container).findByRole('link', { name: 'Back to the library website' });
     expect(link.getAttribute('href')).toBe('https://library.example');
     stop();
   });
@@ -77,7 +77,7 @@ describe('mountOme', () => {
   test('embedded it shows a region instead of main, no header or footer, and gives the title back', async () => {
     document.title = 'Library site';
     const { container, stop } = await mount({ embedded: true });
-    expect(within(container).getByRole('region', { name: 'OME' })).toBeTruthy();
+    expect(await within(container).findByRole('region', { name: 'OME' })).toBeTruthy();
     expect(within(container).queryByRole('main')).toBeNull();
     expect(within(container).queryByRole('banner')).toBeNull();
     expect(within(container).queryByRole('contentinfo')).toBeNull();

@@ -5,7 +5,7 @@ test.skip(!process.env.E2E_DSPACE_URL, 'Needs the DSpace UI: set E2E_DSPACE_URL'
 test.use({ baseURL: process.env.E2E_DSPACE_URL });
 
 function ome(page: Page) {
-  return page.getByRole('region', { name: 'OME' });
+  return page.getByRole('region', { name: 'OME', exact: true });
 }
 
 let problems: string[] = [];

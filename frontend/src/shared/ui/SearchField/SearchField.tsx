@@ -6,18 +6,24 @@ import { Button } from '../Button/Button';
 export interface SearchFieldProps {
   label: string;
   onSearch: (query: string) => void;
-  defaultValue?: string;
+  query?: string;
   placeholder?: string;
 }
 
 // onSearch gets the trimmed query, also an empty one: that clears the search.
-export function SearchField({ label, onSearch, defaultValue = '', placeholder }: SearchFieldProps) {
+export function SearchField({ label, onSearch, query = '', placeholder }: SearchFieldProps) {
   const id = useId();
-  const [query, setQuery] = useState(defaultValue);
+  const [text, setText] = useState(query);
+  const [shownQuery, setShownQuery] = useState(query);
+  // Set during render and not with a key, so the field keeps focus after a search
+  if (query !== shownQuery) {
+    setShownQuery(query);
+    setText(query);
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onSearch(query.trim());
+    onSearch(text.trim());
   }
 
   return (
@@ -27,8 +33,8 @@ export function SearchField({ label, onSearch, defaultValue = '', placeholder }:
         type="search"
         label={label}
         placeholder={placeholder}
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
         size="small"
         fullWidth
       />

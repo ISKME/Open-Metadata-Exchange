@@ -22,6 +22,23 @@ describe('SearchField', () => {
     renderWithTheme(<SearchField label="Search resources" onSearch={vi.fn()} />);
     expect(screen.getByRole('search')).toBeTruthy();
   });
+
+  test('a new query replaces the text and keeps the focus in the field', () => {
+    const theme = createOmeTheme();
+    const field = (query: string) => (
+      <ThemeProvider theme={theme}>
+        <SearchField label="Search resources" query={query} onSearch={vi.fn()} />
+      </ThemeProvider>
+    );
+    const { rerender } = render(field('python'));
+    const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search resources' });
+    input.focus();
+
+    rerender(field('biology'));
+
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search resources' }).value).toBe('biology');
+    expect(document.activeElement).toBe(input);
+  });
 });
 
 describe('Button', () => {
