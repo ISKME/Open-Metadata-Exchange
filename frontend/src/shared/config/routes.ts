@@ -10,12 +10,22 @@ export const routes = {
   search: '/search',
   library: '/libraries/:name',
   myLibrary: '/my-library',
+  myLibrarySection: '/my-library/:section',
   accessibility: '/accessibility',
   devComponents: '/dev/components',
 } as const satisfies Record<string, `/${string}`>;
 
 export const SEARCH_SORTS = ['newest', 'oldest', 'title'] as const;
 export type SearchSort = (typeof SEARCH_SORTS)[number];
+
+export const LIBRARY_SECTIONS = ['saved', 'subscribed', 'shared'] as const;
+export type LibrarySection = (typeof LIBRARY_SECTIONS)[number];
+
+export const MY_LIBRARY_START: LibrarySection = 'shared';
+
+export function myLibraryPath(section: LibrarySection): string {
+  return generatePath(routes.myLibrarySection, { section });
+}
 
 export interface SearchState {
   query: string;

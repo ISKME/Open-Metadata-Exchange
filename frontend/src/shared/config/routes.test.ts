@@ -9,6 +9,7 @@ import {
   searchPath,
   searchStateOf,
   channelSearchStateOf,
+  myLibraryPath,
   type SearchState,
 } from './routes';
 
@@ -208,4 +209,8 @@ describe('fromSearchOf', () => {
       expect(fromSearchOf(state)).toBeNull();
     },
   );
+});
+
+test('myLibraryPath links to a section of My Library', () => {
+  expect(myLibraryPath('shared')).toBe('/my-library/shared');
 });

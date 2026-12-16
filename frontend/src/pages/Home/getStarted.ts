@@ -1,4 +1,4 @@
-import { routes } from '@/shared/config/routes';
+import { myLibraryPath, routes } from '@/shared/config/routes';
 
 export interface GetStartedTask {
   title: string;
@@ -20,11 +20,11 @@ export const getStarted: GetStartedTask[] = [
   {
     title: 'Manage what you share',
     description: 'See the resources your library shares with the network.',
-    to: `${routes.myLibrary}/shared-collections`,
+    to: myLibraryPath('shared'),
   },
   {
     title: 'Stay updated',
     description: 'Follow channels and see what changed since your last visit.',
-    to: `${routes.myLibrary}/subscribed-updates`,
+    to: myLibraryPath('subscribed'),
   },
 ];

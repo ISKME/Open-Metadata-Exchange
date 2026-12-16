@@ -87,8 +87,8 @@ describe('HomePage', () => {
     expect(tasks.getAllByRole('link')).toHaveLength(4);
     expect(hrefOf('Search for resources')).toBe('/search');
     expect(hrefOf('Discover channels')).toBe('/explore');
-    expect(hrefOf('Manage what you share')).toBe('/my-library/shared-collections');
-    expect(hrefOf('Stay updated')).toBe('/my-library/subscribed-updates');
+    expect(hrefOf('Manage what you share')).toBe('/my-library/shared');
+    expect(hrefOf('Stay updated')).toBe('/my-library/subscribed');
   });
 
   test('says when no resources or channels are shared yet', () => {

@@ -1,6 +1,15 @@
 import type { Schemas } from '@/api';
 import { tile } from '@/shared/theme/tokens';
-import { channelCount, channelsOf, displayName, initials, resourceCount, tileOf, type Channel } from './channel';
+import {
+  channelCount,
+  channelsOf,
+  displayName,
+  initials,
+  nodeLibraryOf,
+  resourceCount,
+  tileOf,
+  type Channel,
+} from './channel';
 
 const openstax: Channel = {
   name: 'OpenStax',
@@ -85,4 +94,15 @@ test.each([
 test('tileOf gives a channel always the same tile', () => {
   expect(tileOf('ome.openstax')).toBe(tileOf('ome.openstax'));
   expect(tile).toContain(tileOf('ome.openstax'));
+});
+
+test('nodeLibraryOf names the library of this node and the channel it shares in', () => {
+  expect(nodeLibraryOf(summary([]))).toEqual({ name: 'Odisee', channel: 'ome.odisee' });
+});
+
+test('nodeLibraryOf refuses an answer without a channel for the library', () => {
+  const answer = summary([]);
+  expect(() => nodeLibraryOf({ ...answer, clientInfo: { ...answer.clientInfo, slug: ' ' } })).toThrow(
+    'names no channel',
+  );
 });

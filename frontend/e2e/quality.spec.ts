@@ -5,7 +5,6 @@ import { desktopRecording, expect, expectNoHorizontalScroll, test } from './fixt
 const WIDTHS = [320, 768, 1024];
 const LEGACY_PAGES = [
   '/libraries/odisee',
-  '/my-library',
 ] as const satisfies readonly `/${string}`[];
 const EXPLORE_API = '**/api/imls/v2/explore-oer-exchange/';
 const RESOURCES_API = '**/api/imls/v2/resources/?*';
@@ -19,6 +18,19 @@ const NO_RESOURCES = {
     pagination: { count: 0, numPages: 1, page: 1, perPage: 30, perPageOptions: [30] },
   },
 };
+
+async function sharedAnswering(page: Page, channelItems: unknown[]): Promise<void> {
+  await page.routeFromHAR(desktopRecording('my-library-opens-on-shared-which-lists-the-resources-of-the-channel-of-this-library'), {
+    url: '**/api/**',
+  });
+  const filters = [
+    { name: 'Channel', keyword: 'channel', items: channelItems },
+    { name: 'Subject', keyword: 'subject', items: [] },
+  ];
+  await page.route(RESOURCES_API, (route) =>
+    route.fulfill({ json: { resources: { ...NO_RESOURCES.resources, filters } } }),
+  );
+}
 
 async function searchThenSave(page: Page, answer: { status: number; json: unknown }): Promise<void> {
   await page.routeFromHAR(desktopRecording('search-shows-the-results-for-the-query-of-the-url'), { url: RESOURCES_API });
@@ -112,7 +124,7 @@ const REBUILT_PAGES: RebuiltPage[] = [
   {
     name: 'Explore without channels',
     path: '/explore',
-    prepare: (page) => page.route(EXPLORE_API, (route) => route.fulfill({ json: { sections: [{ type: 'Microsites', name: 'By Channels', data: [] }] } })),
+    prepare: (page) => page.route(EXPLORE_API, (route) => route.fulfill({ json: { clientInfo: { name: 'Odisee', slug: 'ome.odisee' }, sections: [{ type: 'Microsites', name: 'By Channels', data: [] }] } })),
     ready: (page) => page.getByText('No channels yet'),
   },
   {
@@ -160,6 +172,45 @@ const REBUILT_PAGES: RebuiltPage[] = [
     path: '/channels/ome.openstax/resources/1',
     prepare: (page) => page.route('**/api/**', (route) => route.fulfill({ status: 403, json: {} })),
     ready: (page) => page.getByRole('heading', { level: 1, name: 'The resource could not be loaded' }),
+  },
+  { name: 'My Library, Saved', path: '/my-library/saved', ready: (page) => page.getByText('Your saved resources will show here') },
+  {
+    name: 'My Library, Subscribed',
+    path: '/my-library/subscribed',
+    ready: (page) => page.getByText('No subscriptions yet'),
+  },
+  {
+    name: 'My Library, Shared',
+    path: '/my-library/shared',
+    prepare: (page) =>
+      page.routeFromHAR(desktopRecording('my-library-opens-on-shared-which-lists-the-resources-of-the-channel-of-this-library'), {
+        url: '**/api/**',
+      }),
+    ready: (page) => page.getByRole('main').getByRole('article').first(),
+  },
+  {
+    name: 'My Library, Shared when the node fails',
+    path: '/my-library/shared',
+    prepare: (page) => page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} })),
+    ready: (page) => page.getByRole('alert').filter({ hasText: 'What your library shares could not be loaded' }),
+  },
+  {
+    name: 'My Library, Shared with nothing yet',
+    path: '/my-library/shared',
+    prepare: (page) =>
+      sharedAnswering(page, [{ slug: 'ome.odisee', name: 'Odisee', numResources: 0 }]),
+    ready: (page) => page.getByText('Your library shares nothing yet'),
+  },
+  {
+    name: 'My Library, Shared when the node lacks the channel of the library',
+    path: '/my-library/shared',
+    prepare: (page) => sharedAnswering(page, []),
+    ready: (page) => page.getByRole('alert').filter({ hasText: 'The channel of your library is not on this node' }),
+  },
+  {
+    name: 'My Library, a section it does not have',
+    path: '/my-library/settings',
+    ready: (page) => page.getByRole('heading', { level: 1, name: 'My Library has no such page' }),
   },
   {
     name: 'Accessibility statement',

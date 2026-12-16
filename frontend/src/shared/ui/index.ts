@@ -25,6 +25,7 @@ export {
   type LoadingStateProps,
   type ErrorStateProps,
 } from './StateBlock/StateBlock';
+export { TabLinks, type TabLink, type TabLinksProps } from './TabLinks/TabLinks';
 export { TagList } from './TagList/TagList';
 export { TaskLink, type TaskLinkProps } from './TaskLink/TaskLink';
 export { panelSx } from './panelSx';

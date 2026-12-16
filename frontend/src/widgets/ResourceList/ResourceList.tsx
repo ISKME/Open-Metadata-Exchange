@@ -8,10 +8,11 @@ export interface ResourceListProps {
   result: SearchResult;
   titleAs?: CardHeading;
   withChannel?: boolean;
+  withSave?: boolean;
   linkState?: FromSearch;
 }
 
-export function ResourceList({ result, titleAs, withChannel = true, linkState }: ResourceListProps) {
+export function ResourceList({ result, titleAs, withChannel = true, withSave = true, linkState }: ResourceListProps) {
   const names = new Map(result.channels.map(({ slug, name }) => [slug, displayName({ slug, name })]));
   return (
     <RowList>
@@ -23,7 +24,7 @@ export function ResourceList({ result, titleAs, withChannel = true, linkState }:
             titleAs={titleAs}
             linkState={linkState}
             tile={<ChannelLogo channel={{ slug: resource.channel, logo: resource.thumbnail }} />}
-            action={<SaveButton resource={resource} />}
+            action={withSave ? <SaveButton resource={resource} /> : undefined}
           />
         </li>
       ))}

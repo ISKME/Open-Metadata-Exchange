@@ -9,7 +9,8 @@ describe('pageFor', () => {
     ['/libraries/ome.odisee', 'Library', 'explore'],
     ['/search', 'Search', 'home'],
     ['/my-library', 'My Library', 'myLibrary'],
-    ['/my-library/shared-collections', 'My Library', 'myLibrary'],
+    ['/my-library/shared', 'My Library', 'myLibrary'],
+    ['/my-library/shared/old', 'Page not found', null],
     ['/accessibility', 'Accessibility statement', null],
     ['/does-not-exist', 'Page not found', null],
   ])('%s is %s, under tab %s', (pathname, title, tab) => {
@@ -17,7 +18,7 @@ describe('pageFor', () => {
   });
 
   test('a sub-path of My Library is still the My Library page', () => {
-    expect(pageFor('/my-library/shared-collections').path).toBe('/my-library');
+    expect(pageFor('/my-library/shared').path).toBe('/my-library');
     expect(pageFor('/libraries/ome.odisee').path).toBe('/libraries/ome.odisee');
   });
 });

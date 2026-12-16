@@ -11,6 +11,17 @@ function isChannel(item: ExploreItem): item is Channel {
   return 'slug' in item;
 }
 
+export interface NodeLibrary {
+  name: string;
+  channel: string;
+}
+
+export function nodeLibraryOf(summary: Schemas['ExploreSummary']): NodeLibrary {
+  const channel = summary.clientInfo.slug.trim();
+  if (!channel) throw new Error('The Explore answer names no channel for the library of this node');
+  return { name: summary.clientInfo.name, channel };
+}
+
 export function channelsOf(summary: Schemas['ExploreSummary']): Channel[] {
   const section = summary.sections.find(({ type }) => type === CHANNEL_SECTION);
   if (!section) throw new Error(`The Explore answer has no ${CHANNEL_SECTION} section`);

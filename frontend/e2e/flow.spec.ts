@@ -33,7 +33,7 @@ test.describe('Navigation', () => {
     await expect(menu).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
     await expect(menu.getByRole('link', { name: 'Explore' })).toHaveAttribute('href', '/explore');
-    await expect(menu.getByRole('link', { name: 'My Library' })).toHaveAttribute('href', '/my-library');
+    await expect(menu.getByRole('link', { name: 'My Library' })).toHaveAttribute('href', '/my-library/shared');
   });
 });
 
@@ -77,8 +77,8 @@ test.describe('Home', () => {
     const tasks = {
       'Search for resources': '/search',
       'Discover channels': '/explore',
-      'Manage what you share': '/my-library/shared-collections',
-      'Stay updated': '/my-library/subscribed-updates',
+      'Manage what you share': '/my-library/shared',
+      'Stay updated': '/my-library/subscribed',
     };
     const getStarted = page.getByRole('region', { name: 'Get started with OME' });
     await Promise.all([
@@ -315,19 +315,29 @@ test.describe('Search', () => {
 });
 
 test.describe('My Library', () => {
-  test.use({ allowPageErrors: true });
-  test('opens on the shared content', async ({ page }, testInfo) => {
-    await page.goto('/my-library/shared-collections');
+  test('Saved says when the list comes', async ({ page }, testInfo) => {
+    await page.goto('/my-library/saved');
     await expect(page.getByRole('heading', { level: 1, name: 'My Library' })).toBeVisible();
+    const sections = page.getByRole('navigation', { name: 'My Library' });
+    await expect(sections.getByRole('link', { name: 'Saved' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByText('Your saved resources will show here')).toBeVisible();
     await attachScreenshot(page, testInfo);
   });
 
-  test('the tabs switch between subscribed and shared content', async ({ page }) => {
-    await page.goto('/my-library/shared-collections');
-    await page.getByRole('button', { name: 'Subscribed Content' }).click();
-    await expect(page).toHaveURL('/my-library/subscribed-collections');
-    await page.getByRole('button', { name: 'Shared Content' }).click();
-    await expect(page).toHaveURL('/my-library/shared-collections');
+  test('opens on Shared, which lists the resources of the channel of this library', async ({ page }, testInfo) => {
+    await page.goto('/my-library');
+    await expect(page).toHaveURL('/my-library/shared');
+    await expect(
+      page.getByRole('navigation', { name: 'My Library' }).getByRole('link', { name: /^Shared by/ }),
+    ).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('main').getByRole('article').first()).toBeVisible();
+    await attachScreenshot(page, testInfo);
+  });
+
+  test('an old sub-page moves to its section', async ({ page }) => {
+    await page.goto('/my-library/subscribed-updates');
+    await expect(page).toHaveURL('/my-library/subscribed');
+    await expect(page.getByText('No subscriptions yet')).toBeVisible();
   });
 });
 
@@ -350,7 +360,7 @@ test.describe('Old links', () => {
     '/imls/search?f.search=biology': '/search?f.search=biology',
     '/imls/asset/ome.openstax/materials/1': BIOLOGY_RESOURCE,
     '/imls/microsite/ome.odisee': '/libraries/ome.odisee',
-    '/imls/site-collections/shared-collections': '/my-library/shared-collections',
+    '/imls/site-collections/shared-collections': '/my-library/shared',
   };
 
   Object.entries(moves).forEach(([oldPath, newPath]) => {
@@ -373,7 +383,7 @@ test.describe('Error screen', () => {
 
   test('when the old pages cannot be loaded, it offers a retry and a way home', async ({ page }) => {
     await page.route('**/assets/LegacyApp-*.js', (route) => route.abort());
-    await page.goto('/my-library/shared-collections');
+    await page.goto('/does-not-exist');
     const alert = page.getByRole('alert');
     await expect(alert).toContainText('could not be shown');
     await expect(alert.getByRole('button', { name: 'Try again' })).toBeVisible();
@@ -409,6 +419,9 @@ test.describe('Layout', () => {
     await expect(page).toHaveTitle('Explore · OME');
     await expect(page.getByRole('heading', { level: 1, name: 'Explore channels' })).toBeFocused();
     await expect(page.getByRole('link', { name: 'Explore' })).toHaveAttribute('aria-current', 'page');
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'My Library' }).click();
+    await expect(page).toHaveTitle('My Library · OME');
+    await expect(page.getByRole('heading', { level: 1, name: 'My Library' })).toBeFocused();
   });
 });
 
@@ -417,24 +430,20 @@ test.describe('Styles of the old pages', () => {
 
   test('stay inside their root and never reach the rest of the page', async ({ page }) => {
     await page.route('**/api/**', (route) => route.fulfill({ json: {} }));
-    await page.goto('/my-library/shared-collections');
+    await page.goto('/does-not-exist');
     await expect(page.locator('.ome-legacy')).toBeVisible();
-    // Values the old styles would leak: 36px (h3 in SharedPreferences), 4px and 0px (reset.scss
-    // on * and p), ABeeZee and --text-color (variables/global.scss)
     const outside = await page.evaluate(() => {
       const host = document.createElement('div');
-      host.innerHTML = '<h3>Host heading</h3><p>Host text</p>';
+      host.innerHTML = '<p>Host text</p>';
       document.body.append(host);
-      const [heading, text] = [host.querySelector('h3'), host.querySelector('p')].map((el) => getComputedStyle(el!));
+      const text = getComputedStyle(host.querySelector('p')!);
       return {
         textColorVariable: getComputedStyle(document.documentElement).getPropertyValue('--text-color'),
-        headingMarginTop: heading?.marginTop,
-        textMarginTop: text?.marginTop,
-        textFont: text?.fontFamily,
+        textMarginTop: text.marginTop,
+        textFont: text.fontFamily,
       };
     });
     expect(outside.textColorVariable).toBe('');
-    expect(outside.headingMarginTop).not.toBe('36px');
     expect(outside.textMarginTop).not.toBe('4px');
     expect(outside.textMarginTop).not.toBe('0px');
     expect(outside.textFont).not.toContain('ABeeZee');

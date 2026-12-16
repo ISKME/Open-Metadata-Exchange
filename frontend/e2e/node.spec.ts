@@ -13,7 +13,7 @@ test('a deep link loads the pages and their styles', async ({ page }) => {
   page.on('response', (response) => {
     if (response.status() >= 400 && !response.url().includes('/api/')) failedFiles.push(response.url());
   });
-  await page.goto('/imls/my-library/shared-collections');
+  await page.goto('/imls/does-not-exist');
   await expect(page.locator('.ome-legacy')).toBeVisible();
   expect(failedFiles).toEqual([]);
 });
@@ -23,7 +23,7 @@ test('the menu stays under /imls', async ({ page }) => {
   const menu = page.getByRole('navigation', { name: 'Main' });
   await expect(menu.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/imls');
   await expect(menu.getByRole('link', { name: 'Explore' })).toHaveAttribute('href', '/imls/explore');
-  await expect(menu.getByRole('link', { name: 'My Library' })).toHaveAttribute('href', '/imls/my-library');
+  await expect(menu.getByRole('link', { name: 'My Library' })).toHaveAttribute('href', '/imls/my-library/shared');
 });
 
 test('the links of Get started with OME stay under /imls', async ({ page }) => {
@@ -40,6 +40,6 @@ test('an old link moves to its new route under /imls', async ({ page }) => {
 
 test('when the old pages cannot be loaded, the error screen links to Home under /imls', async ({ page }) => {
   await page.route('**/imls/assets/LegacyApp-*.js', (route) => route.abort());
-  await page.goto('/imls/my-library');
+  await page.goto('/imls/does-not-exist');
   await expect(page.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/imls');
 });

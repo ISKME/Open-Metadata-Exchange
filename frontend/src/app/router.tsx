@@ -41,6 +41,14 @@ export const pageRoutes: RouteObject[] = [
         lazy: async () => ({ Component: (await import('@/pages/Resource')).ResourcePage }),
       },
       {
+        path: routes.myLibrary,
+        lazy: async () => ({ Component: (await import('@/pages/MyLibrary')).MyLibraryPage }),
+      },
+      {
+        path: routes.myLibrarySection,
+        lazy: async () => ({ Component: (await import('@/pages/MyLibrary')).MyLibraryPage }),
+      },
+      {
         path: routes.accessibility,
         lazy: async () => ({ Component: (await import('@/pages/Accessibility')).AccessibilityPage }),
       },
