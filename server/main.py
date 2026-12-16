@@ -12,9 +12,10 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import Environment, FileSystemLoader
+from psycopg_pool import AsyncConnectionPool
 from pydantic import ValidationError
 
-from server import db, ome_node
+from server import card_mapping, db, ome_node, subscriptions
 from server.helpers import MocAPI
 from server.plugins.ome_plugin import (
     CardAlreadySavedError,
@@ -22,6 +23,8 @@ from server.plugins.ome_plugin import (
     ItemNotFoundError,
     NotAnItemLinkError,
     OMEPlugin,
+    SavedItem,
+    can_map,
     can_save,
 )
 from server.schemas import (
@@ -42,6 +45,7 @@ from server.schemas import (
     ResourcePageResponse,
     SaveResponse,
     SearchParams,
+    SubscriptionState,
 )
 from server.utils import (
     browse_results,
@@ -51,6 +55,7 @@ from server.utils import (
     get_channel_summary,
     post_to_page,
     search_resources,
+    subscribed_collections,
 )
 
 unused = httpx2
@@ -71,6 +76,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
     finally:
         await app.state.db.close()
+        # No closed pool left behind for the routes (node_db) of a next start.
+        app.state.db = None
 
 
 app = FastAPI(lifespan=lifespan)
@@ -153,12 +160,51 @@ async def get_channel_cards(
     return ome_node.channel_cards(name, start, end)
 
 
+def node_db(request: Request) -> AsyncConnectionPool | None:
+    """The pool of the node database, or None when the node runs without one."""
+    return getattr(request.app.state, "db", None)
+
+
+NO_DATABASE = "This node runs without a database"
+SUBSCRIBE_RESPONSES = {
+    **CHANNEL_RESPONSES,
+    503: {
+        "model": ErrorResponse,
+        "description": "The node runs without a database (no DATABASE_URL)",
+        "content": {"application/json": {"example": {"detail": NO_DATABASE}}},
+    },
+}
+
+
+def require_db(pool: AsyncConnectionPool | None) -> AsyncConnectionPool:
+    """The pool, or 503 for a route that cannot work without the node database."""
+    if pool is None:
+        raise HTTPException(503, detail=NO_DATABASE)
+    return pool
+
+
 @app.post("/api/publish_url")
-async def create_post(meta: MiniMetadata) -> bool:
+async def create_post(
+    meta: MiniMetadata,
+    pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
+) -> bool:
+    """Publish an item of this library's CMS to the network.
+
+    With a database, the node remembers which CMS item the new article belongs to
+    (#228). Publishing the same item again refers to its newest article, so the
+    new one lands in the same thread.
+    """
     plugin = ome_node.plugin
-    # Both calls block (HTTP to the CMS, NNTP to INN): keep them off the event loop.
+    mapped = pool is not None and can_map(plugin)
+    # The calls block (HTTP to the CMS, NNTP to INN): keep them off the event loop.
+    # Ask the CMS everything before posting, so a failure leaves no article behind.
     try:
         metadata = await asyncio.to_thread(plugin.make_metadata_card_from_url, meta.url)
+        item = (
+            await asyncio.to_thread(plugin.cms_item_from_url, meta.url)
+            if mapped
+            else None
+        )
     except ItemNotFoundError as error:
         raise HTTPException(404, detail=str(error)) from error
     except NotAnItemLinkError as error:
@@ -182,9 +228,18 @@ async def create_post(meta: MiniMetadata) -> bool:
         ],  # add the other generic metadata here
         date=datetime.now(tz=UTC),
     )
-    sent = await asyncio.to_thread(ome_node.create_post, post)
+    references = ""
+    if item is not None and pool is not None:
+        async with pool.connection() as conn:
+            if earlier := await card_mapping.by_cms_id(conn, item.cms_id):
+                references = earlier.message_id
+    sent = await asyncio.to_thread(ome_node.create_post, post, references)
     print(f"Sent: {sent}")
     # pynntp returns the Message-ID (or True); a failed post raises instead.
+    if item is not None and pool is not None and isinstance(sent, str):
+        channel = next(iter(plugin.newsgroups), "")
+        async with pool.connection() as conn:
+            await card_mapping.remember(conn, sent, item, channel, "published")
     return bool(sent)
 
 
@@ -245,34 +300,47 @@ SAVE_RESPONSES = {
 }
 
 
-@app.post("/api/channel/{name}/save", responses=SAVE_RESPONSES)
-async def save_card(
-    name: str,
-    card: CardRef,
-    plugin: Annotated[OMEPlugin, Depends(current_plugin)],
-) -> SaveResponse:
-    """Save a card from the network into this library's CMS.
-
-    The NNTP client and the plugin are synchronous, so both run in a thread:
-    saving may take seconds, and the event loop keeps serving other requests.
-    When the CMS already has the card, the plugin raises CardAlreadySavedError and
-    the route answers 409 with the existing item. #228 adds a check in the node's
-    own mapping table before the plugin is called.
-    """
-    if not can_save(plugin):
-        raise HTTPException(501, detail="This plugin cannot save cards")
+async def post_to_save(name: str, card_id: int) -> Post:
     try:
-        post = await asyncio.to_thread(ome_node.get_post, name, card.id)
+        return await asyncio.to_thread(ome_node.get_post, name, card_id)
     except nntp.NNTPTemporaryError as error:
         if not ome_node.is_missing(error):
             raise
         raise HTTPException(
-            404, detail=f"Card {card.id} not found in {name}"
+            404, detail=f"Card {card_id} not found in {name}"
         ) from error
     except ValidationError as error:  # an article from a peer this node cannot read
         raise HTTPException(
             422, detail="This card cannot be read by this node"
         ) from error
+
+
+@app.post("/api/channel/{name}/save", responses=SAVE_RESPONSES)
+async def save_card(
+    name: str,
+    card: CardRef,
+    plugin: Annotated[OMEPlugin, Depends(current_plugin)],
+    pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
+) -> SaveResponse:
+    """Save a card from the network into this library's CMS.
+
+    The NNTP client and the plugin are synchronous, so both run in a thread:
+    saving may take seconds, and the event loop keeps serving other requests.
+    The route answers 409 with the existing item when the node's mapping table
+    knows the card (saved before, or published by this node, #228), or when the
+    plugin finds it in the CMS and raises CardAlreadySavedError. The table also
+    knows an item that still waits in the review workflow of the CMS.
+    """
+    if not can_save(plugin):
+        raise HTTPException(501, detail="This plugin cannot save cards")
+    post = await post_to_save(name, card.id)
+    # A post without a Message-ID cannot be in the table.
+    if pool is not None and post.message_id:
+        async with pool.connection() as conn:
+            known = await card_mapping.by_message_id(conn, post.message_id)
+        if known is not None:
+            existing = SavedItem(cms_id=known.cms_id, cms_url=known.cms_url)
+            raise HTTPException(409, detail=existing.model_dump())
     try:
         card = card_of(post)
     except ValidationError as error:
@@ -285,6 +353,9 @@ async def save_card(
         raise HTTPException(409, detail=error.existing.model_dump()) from error
     except CMSUnreachableError as error:
         raise HTTPException(502, detail="The CMS is unreachable") from error
+    if pool is not None and post.message_id:
+        async with pool.connection() as conn:
+            await card_mapping.remember(conn, post.message_id, saved, name, "saved")
     return SaveResponse(**saved.model_dump())
 
 
@@ -301,12 +372,84 @@ def explore_oer_exchange(_request: Request) -> ExploreSummary:
     return explore_summary()
 
 
-@app.get("/api/imls/v2/collections/{channel}/{_id}", responses=CHANNEL_RESPONSES)
-async def channel_summary(channel: ChannelInPath, _id: int) -> ChannelSummaryResponse:
+@app.get("/api/imls/v2/collections/subscribed")
+async def subscribed(
+    pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
+    page: Annotated[int, Query(ge=1)] = 1,
+    per_page: Annotated[int, Query(ge=1, le=100)] = 9,
+    search: Annotated[str, Query(alias="f.search", max_length=200)] = "",
+    tenant: Annotated[list[str] | None, Query()] = None,
+) -> BrowseResponse:
+    """The channels this library subscribes to, for "Subscribed Content" (#356)."""
+    pool = require_db(pool)
+    async with pool.connection() as conn:
+        found = await subscriptions.all_subscriptions(conn)
+    # Asks INN for the number of articles of each channel on the page
+    return await asyncio.to_thread(
+        subscribed_collections,
+        found,
+        page=page,
+        per_page=per_page,
+        search=search,
+        channels=tenant,
+    )
+
+
+@app.post(
+    "/api/imls/v2/collections/{channel}/{_id}/subscribe",
+    responses=SUBSCRIBE_RESPONSES,
+)
+async def subscribe(
+    channel: ChannelInPath,
+    _id: int,
+    pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
+) -> SubscriptionState:
+    """Subscribe this library to a channel of the network (#356).
+
+    `_id` is in the path because the frontend sends it; a channel is enough.
+    """
+    pool = require_db(pool)
     try:
-        return get_channel_summary(channel)
+        await asyncio.to_thread(ome_node.channel_summary, channel)
     except ome_node.ChannelNotFoundError as error:
         raise channel_not_found(channel) from error
+    async with pool.connection() as conn:
+        subscription = await subscriptions.subscribe(conn, channel)
+    return SubscriptionState(channel=channel, subscribed=True, since=subscription.since)
+
+
+@app.post(
+    "/api/imls/v2/collections/{channel}/{_id}/unsubscribe",
+    responses={503: SUBSCRIBE_RESPONSES[503]},
+)
+async def unsubscribe(
+    channel: ChannelInPath,
+    _id: int,
+    pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
+) -> SubscriptionState:
+    """Stop the subscription to a channel (#356). Also fine when there was none,
+    so a second click or a channel that is gone from INN gives no error."""
+    pool = require_db(pool)
+    async with pool.connection() as conn:
+        await subscriptions.unsubscribe(conn, channel)
+    return SubscriptionState(channel=channel, subscribed=False, since=None)
+
+
+@app.get("/api/imls/v2/collections/{channel}/{_id}", responses=CHANNEL_RESPONSES)
+async def channel_summary(
+    channel: ChannelInPath,
+    _id: int,
+    pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
+) -> ChannelSummaryResponse:
+    try:
+        summary = get_channel_summary(channel)
+    except ome_node.ChannelNotFoundError as error:
+        raise channel_not_found(channel) from error
+    if pool is not None:  # without a database, nothing is subscribed
+        async with pool.connection() as conn:
+            found = await subscriptions.find(conn, channel)
+        summary.collection.subscribed = found is not None
+    return summary
 
 
 @app.get(
