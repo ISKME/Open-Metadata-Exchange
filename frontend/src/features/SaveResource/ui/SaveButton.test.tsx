@@ -61,12 +61,17 @@ test('a saved resource links to its item in the library, in a new tab', () => {
   const link = screen.getByRole('link', { name: /^Saved/ });
   expect(link.getAttribute('href')).toBe('https://dspace.example/items/1');
   expect(link.getAttribute('target')).toBe('_blank');
+  expect(link.className).toMatch(/MuiButton-contained/);
   expect(screen.queryByRole('button')).toBeNull();
 });
 
-test('a saved resource without an address says Saved', () => {
+test('a saved resource without an address says Saved, out of the Tab order and not as a button', () => {
   inState({ kind: 'saved', cmsUrl: null });
-  expect(screen.getByText('Saved')).toBeTruthy();
+  const saved = screen.getByText('Saved');
+  expect(saved.getAttribute('tabindex')).toBe('-1');
+  expect(saved.className).toMatch(/MuiButton-contained/);
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.queryByRole('link')).toBeNull();
 });
 
 function rendersThroughSave(after: SaveState) {

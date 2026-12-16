@@ -131,7 +131,7 @@ export function setOldPagesApiUrl(apiUrl: string): void {
   }));
 }
 
-// The tenant comes from the hostname of the node (#298), so no tenant header is sent.
+// The tenant comes from the hostname of the node, so no tenant header is sent.
 export function createApiClient(baseURL: string): AxiosInstance {
   const client = axios.create({
     baseURL,

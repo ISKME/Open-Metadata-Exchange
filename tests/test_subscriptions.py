@@ -7,7 +7,7 @@ test, because CI repeats the body of a test with the same fixtures
 (``--iterations``). INN is a fake that knows a few channels.
 """
 
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from http import HTTPStatus
 
 import psycopg
@@ -253,3 +253,53 @@ def test_without_a_database_subscribing_answers_503() -> None:
         assert response.json() == {"detail": "This node runs without a database"}
     # The channel page keeps working, with nothing subscribed
     assert not is_subscribed("ome.another-library")
+
+
+@pytest.fixture
+def explore_reads_on_inn(monkeypatch: pytest.MonkeyPatch) -> None:
+    def channels_on_this_node() -> Iterator[tuple[str, str, None]]:
+        for slug in ON_INN:
+            yield slug, slug, None
+
+    monkeypatch.setattr(utils, "get_channels_on_this_node", channels_on_this_node)
+    monkeypatch.setattr(utils, "get_last_n_posts", lambda _slug, _num=3: [])
+
+
+def explore_subscribed() -> dict[str, bool]:
+    response = client().get("/api/imls/v2/explore-oer-exchange/")
+    assert response.status_code == HTTPStatus.OK, response.text
+    [channels] = [s for s in response.json()["sections"] if s["type"] == "Microsites"]
+    return {channel["slug"]: channel["subscribed"] for channel in channels["data"]}
+
+
+@needs_database
+@pytest.mark.usefixtures("fake_inn", "explore_reads_on_inn")
+@pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
+def test_explore_tells_which_channels_are_subscribed() -> None:
+    with node_with_database() as database:
+        run(subscribe(database, "ome.third-library"))
+        assert explore_subscribed() == {
+            "ome.another-library": False,
+            "ome.third-library": True,
+        }
+
+
+@pytest.mark.usefixtures("fake_inn", "explore_reads_on_inn", "without_database")
+@pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
+def test_without_a_database_explore_shows_nothing_subscribed() -> None:
+    assert not any(explore_subscribed().values())
+
+
+@pytest.mark.usefixtures("fake_inn", "explore_reads_on_inn")
+@pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
+def test_explore_keeps_working_when_the_database_does_not_answer() -> None:
+    async def pool_without_answer() -> AsyncIterator[AsyncConnectionPool]:
+        unreachable = "postgresql://ome@127.0.0.1:1/ome"
+        async with AsyncConnectionPool(unreachable, open=False, timeout=0.5) as pool:
+            yield pool
+
+    app.dependency_overrides[node_db] = pool_without_answer
+    try:
+        assert explore_subscribed() == dict.fromkeys(ON_INN, False)
+    finally:
+        app.dependency_overrides.pop(node_db, None)

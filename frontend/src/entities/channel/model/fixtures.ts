@@ -9,6 +9,7 @@ export const openstax: Channel = {
   logo: 'https://node.example/api/imls/demo/openstax.svg',
   numCollections: 2,
   lastModified: '2026-12-01T10:00:00Z',
+  subscribed: false,
 };
 
 export const oapen: Channel = {

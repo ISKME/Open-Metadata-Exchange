@@ -202,6 +202,21 @@ def test_every_card_shows_the_logo_of_its_channel() -> None:
     assert {item["thumbnail"] for item in items} == {plugin.logo}
 
 
+def test_a_channel_of_another_library_is_searched_without_a_logo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def peer_channels() -> Iterator[tuple[str, str, None]]:
+        for slug in CARDS:
+            yield slug, slug, None
+
+    monkeypatch.setattr(utils, "get_channels_on_this_node", peer_channels)
+    resources = search({"f.search": "python"})
+    assert titles(resources) == ["Think Python", "Introduction to Python"]
+    assert {item["thumbnail"] for item in resources["items"]} == {None}
+    (channels,) = [f for f in resources["filters"] if f["keyword"] == "channel"]
+    assert all(item["icons"] == [] for item in channels["items"])
+
+
 def test_a_query_of_only_spaces_is_no_query() -> None:
     assert search({"f.search": "   "}) == search({})
 

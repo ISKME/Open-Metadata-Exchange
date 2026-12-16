@@ -68,7 +68,10 @@ test.describe('Home', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'New in OME' })).toBeVisible();
     await expectHomeLoaded(page);
     const newResources = page.getByRole('region', { name: 'New resources' });
-    await expect(newResources.getByRole('heading', { level: 3 }).first()).toHaveText('Accessible web design: a checklist');
+    await expect(newResources.getByRole('heading', { level: 3, name: 'Accessible web design: a checklist' })).toBeVisible();
+    const subscriptions = page.getByRole('region', { name: 'From your subscriptions' });
+    await expect(subscriptions.getByText('No subscriptions yet')).toBeVisible();
+    await expect(subscriptions.getByRole('link', { name: 'Explore channels' })).toHaveAttribute('href', '/explore');
     await attachScreenshot(page, testInfo);
   });
 
@@ -92,6 +95,7 @@ test.describe('Home', () => {
     await page.goto('/');
     const links = {
       'Search all resources': '/search',
+      'All subscriptions': '/my-library/subscribed',
       'All channels': '/explore',
     };
     const tasks = {

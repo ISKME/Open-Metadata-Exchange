@@ -3,6 +3,7 @@ export { useResources } from './api/useResources';
 export {
   resourceIdOf,
   resourcePath,
+  searchResultOf,
   searchStatus,
   sortOptions,
   type ChannelOption,

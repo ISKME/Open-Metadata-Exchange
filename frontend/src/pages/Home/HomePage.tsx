@@ -4,13 +4,15 @@ import { useId, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { loadErrorMessage } from '@/api';
 import { useResources } from '@/entities/resource';
-import { routes, searchPath, searchStateOf } from '@/shared/config/routes';
+import { myLibraryPath, routes, searchPath, searchStateOf } from '@/shared/config/routes';
 import { AppLink, EmptyState, ErrorState, LoadingRows, PageHeader, RowList, SearchField, TaskLink } from '@/shared/ui';
 import { ChannelRows, ChannelsLoader } from '@/widgets/ChannelList';
 import { ResourceList } from '@/widgets/ResourceList';
 import { getStarted } from './getStarted';
+import { SubscribedResources } from './SubscribedResources';
 
 const NEW_RESOURCES = 3;
+const SUBSCRIBED_RESOURCES = 3;
 const CHANNELS = 3;
 const NEW_SEARCH = searchStateOf('');
 
@@ -76,6 +78,12 @@ export function HomePage() {
       </Stack>
       <HomeSection title="New resources" more={{ label: 'Search all resources', to: routes.search }}>
         <NewResources />
+      </HomeSection>
+      <HomeSection
+        title="From your subscriptions"
+        more={{ label: 'All subscriptions', to: myLibraryPath('subscribed') }}
+      >
+        <SubscribedResources rows={SUBSCRIBED_RESOURCES} />
       </HomeSection>
       <HomeSection title="Channels" more={{ label: 'All channels', to: routes.explore }}>
         <ChannelsLoader loadingRows={CHANNELS}>

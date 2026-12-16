@@ -1,20 +1,41 @@
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { useState } from 'react';
+import { visuallyHidden } from '@mui/utils';
 import { displayName, useIsNodeChannel, type Channel } from '@/entities/channel';
 import { Button } from '@/shared/ui';
+import { useSubscribe } from '../api/subscriptions';
+import { buttonName, buttonText, doneMessage } from '../model/subscribeState';
 
-export function SubscribeButton({ channel }: { channel: Pick<Channel, 'name' | 'slug'> }) {
-  const [asked, setAsked] = useState(false);
-  if (useIsNodeChannel(channel.slug)) return null;
+const messageSx = { maxInlineSize: '28ch' } as const;
+
+export function SubscribeButton({ channel }: { channel: Pick<Channel, 'name' | 'slug' | 'subscribed'> }) {
+  const nodeChannel = useIsNodeChannel(channel.slug);
+  const { state, setSubscribed } = useSubscribe(channel.slug);
+  if (nodeChannel) return null;
+
+  const { subscribed } = channel;
+  const name = displayName(channel);
+  const pending = state.kind === 'pending';
   return (
     <Stack spacing={1} sx={{ alignItems: { xs: 'flex-start', sm: 'flex-end' } }}>
-      <Button variant="secondary" onClick={() => setAsked(true)} aria-label={`Subscribe to ${displayName(channel)}`}>
-        Subscribe
+      <Button
+        variant="secondary"
+        done={subscribed}
+        onClick={pending ? undefined : () => setSubscribed(!subscribed)}
+        // Use aria-disabled and not disabled, because a disabled button loses the keyboard focus while the request runs
+        aria-disabled={pending}
+        aria-label={buttonName(subscribed, state, name)}
+      >
+        {buttonText(subscribed, state)}
       </Button>
-      <Typography role="status" variant="body2" color="text.secondary" sx={{ maxInlineSize: '24ch' }}>
-        {asked ? 'Subscribing comes in a next version of OME.' : ''}
+      <Typography role="status" sx={visuallyHidden}>
+        {state.kind === 'done' ? doneMessage(state.subscribed, name) : ''}
       </Typography>
+      {state.kind === 'failed' && (
+        <Typography role="alert" variant="body2" color="error" sx={messageSx}>
+          {state.message}
+        </Typography>
+      )}
     </Stack>
   );
 }

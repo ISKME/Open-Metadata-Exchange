@@ -1,5 +1,4 @@
 import BookmarkBorder from '@mui/icons-material/BookmarkBorder';
-import Check from '@mui/icons-material/Check';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -7,22 +6,9 @@ import { visuallyHidden } from '@mui/utils';
 import { useEffect, useRef, type Ref } from 'react';
 import { useIsNodeChannel } from '@/entities/channel';
 import type { Resource } from '@/entities/resource';
-import { targetSize } from '@/shared/theme/tokens';
-import { Button } from '@/shared/ui';
+import { Button, DoneLabel } from '@/shared/ui';
 import { useSaveResource } from '../api/useSaveResource';
 import type { SaveState } from '../model/saveState';
-
-const savedSx = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 2,
-  minBlockSize: targetSize,
-  paddingInline: 4,
-  borderRadius: 1,
-  typography: 'button',
-  backgroundColor: 'primary.light',
-  color: 'ome.textBrand',
-} as const;
 
 function buttonText(state: SaveState): string {
   if (state.kind === 'saving') return 'Saving…';
@@ -36,29 +22,14 @@ interface SavedProps {
 }
 
 function Saved({ cmsUrl, ref }: SavedProps) {
-  if (!cmsUrl) {
-    return (
-      <Box ref={ref} tabIndex={-1} sx={savedSx}>
-        <Check aria-hidden fontSize="small" />
-        Saved
-      </Box>
-    );
-  }
+  if (!cmsUrl) return <DoneLabel ref={ref}>Saved</DoneLabel>;
   return (
-    <Box
-      ref={ref}
-      component="a"
-      href={cmsUrl}
-      target="_blank"
-      rel="noopener"
-      sx={{ ...savedSx, textDecoration: 'none' }}
-    >
-      <Check aria-hidden fontSize="small" />
+    <Button ref={ref} done href={cmsUrl} target="_blank" rel="noopener">
       Saved
       <Box component="span" sx={visuallyHidden}>
         , open it in your library (new tab)
       </Box>
-    </Box>
+    </Button>
   );
 }
 

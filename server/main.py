@@ -6,13 +6,14 @@ from typing import Annotated
 
 import httpx2
 import nntp
+import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import Environment, FileSystemLoader
-from psycopg_pool import AsyncConnectionPool
+from psycopg_pool import AsyncConnectionPool, PoolTimeout
 from pydantic import ValidationError
 
 from server import card_mapping, db, ome_node, subscriptions
@@ -47,6 +48,7 @@ from server.schemas import (
     SearchParams,
     SubscriptionState,
 )
+from server.subscriptions import Subscription
 from server.utils import (
     browse_results,
     card_of,
@@ -56,6 +58,7 @@ from server.utils import (
     post_to_page,
     search_resources,
     subscribed_collections,
+    subscribed_resources,
 )
 
 unused = httpx2
@@ -174,6 +177,29 @@ SUBSCRIBE_RESPONSES = {
         "content": {"application/json": {"example": {"detail": NO_DATABASE}}},
     },
 }
+
+
+async def read_subscriptions(
+    pool: AsyncConnectionPool,
+) -> list[Subscription]:
+    async with pool.connection() as conn:
+        return await subscriptions.all_subscriptions(conn)
+
+
+async def subscribed_channels(pool: AsyncConnectionPool | None) -> frozenset[str]:
+    """The channels to mark as subscribed on Explore.
+
+    Explore also lists every channel, so a node without a database, or with a
+    database that does not answer, shows no channel as subscribed instead of failing.
+    """
+    if pool is None:
+        return frozenset()
+    try:
+        found = await read_subscriptions(pool)
+    except (psycopg.OperationalError, PoolTimeout) as error:
+        print(f"Explore shows no subscriptions: {error}", flush=True)
+        return frozenset()
+    return frozenset(subscription.channel for subscription in found)
 
 
 def require_db(pool: AsyncConnectionPool | None) -> AsyncConnectionPool:
@@ -366,10 +392,12 @@ async def browse(
     return browse_results(sortby, per_page)
 
 
-# def, not async def: the NNTP calls block, so FastAPI runs it in its thread pool
 @app.get("/api/imls/v2/explore-oer-exchange/")
-def explore_oer_exchange(_request: Request) -> ExploreSummary:
-    return explore_summary()
+async def explore_oer_exchange(
+    pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
+) -> ExploreSummary:
+    subscribed = await subscribed_channels(pool)
+    return await asyncio.to_thread(explore_summary, subscribed)
 
 
 @app.get("/api/imls/v2/collections/subscribed")
@@ -381,9 +409,7 @@ async def subscribed(
     tenant: Annotated[list[str] | None, Query()] = None,
 ) -> BrowseResponse:
     """The channels this library subscribes to, for "Subscribed Content" (#356)."""
-    pool = require_db(pool)
-    async with pool.connection() as conn:
-        found = await subscriptions.all_subscriptions(conn)
+    found = await read_subscriptions(require_db(pool))
     # Asks INN for the number of articles of each channel on the page
     return await asyncio.to_thread(
         subscribed_collections,
@@ -473,6 +499,25 @@ def get_resources(
         except ome_node.ChannelNotFoundError as error:
             raise channel_not_found(params.tenant) from error
     return search_resources(params)
+
+
+@app.get(
+    "/api/imls/v2/resources/subscribed",
+    responses={503: SUBSCRIBE_RESPONSES[503]},
+)
+async def resources_of_subscriptions(
+    pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
+    page: Annotated[int, Query(ge=1)] = 1,
+    per_page: Annotated[int, Query(ge=1, le=100)] = 10,
+) -> ChannelResourcesResponse:
+    """The newest cards of the channels this library subscribes to.
+
+    It never writes into the CMS: a card goes there only when the librarian saves it.
+    """
+    found = await read_subscriptions(require_db(pool))
+    return await asyncio.to_thread(
+        subscribed_resources, found, page=page, per_page=per_page
+    )
 
 
 @app.get(

@@ -1,7 +1,7 @@
 export { ActiveFilter, type ActiveFilterProps } from './ActiveFilter/ActiveFilter';
 export { AppLink, type AppLinkProps } from './AppLink/AppLink';
 export { Breadcrumbs, type BreadcrumbsProps } from './Breadcrumbs/Breadcrumbs';
-export { Button, type ButtonProps, type ButtonVariant } from './Button/Button';
+export { Button, DoneLabel, type ButtonProps, type ButtonVariant, type DoneLabelProps } from './Button/Button';
 export { Card, type CardHeading, type CardProps } from './Card/Card';
 export { DetailList, type Detail } from './DetailList/DetailList';
 export { EntityHeader, EntityHeaderSkeleton, type EntityHeaderProps } from './EntityHeader/EntityHeader';

@@ -1,5 +1,6 @@
 import math
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from operator import attrgetter
 
@@ -60,6 +61,11 @@ def get_channels() -> Iterable[tuple[str, str, OMEPlugin]]:
 OME_GROUP_PREFIX = "ome."
 
 
+def known_channels() -> dict[str, tuple[str, OMEPlugin]]:
+    """The channels the loaded plugins declare, by slug, with description and plugin."""
+    return {slug: (description, p) for slug, description, p in get_channels()}
+
+
 def get_channels_on_this_node() -> Iterable[tuple[str, str, OMEPlugin | None]]:
     """The `ome.*` groups that INN carries, with the plugin that declares each.
 
@@ -70,7 +76,7 @@ def get_channels_on_this_node() -> Iterable[tuple[str, str, OMEPlugin | None]]:
     that is missing on this node is not listed, so it does not break Explore and
     Browse for all the others.
     """
-    known = {slug: (description, p) for slug, description, p in get_channels()}
+    known = known_channels()
     for channel in channels_on_inn():
         if channel.name.startswith(OME_GROUP_PREFIX):
             description, plugin = known.get(channel.name, (channel.name, None))
@@ -114,7 +120,9 @@ def most_common_subjects(counts: dict[str, int]) -> list[str]:
     return sorted(counts, key=lambda subject: (-counts[subject], subject.casefold()))
 
 
-def get_active_channels(num: int = -1) -> list[ChannelSummaryData]:
+def get_active_channels(
+    num: int = -1, subscribed: frozenset[str] = frozenset()
+) -> list[ChannelSummaryData]:
     """The `num` most recently active channels on this node, or all with -1."""
     channels = []
     for slug, description, plugin in get_channels_on_this_node():
@@ -129,6 +137,7 @@ def get_active_channels(num: int = -1) -> list[ChannelSummaryData]:
             logo=plugin.logo if plugin else None,
             library=plugin.site_name if plugin else "",
             subjects=most_common_subjects(subject_counts(posts)),
+            subscribed=slug in subscribed,
             numCollections=summary.estimated_total_articles,
             lastModified=latest_post.date
             if latest_post
@@ -141,12 +150,12 @@ def get_active_channels(num: int = -1) -> list[ChannelSummaryData]:
     return newest_first[:num]
 
 
-def explore_summary() -> ExploreSummary:
+def explore_summary(subscribed: frozenset[str] = frozenset()) -> ExploreSummary:
     plugin = site_plugin
     resources = ExploreSection(type="Collections", name="All shared resources", data=[])
     channels = ExploreSection(type="Microsites", name="By Channels", data=[])
 
-    channels.data.extend(get_active_channels())
+    channels.data.extend(get_active_channels(subscribed=subscribed))
 
     return ExploreSummary(
         clientInfo=ClientInfo(
@@ -511,29 +520,63 @@ def subject_filter(posts: list[Post], selected_subjects: list[str]) -> list[Filt
     ]
 
 
+@dataclass(frozen=True)
+class ResourcesPage:
+    sort: SearchSort
+    page: int
+    per_page: int
+
+
+def logo_of(plugin: OMEPlugin | None) -> str | None:
+    return plugin.logo if plugin else None
+
+
+def channel_filter_item(
+    slug: str, description: str, plugin: OMEPlugin | None, count: int, *, selected: bool
+) -> FilterItem:
+    logo = logo_of(plugin)
+    return FilterItem(
+        name=description,
+        slug=slug,
+        isSelected=selected,
+        numResources=count,
+        level=0,
+        icons=[logo] if logo else [],
+    )
+
+
+def resource_filters(
+    channel_items: list[FilterItem], posts: list[Post], subjects: list[str]
+) -> list[Filter]:
+    return [
+        Filter(name="Channel", keyword="channel", items=channel_items),
+        Filter(
+            name="Subject",
+            keyword=SUBJECT_FILTER,
+            items=subject_filter(posts, subjects),
+        ),
+    ]
+
+
 def search_resources(params: SearchParams) -> ChannelResourcesResponse:
-    plugin = site_plugin
     subjects = params.subject
     selected_channels = params.channel
-    page, per_page = params.page, params.per_page
     words = params.query.casefold().split()
     found: dict[str, list[Post]] = {}
-    counts: dict[str, int] = {}
-    logos: dict[str, str] = {}
-    channel_filter = []
+    logos: dict[str, str | None] = {}
+    channel_items = []
     for slug, description, channel_plugin in get_channels_on_this_node():
-        logos[slug] = channel_plugin.logo
+        logos[slug] = logo_of(channel_plugin)
         matching = [p for p in dated(get_all_posts(slug), slug) if matches(p, words)]
         found[slug] = matching
-        counts[slug] = len([p for p in matching if has_any_subject(p, subjects)])
-        channel_filter.append(
-            FilterItem(
-                name=description,
-                slug=slug,
-                isSelected=slug in selected_channels,
-                numResources=counts[slug],
-                level=0,
-                icons=[channel_plugin.logo],
+        count = len([p for p in matching if has_any_subject(p, subjects)])
+        channel_items.append(
+            channel_filter_item(
+                slug,
+                description,
+                channel_plugin,
+                count,
+                selected=slug in selected_channels,
             )
         )
     shown_channels = [
@@ -541,33 +584,82 @@ def search_resources(params: SearchParams) -> ChannelResourcesResponse:
     ]
     in_channels = [post for slug in shown_channels for post in found[slug]]
     shown = [post for post in in_channels if has_any_subject(post, subjects)]
-    total = sum(counts[slug] for slug in shown_channels)
-    first = (page - 1) * per_page
-    items = [
-        post_to_details(p)
-        for p in sorted_posts(shown, params.sort)[first : first + per_page]
-    ]
+    return resources_response(
+        sorted_posts(shown, params.sort),
+        ResourcesPage(sort=params.sort, page=params.page, per_page=params.per_page),
+        logos,
+        resource_filters(channel_items, in_channels, subjects),
+    )
+
+
+def readable_posts(channel: str) -> list[Post]:
+    try:
+        return dated(get_all_posts(channel), channel)
+    except ChannelNotFoundError:
+        print(f"Skipping subscribed channel {channel}: it is not on INN", flush=True)
+        return []
+
+
+def subscribed_resources(
+    subscriptions: list[Subscription], *, page: int, per_page: int
+) -> ChannelResourcesResponse:
+    """The newest cards of the channels this library subscribes to.
+
+    It shows the whole channel, not only the cards since the subscription, because
+    a channel subscribed to a minute ago must already show its cards on Home. A
+    channel that is gone from INN gives no cards but stays in the channel filter
+    with 0. The own channel never shows.
+    """
+    own = set(site_plugin.newsgroups)
+    known = known_channels()
+    posts: list[Post] = []
+    logos: dict[str, str | None] = {}
+    channel_items = []
+    for subscription in subscriptions:
+        channel = subscription.channel
+        if channel in own:
+            continue
+        description, channel_plugin = known.get(channel, (channel, None))
+        logos[channel] = logo_of(channel_plugin)
+        found = readable_posts(channel)
+        posts.extend(found)
+        channel_items.append(
+            channel_filter_item(
+                channel, description, channel_plugin, len(found), selected=False
+            )
+        )
+    return resources_response(
+        sorted_posts(posts, "newest"),
+        ResourcesPage(sort="newest", page=page, per_page=per_page),
+        logos,
+        resource_filters(channel_items, posts, []),
+    )
+
+
+def resources_response(
+    posts: list[Post],
+    shown: ResourcesPage,
+    logos: dict[str, str | None],
+    filters: list[Filter],
+) -> ChannelResourcesResponse:
+    """One page of `posts`, which are already filtered and sorted."""
+    plugin = site_plugin
+    first = (shown.page - 1) * shown.per_page
+    items = [post_to_details(p) for p in posts[first : first + shown.per_page]]
     for item in items:
         item.thumbnail = logos.get(item.channel)
     return ChannelResourcesResponse(
         resources=CollectionDetails(
             items=items,
-            filters=[
-                Filter(name="Channel", keyword="channel", items=channel_filter),
-                Filter(
-                    name="Subject",
-                    keyword=SUBJECT_FILTER,
-                    items=subject_filter(in_channels, subjects),
-                ),
-            ],
-            sortBy=params.sort,
+            filters=filters,
+            sortBy=shown.sort,
             sortByOptions=list(SORTS.values()),
             pagination=PaginationOptions(
-                count=total,
-                numPages=max(1, math.ceil(len(shown) / per_page)),
-                page=page,
-                perPage=per_page,
-                perPageOptions=[per_page],
+                count=len(posts),
+                numPages=max(1, math.ceil(len(posts) / shown.per_page)),
+                page=shown.page,
+                perPage=shown.per_page,
+                perPageOptions=[shown.per_page],
             ),
         ),
         response=ResponseCode(code=200, message="Successful operation"),

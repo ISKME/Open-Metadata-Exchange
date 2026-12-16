@@ -12,11 +12,13 @@ import { biology, python, resultOf } from '@/entities/resource/model/fixtures';
 import { searchStateOf } from '@/shared/config/routes';
 import { AppWrapper } from '@/shared/testing/AppWrapper';
 import { HomePage } from './HomePage';
+import { SubscribedResources } from './SubscribedResources';
 
 vi.mock('@/entities/channel', async (importOriginal) => ({
   ...(await importOriginal<typeof ChannelModule>()),
   useChannels: vi.fn(),
 }));
+vi.mock('./SubscribedResources', () => ({ SubscribedResources: vi.fn(() => <p>Subscribed resources</p>) }));
 vi.mock('@/entities/resource', async (importOriginal) => ({
   ...(await importOriginal<typeof ResourceModule>()),
   useResources: vi.fn(),
@@ -67,6 +69,18 @@ describe('HomePage', () => {
     expect(channels.getAllByRole('article')).toHaveLength(3);
     expect(channels.getAllByRole('button', { name: /^Subscribe to / })).toHaveLength(3);
     expect(channels.getByRole('link', { name: 'All channels' }).getAttribute('href')).toBe('/explore');
+  });
+
+  test('shows the resources of the subscriptions, with a link to all of them', () => {
+    answering({ data: resultOf([]) });
+    renderHome();
+
+    const subscriptions = section('From your subscriptions');
+    expect(subscriptions.getByText('Subscribed resources')).toBeTruthy();
+    expect(vi.mocked(SubscribedResources).mock.calls[0]?.[0]).toEqual({ rows: 3 });
+    expect(subscriptions.getByRole('link', { name: 'All subscriptions' }).getAttribute('href')).toBe(
+      '/my-library/subscribed',
+    );
   });
 
   test('a search opens Search with the query', async () => {

@@ -196,7 +196,33 @@ const REBUILT_PAGES: RebuiltPage[] = [
   {
     name: 'My Library, Subscribed',
     path: '/my-library/subscribed',
+    prepare: (page) =>
+      page.routeFromHAR(desktopRecording('my-library-an-old-sub-page-moves-to-its-section'), { url: '**/api/**' }),
     ready: (page) => page.getByText('No subscriptions yet'),
+  },
+  {
+    name: 'My Library, Subscribed to a channel',
+    path: '/my-library/subscribed',
+    prepare: async (page) => {
+      await page.routeFromHAR(desktopRecording('my-library-an-old-sub-page-moves-to-its-section'), { url: '**/api/**' });
+      await page.route('**/api/imls/v2/collections/subscribed**', (route) =>
+        route.fulfill({
+          json: {
+            collections: {
+              items: [{ micrositeSlug: 'ome.openstax', name: 'OpenStax', updatedOn: '2026-12-09T21:00:00Z' }],
+              pagination: { numPages: 1 },
+            },
+          },
+        }),
+      );
+    },
+    ready: (page) => page.getByRole('button', { name: /press to unsubscribe$/ }),
+  },
+  {
+    name: 'My Library, Subscribed when the node fails',
+    path: '/my-library/subscribed',
+    prepare: (page) => page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} })),
+    ready: (page) => page.getByRole('alert').filter({ hasText: 'Your subscriptions could not be loaded' }),
   },
   {
     name: 'My Library, Shared',

@@ -1,5 +1,5 @@
 export { useChannelLookup } from './api/useChannelLookup';
-export { useChannels, useNodeLibrary } from './api/useChannels';
+export { markSubscribed, refreshChannels, useChannels, useNodeLibrary } from './api/useChannels';
 export { useIsNodeChannel } from './api/useIsNodeChannel';
 export {
   channelCount,

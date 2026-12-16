@@ -90,13 +90,12 @@ describe('ExplorePage', () => {
     expect(screen.getByRole('button', { name: 'Subscribe to OAPEN Library' })).toBeTruthy();
   });
 
-  test('Subscribe says that it comes in a next version', async () => {
-    answering({ data: [openstax] });
+  test('each channel shows whether the library subscribes to it', () => {
+    answering({ data: [{ ...openstax, subscribed: true }, oapen] });
     renderExplore();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Subscribe to OpenStax' }));
-
-    expect(screen.getByText('Subscribing comes in a next version of OME.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Subscribed to OpenStax, press to unsubscribe' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Subscribe to OAPEN Library' })).toBeTruthy();
   });
 
   test('the filter field narrows the list while typing, without a step in the history for each letter', async () => {

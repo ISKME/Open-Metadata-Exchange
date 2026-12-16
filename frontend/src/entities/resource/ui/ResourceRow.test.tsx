@@ -4,10 +4,15 @@ import { ThemeWrapper } from '@/shared/testing/ThemeWrapper';
 import { biology } from '../model/fixtures';
 import { ResourceRow } from './ResourceRow';
 
-function renderRow() {
+function renderRow(isNew?: boolean) {
   render(
     <MemoryRouter>
-      <ResourceRow resource={{ ...biology, subjects: ['cell biology'] }} channelName="OpenStax" tile={null} />
+      <ResourceRow
+        resource={{ ...biology, subjects: ['cell biology'] }}
+        channelName="OpenStax"
+        tile={null}
+        isNew={isNew}
+      />
     </MemoryRouter>,
     { wrapper: ThemeWrapper },
   );
@@ -23,5 +28,15 @@ describe('ResourceRow', () => {
   test('starts each subject with a capital', () => {
     renderRow();
     expect(screen.getByRole('list', { name: 'Subjects' }).textContent).toBe('Cell biology');
+  });
+
+  test('says New only when it is new', () => {
+    renderRow(true);
+    expect(screen.getByText('New')).toBeTruthy();
+  });
+
+  test('says nothing about new by default', () => {
+    renderRow();
+    expect(screen.queryByText('New')).toBeNull();
   });
 });

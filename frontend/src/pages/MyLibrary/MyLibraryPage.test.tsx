@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router';
 import { vi } from 'vitest';
 import { ApiError } from '@/api';
 import type * as ChannelModule from '@/entities/channel';
@@ -9,6 +9,8 @@ import { openstax } from '@/entities/channel/model/fixtures';
 import type * as ResourceModule from '@/entities/resource';
 import { useResources } from '@/entities/resource';
 import { biology, resultOf } from '@/entities/resource/model/fixtures';
+import type * as SubscribeModule from '@/features/SubscribeChannel';
+import { useSubscriptions } from '@/features/SubscribeChannel';
 import { AppWrapper } from '@/shared/testing/AppWrapper';
 import { MyLibraryPage } from './MyLibraryPage';
 
@@ -16,6 +18,10 @@ vi.mock('@/entities/channel', async (importOriginal) => ({
   ...(await importOriginal<typeof ChannelModule>()),
   useChannels: vi.fn(),
   useNodeLibrary: vi.fn(),
+}));
+vi.mock('@/features/SubscribeChannel', async (importOriginal) => ({
+  ...(await importOriginal<typeof SubscribeModule>()),
+  useSubscriptions: vi.fn(),
 }));
 vi.mock('@/entities/resource', async (importOriginal) => ({
   ...(await importOriginal<typeof ResourceModule>()),
@@ -32,6 +38,9 @@ function answering(
   vi.mocked(useNodeLibrary).mockReturnValue({ ...loaded, ...library } as ReturnType<typeof useNodeLibrary>);
   vi.mocked(useChannels).mockReturnValue({ ...loaded, data: [openstax] } as unknown as ReturnType<typeof useChannels>);
   vi.mocked(useResources).mockReturnValue({ ...loaded, ...resources } as ReturnType<typeof useResources>);
+  vi.mocked(useSubscriptions).mockReturnValue({ ...loaded, data: [] } as unknown as ReturnType<
+    typeof useSubscriptions
+  >);
 }
 
 function renderLibrary(url: string) {
@@ -68,12 +77,109 @@ describe('MyLibraryPage', () => {
     expect(saved.getByRole('link', { name: 'Search for resources' }).getAttribute('href')).toBe('/search');
   });
 
-  test('Subscribed explains why it is empty and leads to Explore', () => {
+  test('Subscribed without subscriptions says how to subscribe and leads to Explore', () => {
     answering();
     renderLibrary('/my-library/subscribed');
     const subscribed = within(screen.getByRole('region', { name: 'Subscribed' }));
     expect(subscribed.getByText('No subscriptions yet')).toBeTruthy();
+    expect(subscribed.getByText(/Nothing goes into your library until you save it/)).toBeTruthy();
     expect(subscribed.getByRole('link', { name: 'Explore channels' }).getAttribute('href')).toBe('/explore');
+  });
+
+  const subscription = (slug: string, name = slug) => ({ slug, name, since: '2026-12-09T21:00:00Z' });
+  const subscribedTo = (...subscriptions: ReturnType<typeof subscription>[]) =>
+    vi
+      .mocked(useSubscriptions)
+      .mockReturnValue({ ...loaded, data: subscriptions } as unknown as ReturnType<typeof useSubscriptions>);
+  const subscribedPage = () => (
+    <MemoryRouter initialEntries={['/my-library/subscribed']}>
+      <Routes>
+        <Route path="/my-library/:section" element={<MyLibraryPage />} />
+      </Routes>
+    </MemoryRouter>
+  );
+  const subscribedRegion = () => within(screen.getByRole('region', { name: 'Subscribed' }));
+
+  test('Subscribed lists every subscription, each with unsubscribe, and says when a channel is gone', () => {
+    answering({ data: { name: 'Odisee', channel: 'ome.odisee' } });
+    subscribedTo(subscription('ome.openstax', 'OpenStax'), subscription('ome.gone', 'Gone Library'));
+    renderLibrary('/my-library/subscribed');
+
+    const subscribed = subscribedRegion();
+    expect(subscribed.getByText(/^Your library subscribes to 2 channels/).getAttribute('role')).toBe('status');
+    expect(subscribed.getAllByRole('heading', { level: 3 }).map((title) => title.textContent)).toEqual([
+      'OpenStax',
+      'Gone Library',
+    ]);
+    expect(subscribed.getByText('No longer on this node')).toBeTruthy();
+    expect(subscribed.queryByRole('link', { name: 'Gone Library' })).toBeNull();
+    expect(subscribed.getAllByRole('button', { name: /press to unsubscribe$/ })).toHaveLength(2);
+  });
+
+  test('Subscribed keeps every row with unsubscribe when the channels of the node cannot be loaded', () => {
+    answering({ data: { name: 'Odisee', channel: 'ome.odisee' } });
+    vi.mocked(useChannels).mockReturnValue({
+      ...loaded,
+      data: undefined,
+      isError: true,
+      error: new ApiError('down', { kind: 'network' }),
+    } as unknown as ReturnType<typeof useChannels>);
+    subscribedTo(subscription('ome.openstax', 'OpenStax'));
+    renderLibrary('/my-library/subscribed');
+
+    const subscribed = subscribedRegion();
+    expect(subscribed.getByText('The list could not be refreshed')).toBeTruthy();
+    expect(subscribed.getByRole('button', { name: 'Subscribed to OpenStax, press to unsubscribe' })).toBeTruthy();
+    expect(subscribed.queryByText('No longer on this node')).toBeNull();
+  });
+
+  test('Subscribed on a node without a database says so and offers no retry', () => {
+    answering();
+    vi.mocked(useSubscriptions).mockReturnValue({
+      ...loaded,
+      data: undefined,
+      isError: true,
+      error: new ApiError('no database', { kind: 'http', status: 503, body: null }),
+    } as unknown as ReturnType<typeof useSubscriptions>);
+    renderLibrary('/my-library/subscribed');
+
+    const subscribed = subscribedRegion();
+    expect(subscribed.getByText('Subscriptions are off on this node')).toBeTruthy();
+    expect(subscribed.queryByRole('button', { name: /Try again/ })).toBeNull();
+  });
+
+  test('after an unsubscribe the focus moves to the line with the new count', () => {
+    answering({ data: { name: 'Odisee', channel: 'ome.odisee' } });
+    subscribedTo(subscription('ome.a'), subscription('ome.b'));
+    const { rerender } = render(subscribedPage(), { wrapper: AppWrapper });
+    screen.getAllByRole('button', { name: /press to unsubscribe$/ })[1]?.focus();
+
+    subscribedTo(subscription('ome.a'));
+    rerender(subscribedPage());
+
+    const countLine = subscribedRegion().getByText(/^Your library subscribes to 1 channel\./);
+    expect(countLine.getAttribute('role')).toBe('status');
+    expect(document.activeElement).toBe(countLine);
+  });
+
+  test('the focus stays where it is when the list loads or grows', () => {
+    answering({ data: { name: 'Odisee', channel: 'ome.odisee' } });
+    vi.mocked(useSubscriptions).mockReturnValue({
+      ...loaded,
+      isPending: true,
+      data: undefined,
+    } as unknown as ReturnType<typeof useSubscriptions>);
+    const { rerender } = render(subscribedPage(), { wrapper: AppWrapper });
+    const tab = sections().getByRole('link', { name: 'Subscribed' });
+    tab.focus();
+
+    subscribedTo(subscription('ome.a'));
+    rerender(subscribedPage());
+    expect(document.activeElement).toBe(tab);
+
+    subscribedTo(subscription('ome.a'), subscription('ome.b'));
+    rerender(subscribedPage());
+    expect(document.activeElement).toBe(tab);
   });
 
   test('Shared lists the newest resources of the channel of this library, with a link to the rest', () => {

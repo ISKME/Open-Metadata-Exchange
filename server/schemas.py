@@ -227,6 +227,7 @@ class ChannelSummaryData(BaseModel):
     )
     numCollections: int
     lastModified: datetime
+    subscribed: bool = False
 
 
 class ExploreSection(BaseModel):

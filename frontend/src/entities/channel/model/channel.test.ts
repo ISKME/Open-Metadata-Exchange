@@ -10,6 +10,7 @@ import {
   nodeLibraryOf,
   resourceCount,
   tileOf,
+  withSubscribed,
   type Channel,
 } from './channel';
 
@@ -22,6 +23,7 @@ const openstax: Channel = {
   logo: null,
   numCollections: 2,
   lastModified: '2026-12-01T10:00:00Z',
+  subscribed: false,
 };
 
 function summary(sections: Schemas['ExploreSection'][]): Schemas['ExploreSummary'] {
@@ -120,4 +122,11 @@ test('libraryCrumb leads to the library of a channel, and is left out without on
   expect(libraryCrumb(openstax)).toEqual({ label: 'Odisee', to: '/libraries/Odisee' });
   expect(libraryCrumb({ ...openstax, library: ' ' })).toBeNull();
   expect(libraryCrumb(undefined)).toBeNull();
+});
+
+describe('subscriptions', () => {
+  test('withSubscribed changes only the channel it names', () => {
+    const channels = [openstax, { ...openstax, slug: 'ome.other' }];
+    expect(withSubscribed(channels, 'ome.other', true).map(({ subscribed }) => subscribed)).toEqual([false, true]);
+  });
 });

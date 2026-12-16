@@ -12,6 +12,7 @@ const odisee: Channel = {
   logo: 'https://node.example/api/imls/demo/odisee.svg',
   numCollections: 2,
   lastModified: '2026-12-01T10:00:00Z',
+  subscribed: false,
 };
 
 function logoImage(container: HTMLElement): HTMLImageElement | null {

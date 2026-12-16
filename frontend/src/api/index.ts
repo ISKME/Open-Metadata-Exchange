@@ -3,6 +3,7 @@ import type { components } from './schema';
 export { ApiProvider, useApiClient, type ApiProviderProps } from './ApiProvider';
 export { ApiError, isHttpError, setOldPagesApiUrl, type ApiErrorKind } from './client';
 export { loadErrorMessage } from './loadErrorMessage';
+export { shouldRetry } from './queryClient';
 export type { components, paths } from './schema';
 
 export type Schemas = components['schemas'];

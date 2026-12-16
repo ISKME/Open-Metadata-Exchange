@@ -35,6 +35,10 @@ export function channelsOf(summary: Schemas['ExploreSummary']): Channel[] {
   return section.data;
 }
 
+export function withSubscribed(channels: Channel[], slug: string, subscribed: boolean): Channel[] {
+  return channels.map((channel) => (channel.slug === slug ? { ...channel, subscribed } : channel));
+}
+
 export function resourceCount(count: number): string {
   if (count === 0) return 'No resources yet';
   return counted(count, 'resource', 'resources');
