@@ -47,6 +47,7 @@ interface ChannelResourcesProps {
 }
 
 function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
+  const nodeChannel = useIsNodeChannel(slug);
   const headingId = useId();
   const statusRef = useRef<HTMLElement>(null);
   const query = useDebouncedValue(search.query, FILTER_DELAY_MS);
@@ -94,7 +95,7 @@ function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
               : { title: 'This channel has no resources yet' })}
           />
         ) : (
-          <ResourceList result={result} titleAs="h3" withChannel={false} />
+          <ResourceList result={result} titleAs="h3" withChannel={false} withSave={!nodeChannel} />
         )}
         <Pagination
           label="Pages of resources"
@@ -162,7 +163,7 @@ function ChannelHeader({ channel }: { channel: Channel }) {
         title={displayName(channel)}
         meta={<ChannelMeta channel={channel} withLibrary />}
         tile={<ChannelLogo channel={channel} size="lg" />}
-        action={nodeChannel ? undefined : <SubscribeButton channel={channel} />}
+        action={<SubscribeButton channel={channel} />}
       />
       {nodeChannel && <NodeLibraryNote>The library of this node shares its resources in this channel.</NodeLibraryNote>}
     </>

@@ -4,7 +4,7 @@ import { createMemoryRouter, parsePath, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { ApiError } from '@/api';
 import type * as ChannelModule from '@/entities/channel';
-import { useChannels } from '@/entities/channel';
+import { useChannels, useIsNodeChannel } from '@/entities/channel';
 import { openstax } from '@/entities/channel/model/fixtures';
 import type * as ResourceModule from '@/entities/resource';
 import { useResourceDetail } from '@/entities/resource';
@@ -17,6 +17,7 @@ import { ResourcePage } from './ResourcePage';
 vi.mock('@/entities/channel', async (importOriginal) => ({
   ...(await importOriginal<typeof ChannelModule>()),
   useChannels: vi.fn(),
+  useIsNodeChannel: vi.fn(() => false),
 }));
 vi.mock('@/entities/resource', async (importOriginal) => ({
   ...(await importOriginal<typeof ResourceModule>()),
@@ -40,6 +41,25 @@ function renderResource(url = '/channels/ome.openstax/resources/biology-2e-1', s
 }
 
 describe('ResourcePage', () => {
+  beforeEach(() => vi.mocked(useIsNodeChannel).mockReturnValue(false));
+
+  test('a resource of the own library says so under its title and has no Save', () => {
+    vi.mocked(useIsNodeChannel).mockReturnValue(true);
+    answering({ data: biology });
+    renderResource();
+
+    expect(screen.getByText(/^Your library/).closest('p')?.textContent).toMatch(/^Published .* · Your library/);
+    expect(screen.queryByRole('button', { name: /^Save to My Library/ })).toBeNull();
+  });
+
+  test('a resource of another library has Save and no Your library', () => {
+    answering({ data: biology });
+    renderResource();
+
+    expect(screen.getByRole('button', { name: /^Save to My Library/ })).toBeTruthy();
+    expect(screen.queryByText(/^Your library/)).toBeNull();
+  });
+
   test('asks for the resource by the number at the end of the URL', () => {
     answering({ data: biology });
     renderResource('/channels/ome.openstax/resources/biology-2e-7');

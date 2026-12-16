@@ -4,7 +4,15 @@ import Typography from '@mui/material/Typography';
 import { useId } from 'react';
 import { Navigate, useLocation, useParams } from 'react-router';
 import { loadErrorMessage } from '@/api';
-import { ChannelLogo, displayName, libraryCrumb, useChannels, type Channel } from '@/entities/channel';
+import {
+  ChannelLogo,
+  displayName,
+  libraryCrumb,
+  NodeLibraryLabel,
+  useChannels,
+  useIsNodeChannel,
+  type Channel,
+} from '@/entities/channel';
 import { resourceIdOf, resourcePath, useResourceDetail, type ResourceDetail } from '@/entities/resource';
 import { SaveButton } from '@/features/SaveResource';
 import { channelPath, fromSearchOf, routes } from '@/shared/config/routes';
@@ -37,10 +45,10 @@ function details(resource: ResourceDetail, channelName: string): Detail[] {
   return [...words, channel, { term: 'Licence', value: licenceValue }];
 }
 
-function ResourceActions({ resource }: { resource: ResourceDetail }) {
+function ResourceActions({ resource, nodeChannel }: { resource: ResourceDetail; nodeChannel: boolean }) {
   return (
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3} sx={{ alignItems: 'flex-start' }}>
-      <SaveButton resource={resource} />
+      {!nodeChannel && <SaveButton resource={resource} />}
       {resource.sourceUrl && <ExternalButtonLink href={resource.sourceUrl}>View resource</ExternalButtonLink>}
     </Stack>
   );
@@ -86,14 +94,25 @@ function ResourceUpdates({ resource }: { resource: ResourceDetail }) {
 
 function ResourceView({ resource, channel }: { resource: ResourceDetail; channel: Channel | undefined }) {
   const channelName = channel ? displayName(channel) : UNKNOWN_CHANNEL;
+  const nodeChannel = useIsNodeChannel(resource.channel);
   return (
     <>
       <EntityHeader
         kind={channelName}
         title={resource.title}
-        meta={publishedLine(resource)}
+        meta={
+          nodeChannel ? (
+            <>
+              {publishedLine(resource)}
+              {VALUE_SEPARATOR}
+              <NodeLibraryLabel />
+            </>
+          ) : (
+            publishedLine(resource)
+          )
+        }
         tile={<ChannelLogo channel={channel ?? { slug: resource.channel, logo: resource.channelLogo }} size="lg" />}
-        action={<ResourceActions resource={resource} />}
+        action={<ResourceActions resource={resource} nodeChannel={nodeChannel} />}
       />
       <Box
         sx={{

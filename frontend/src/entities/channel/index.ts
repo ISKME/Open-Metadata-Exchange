@@ -14,4 +14,5 @@ export {
 export { ChannelLogo, type ChannelLogoProps } from './ui/ChannelLogo';
 export { ChannelMeta, type ChannelMetaProps } from './ui/ChannelMeta';
 export { ChannelRow, type ChannelRowProps } from './ui/ChannelRow';
+export { NodeLibraryLabel } from './ui/NodeLibraryLabel';
 export { NodeLibraryNote } from './ui/NodeLibraryNote';

@@ -4,7 +4,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { visuallyHidden } from '@mui/utils';
 import { useEffect, useRef, type Ref } from 'react';
-import { useIsNodeChannel } from '@/entities/channel';
+import { NodeLibraryLabel, useIsNodeChannel } from '@/entities/channel';
 import type { Resource } from '@/entities/resource';
 import { Button, DoneLabel } from '@/shared/ui';
 import { useSaveResource } from '../api/useSaveResource';
@@ -91,6 +91,6 @@ export function SaveButton({ resource }: { resource: SaveTarget }) {
     if (done && pressedRef.current) resultRef.current?.focus();
   }, [done]);
 
-  if (nodeChannel && state.kind === 'idle') return null;
+  if (nodeChannel && state.kind === 'idle') return <NodeLibraryLabel />;
   return <SaveControl resource={resource} state={state} save={press} resultRef={resultRef} />;
 }

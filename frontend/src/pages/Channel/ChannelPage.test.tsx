@@ -41,12 +41,13 @@ function renderChannel(url = '/channels/ome.openstax') {
 const at = (router: ReturnType<typeof renderChannel>) => router.state.location.pathname + router.state.location.search;
 
 describe('ChannelPage', () => {
-  test('the channel of this node has no Subscribe, and leads to what it shares in My Library', () => {
+  test('the channel of this node says Your library instead of Subscribe and Save, and leads to My Library', () => {
     answering({ data: [openstax, oapen] }, undefined, { name: 'OpenStax College', channel: 'ome.openstax' });
     renderChannel();
 
     expect(screen.queryByRole('button', { name: /^Subscribe/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Save to My Library/ })).toBeNull();
+    expect(screen.getAllByText(/^Your library/)).toHaveLength(1);
     expect(screen.getByText(/The library of this node shares its resources in this channel/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'See what it shares in My Library' }).getAttribute('href')).toBe(
       '/my-library/shared',
@@ -65,6 +66,8 @@ describe('ChannelPage', () => {
       .map((link) => link.getAttribute('href'));
     expect(libraryLinks).toEqual(['/libraries/OpenStax']);
     expect(screen.getByRole('button', { name: 'Subscribe to OpenStax' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Save to My Library/ }).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^Your library/)).toBeNull();
     const breadcrumb = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
     expect(breadcrumb.getByRole('link', { name: 'Explore' }).getAttribute('href')).toBe('/explore');
     expect(breadcrumb.getByRole('link', { name: 'OpenStax' }).getAttribute('href')).toBe('/libraries/OpenStax');

@@ -1,7 +1,7 @@
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { visuallyHidden } from '@mui/utils';
-import { displayName, useIsNodeChannel, type Channel } from '@/entities/channel';
+import { displayName, NodeLibraryLabel, useIsNodeChannel, type Channel } from '@/entities/channel';
 import { Button } from '@/shared/ui';
 import { useSubscribe } from '../api/subscriptions';
 import { buttonName, buttonText, doneMessage } from '../model/subscribeState';
@@ -11,7 +11,7 @@ const messageSx = { maxInlineSize: '28ch' } as const;
 export function SubscribeButton({ channel }: { channel: Pick<Channel, 'name' | 'slug' | 'subscribed'> }) {
   const nodeChannel = useIsNodeChannel(channel.slug);
   const { state, setSubscribed } = useSubscribe(channel.slug);
-  if (nodeChannel) return null;
+  if (nodeChannel && !channel.subscribed && state.kind === 'idle') return <NodeLibraryLabel />;
 
   const { subscribed } = channel;
   const name = displayName(channel);

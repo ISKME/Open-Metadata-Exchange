@@ -31,6 +31,7 @@ test('a resource of the channel this node shares in has no Save', () => {
   } as ReturnType<typeof useNodeLibrary>);
   inState({ kind: 'idle' });
   expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.getByText(/^Your library/)).toBeTruthy();
 });
 
 test('a save that started stays when the node library then names its channel', () => {
