@@ -130,7 +130,6 @@ if __name__ == "__main__":
     here = Path(__file__).parent
     article = nntp_article(title="Example Article", attachments=here.glob("*.json"))
     Path(here / "example_article.eml").write_text(str(article))
-    # print(article)
     print(f"Subject: {article['Subject']}")
     for attachment in article.iter_attachments():
         print(f"Attachment: {attachment.get_filename()}")

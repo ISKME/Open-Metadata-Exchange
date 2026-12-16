@@ -1,5 +1,5 @@
--- Which CMS item belongs to which OME card (#228, ADR 0011 §4).
--- message_id: the NNTP Message-ID of the article, the OME ID (#221).
+-- Which CMS item belongs to which OME card.
+-- message_id: the NNTP Message-ID of the article, the OME ID.
 -- cms_id and cms_url: the item in this library's CMS (for DSpace the item UUID).
 -- source: 'published' when this node posted the item, 'saved' when a librarian
 -- saved a card from the network into the CMS.
