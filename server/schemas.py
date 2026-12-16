@@ -210,6 +210,14 @@ class ResourceDetailData(BaseModel):
     visits: int
     collections: list[str]
     subjects: list[str] = []
+    messageId: str
+    savedUrl: str | None = Field(
+        default=None,
+        description=(
+            "URL of the card's item in this library's CMS. Null when no librarian "
+            "saved the card, or when the node database did not answer."
+        ),
+    )
 
 
 class ChannelSummaryData(BaseModel):
@@ -265,6 +273,14 @@ class ResourcePageData(BaseModel):
     saves_count: int = 0
     downloads_count: int = 0
     history: list[str] = []
+    messageId: str
+    savedUrl: str | None = Field(
+        default=None,
+        description=(
+            "URL of the card's item in this library's CMS. Null when no librarian "
+            "saved the card, or when the node database did not answer."
+        ),
+    )
 
 
 class ResourcePageResponse(BaseModel):
@@ -334,6 +350,13 @@ class CollectionDetails(BaseModel):
     sortBy: str
     sortByOptions: list[SortOption]
     pagination: PaginationOptions
+    notOnNode: int = Field(
+        default=0,
+        description=(
+            "Saved cards that are no longer on this node. Their items are still in "
+            "the CMS. Only the list of saved cards counts them."
+        ),
+    )
 
 
 class ExploreSummary(BaseModel):

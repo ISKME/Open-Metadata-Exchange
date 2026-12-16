@@ -20,26 +20,16 @@ import {
   LIBRARY_SECTIONS,
   MY_LIBRARY_START,
   myLibraryPath,
-  routes,
   type LibrarySection,
 } from '@/shared/config/routes';
 import { AppLink, EmptyState, ErrorState, LoadingRows, PageHeader, TabLinks } from '@/shared/ui';
 import { ResourceList } from '@/widgets/ResourceList';
 import { librarySectionOf, sectionLabel } from './librarySections';
+import { SavedSection } from './SavedSection';
 import { SubscribedSection } from './SubscribedSection';
 
 const SHARED_ROWS = 10;
 const LOADING_ROWS = 3;
-
-function SavedSection() {
-  return (
-    <EmptyState
-      title="Your saved resources will show here"
-      message="This node does not keep a list of what it saved yet. That comes in a next version of OME. Until then, Saved on a resource links to its item in your library."
-      action={<AppLink to={routes.search}>Search for resources</AppLink>}
-    />
-  );
-}
 
 function SharedSection({ library }: { library: NodeLibrary }) {
   const {

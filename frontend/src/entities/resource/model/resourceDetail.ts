@@ -22,6 +22,7 @@ export interface ResourceDetail {
   sourceUrl: WebAddress | null;
   history: string[];
   channelLogo: WebAddress | null;
+  savedUrl: WebAddress | null;
 }
 
 const CC_LICENCE = /^CC-(BY(?:-NC)?(?:-ND|-SA)?)-(\d\.\d)$/i;
@@ -74,5 +75,6 @@ export function resourceDetailOf({ resource }: Schemas['ResourcePageResponse']):
     sourceUrl: webAddressOf(resource.micrositeResourceURL),
     history: resource.history,
     channelLogo: webAddressOf(resource.thumbnail),
+    savedUrl: webAddressOf(resource.savedUrl),
   };
 }

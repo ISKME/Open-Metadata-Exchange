@@ -22,8 +22,11 @@ export type LibrarySection = (typeof LIBRARY_SECTIONS)[number];
 
 export const MY_LIBRARY_START: LibrarySection = 'shared';
 
-export function myLibraryPath(section: LibrarySection): string {
-  return generatePath(routes.myLibrarySection, { section });
+export function myLibraryPath(section: LibrarySection, page = FIRST_PAGE): string {
+  return withSearch(
+    generatePath(routes.myLibrarySection, { section }),
+    withPage(new URLSearchParams(), page).toString(),
+  );
 }
 
 export function libraryPath(name: string): string {

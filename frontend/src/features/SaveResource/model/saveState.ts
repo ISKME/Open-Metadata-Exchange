@@ -26,13 +26,17 @@ function isSavedItem(value: unknown): value is Schemas['SavedItem'] {
   return typeof value === 'object' && value !== null && typeof (value as { cms_url?: unknown }).cms_url === 'string';
 }
 
+export function isAlreadySaved(error: unknown): boolean {
+  return isHttpError(error) && error.status === ALREADY_SAVED;
+}
+
 export function savedState(answer: Schemas['SaveResponse']): SaveState {
   return { kind: 'saved', cmsUrl: answer.cms_url || null };
 }
 
 export function stateAfterError(error: unknown): SaveState {
   if (!isHttpError(error)) return { kind: 'failed', message: RETRY_MESSAGE, canRetry: true };
-  if (error.status === ALREADY_SAVED) {
+  if (isAlreadySaved(error)) {
     const detail = (error.body as { detail?: unknown } | null)?.detail;
     return { kind: 'saved', cmsUrl: isSavedItem(detail) ? detail.cms_url : null };
   }

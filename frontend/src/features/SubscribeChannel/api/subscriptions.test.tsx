@@ -169,7 +169,9 @@ test('a channel that is gone when subscribing loads the channels again', async (
 });
 
 test('a node without a database is asked once, not again and again', async () => {
-  get.mockRejectedValue(new ApiError('no database', { kind: 'http', status: 503, body: null }));
+  get.mockRejectedValue(
+    new ApiError('no database', { kind: 'http', status: 503, body: { detail: 'This node runs without a database' } }),
+  );
   const client = new QueryClient({ defaultOptions: { queries: { retry: 2, retryDelay: 0 } } });
   const { result } = renderHook(() => useSubscriptions(), {
     wrapper: ({ children }: { children: ReactNode }) => (

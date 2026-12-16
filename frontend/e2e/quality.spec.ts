@@ -192,7 +192,21 @@ const REBUILT_PAGES: RebuiltPage[] = [
     prepare: (page) => page.route('**/api/**', (route) => route.fulfill({ status: 403, json: {} })),
     ready: (page) => page.getByRole('heading', { level: 1, name: 'The resource could not be loaded' }),
   },
-  { name: 'My Library, Saved', path: '/my-library/saved', ready: (page) => page.getByText('Your saved resources will show here') },
+  {
+    name: 'My Library, Saved',
+    path: '/my-library/saved',
+    prepare: (page) =>
+      page.routeFromHAR(desktopRecording('my-library-saved-without-saved-resources-leads-to-search'), {
+        url: '**/api/**',
+      }),
+    ready: (page) => page.getByText('Nothing saved yet'),
+  },
+  {
+    name: 'My Library, Saved when the node fails',
+    path: '/my-library/saved',
+    prepare: (page) => page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} })),
+    ready: (page) => page.getByRole('alert').filter({ hasText: 'Your saved resources could not be loaded' }),
+  },
   {
     name: 'My Library, Subscribed',
     path: '/my-library/subscribed',

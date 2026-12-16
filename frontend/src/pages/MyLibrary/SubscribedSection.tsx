@@ -2,10 +2,9 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { visuallyHidden } from '@mui/utils';
 import { useEffect, useRef } from 'react';
-import { loadErrorMessage } from '@/api';
+import { isNoDatabase, loadErrorMessage } from '@/api';
 import { ChannelLogo, ChannelRow, displayName, useChannels } from '@/entities/channel';
 import {
-  isNoDatabase,
   NO_DATABASE_MESSAGE,
   SubscribeButton,
   subscribedRows,

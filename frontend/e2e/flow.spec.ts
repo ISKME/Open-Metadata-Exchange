@@ -350,15 +350,6 @@ test.describe('Search', () => {
 });
 
 test.describe('My Library', () => {
-  test('Saved says when the list comes', async ({ page }, testInfo) => {
-    await page.goto('/my-library/saved');
-    await expect(page.getByRole('heading', { level: 1, name: 'My Library' })).toBeVisible();
-    const sections = page.getByRole('navigation', { name: 'My Library' });
-    await expect(sections.getByRole('link', { name: 'Saved' })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByText('Your saved resources will show here')).toBeVisible();
-    await attachScreenshot(page, testInfo);
-  });
-
   test('opens on Shared, which lists the resources of the channel of this library', async ({ page }, testInfo) => {
     await page.goto('/my-library');
     await expect(page).toHaveURL('/my-library/shared');
@@ -377,6 +368,19 @@ test.describe('My Library', () => {
     await page.getByRole('link', { name: 'See what it shares in My Library' }).click();
     await expect(page).toHaveURL('/my-library/shared');
     await expect(page.getByRole('main').getByRole('article').first()).toBeVisible();
+  });
+
+  test('Saved without saved resources leads to Search', async ({ page }, testInfo) => {
+    await page.goto('/my-library/saved');
+    await expect(page.getByRole('heading', { level: 1, name: 'My Library' })).toBeVisible();
+    const sections = page.getByRole('navigation', { name: 'My Library' });
+    await expect(sections.getByRole('link', { name: 'Saved' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByText('Nothing saved yet')).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Search for resources' })).toHaveAttribute(
+      'href',
+      '/search',
+    );
+    await attachScreenshot(page, testInfo);
   });
 
   test('an old sub-page moves to its section', async ({ page }) => {

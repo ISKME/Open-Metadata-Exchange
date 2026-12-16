@@ -9,6 +9,7 @@ import type { Resource } from '@/entities/resource';
 import { Button, DoneLabel } from '@/shared/ui';
 import { useSaveResource } from '../api/useSaveResource';
 import type { SaveState } from '../model/saveState';
+import type { SaveTarget } from '../model/saveTarget';
 
 function buttonText(state: SaveState): string {
   if (state.kind === 'saving') return 'Saving…';
@@ -74,7 +75,7 @@ function SaveControl({ resource, state, save, resultRef }: SaveControlProps) {
   );
 }
 
-export function SaveButton({ resource }: { resource: Pick<Resource, 'channel' | 'id' | 'title'> }) {
+export function SaveButton({ resource }: { resource: SaveTarget }) {
   const { state, save } = useSaveResource(resource);
   const nodeChannel = useIsNodeChannel(resource.channel);
   const resultRef = useRef<HTMLElement>(null);

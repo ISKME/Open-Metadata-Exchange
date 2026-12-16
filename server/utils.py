@@ -215,6 +215,7 @@ def post_to_details(post: Post) -> ResourceDetailData:
         visits=22,
         collections=post.channels,
         subjects=subjects_of(post),
+        messageId=post.message_id,
     )
 
 
@@ -596,7 +597,7 @@ def readable_posts(channel: str) -> list[Post]:
     try:
         return dated(get_all_posts(channel), channel)
     except ChannelNotFoundError:
-        print(f"Skipping subscribed channel {channel}: it is not on INN", flush=True)
+        print(f"Skipping channel {channel}: it is not on INN", flush=True)
         return []
 
 
@@ -634,6 +635,42 @@ def subscribed_resources(
         logos,
         resource_filters(channel_items, posts, []),
     )
+
+
+def saved_resources(
+    saved: list[str], *, page: int, per_page: int
+) -> ChannelResourcesResponse:
+    """The cards of these Message-IDs on this node, in the order of `saved`.
+
+    A saved card that is no longer on INN, or that this node cannot read, is left
+    out of the list and counted in `notOnNode`, because its item is still in the CMS.
+    """
+    order = {message_id: index for index, message_id in enumerate(saved)}
+    found: dict[str, Post] = {}
+    logos: dict[str, str | None] = {}
+    channel_items = []
+    for slug, description, channel_plugin in get_channels_on_this_node():
+        logos[slug] = logo_of(channel_plugin)
+        in_channel = [p for p in readable_posts(slug) if p.message_id in order]
+        found.update((post.message_id, post) for post in in_channel)
+        if in_channel:
+            channel_items.append(
+                channel_filter_item(
+                    slug, description, channel_plugin, len(in_channel), selected=False
+                )
+            )
+    missing = [message_id for message_id in saved if message_id not in found]
+    if missing:
+        print(f"Saved cards not on this node: {', '.join(missing)}", flush=True)
+    posts = sorted(found.values(), key=lambda post: order[post.message_id])
+    answer = resources_response(
+        posts,
+        ResourcesPage(sort="newest", page=page, per_page=per_page),
+        logos,
+        resource_filters(channel_items, posts, []),
+    )
+    answer.resources.notOnNode = len(missing)
+    return answer
 
 
 def resources_response(
@@ -731,5 +768,6 @@ def post_to_page(post: Post) -> ResourcePageResponse:
             license_title=card.spdx_license_expression,
             micrositeResourceURL=card.source_url,
             thumbnail=channel_plugin.logo if channel_plugin else "",
+            messageId=post.message_id,
         ),
     )

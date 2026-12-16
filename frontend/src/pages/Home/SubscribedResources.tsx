@@ -1,11 +1,10 @@
 import Stack from '@mui/material/Stack';
-import { loadErrorMessage } from '@/api';
+import { isNoDatabase, loadErrorMessage } from '@/api';
 import { resourceCount } from '@/entities/channel';
 import type { Resource } from '@/entities/resource';
 import {
   allResourcesPath,
   isNewSince,
-  isNoDatabase,
   NO_DATABASE_MESSAGE,
   useSubscribedResources,
   useSubscriptions,

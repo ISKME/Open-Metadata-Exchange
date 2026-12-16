@@ -1,6 +1,6 @@
 export { useSubscribedResources, useSubscriptions } from './api/subscriptions';
 export { isNewSince } from './model/newSince';
-export { isNoDatabase, NO_DATABASE_MESSAGE } from './model/subscribeState';
+export { NO_DATABASE_MESSAGE } from './model/subscribeState';
 export {
   allResourcesPath,
   subscribedRows,

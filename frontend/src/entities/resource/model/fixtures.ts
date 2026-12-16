@@ -25,6 +25,7 @@ export const biology: Resource = {
   visits: 0,
   collections: [],
   subjects: ['Biology'],
+  messageId: '<biology-2e@openstax.test>',
 };
 
 export const python: Resource = {
@@ -35,6 +36,7 @@ export const python: Resource = {
   subjects: [],
   channel: 'ome.oapen_books',
   thumbnail: '',
+  messageId: '<think-python@oapen.test>',
 };
 
 export function resultOf(resources: Resource[], total = resources.length): SearchResult {
@@ -80,5 +82,6 @@ export const biologyPage: Schemas['ResourcePageResponse'] = {
     saves_count: 0,
     downloads_count: 0,
     history: [],
+    messageId: '<biology-2e@openstax.test>',
   },
 };

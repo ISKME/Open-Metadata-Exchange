@@ -65,5 +65,11 @@ test('resourceDetailOf takes what the page shows from the answer', () => {
     sourceUrl: null,
     history: [],
     channelLogo: null,
+    savedUrl: null,
   });
+});
+
+test('resourceDetailOf keeps the address of a saved card', () => {
+  const saved = { ...biologyPage, resource: { ...biologyPage.resource, savedUrl: 'https://dspace.example/items/1' } };
+  expect(resourceDetailOf(saved).savedUrl).toBe('https://dspace.example/items/1');
 });

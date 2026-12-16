@@ -32,6 +32,7 @@ from server import card_mapping, db, ome_node
 from server.card_mapping import CardMapping
 from server.main import app, current_plugin, node_db
 from server.plugins.ome_plugin import (
+    CardAlreadySavedError,
     EducationResource,
     ItemNotFoundError,
     OMEPlugin,
@@ -427,3 +428,46 @@ def test_a_card_this_node_published_gives_409(
         assert response.status_code == HTTPStatus.CONFLICT
         assert response.json() == {"detail": OTHER_ITEM.model_dump()}
         assert calls == []
+
+
+class AlreadyInCmsPlugin(OMEPlugin):
+    @override
+    def save_resource(self, resource: EducationResource, ome_id: str) -> SavedItem:
+        raise CardAlreadySavedError(ITEM)
+
+
+@needs_database
+@pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
+def test_an_item_the_cms_had_already_is_noted_as_saved(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ome_node, "get_post", lambda _channel, _number: card_post())
+    app.dependency_overrides[current_plugin] = AlreadyInCmsPlugin
+    try:
+        with node_with_database() as database:
+            response = client().post(SAVE_URL, json={"id": 7})
+            assert response.status_code == HTTPStatus.CONFLICT
+            found = run(by_message_id(database, MESSAGE_ID))
+            assert found is not None
+            assert (found.cms_id, found.source) == (ITEM.cms_id, "saved")
+    finally:
+        app.dependency_overrides.pop(current_plugin, None)
+
+
+@pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
+def test_save_works_when_the_database_does_not_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def pool_without_answer() -> AsyncIterator[AsyncConnectionPool]:
+        unreachable = "postgresql://ome@127.0.0.1:1/ome"
+        async with AsyncConnectionPool(unreachable, open=False, timeout=0.5) as pool:
+            yield pool
+
+    with saving_plugin(monkeypatch) as calls:
+        app.dependency_overrides[node_db] = pool_without_answer
+        try:
+            response = client().post(SAVE_URL, json={"id": 7})
+        finally:
+            app.dependency_overrides.pop(node_db, None)
+    assert response.status_code == HTTPStatus.OK, response.text
+    assert calls == [MESSAGE_ID]
