@@ -9,7 +9,6 @@
 
 from types import MappingProxyType
 
-# from pydantic import BaseModel
 from server.plugins.ome_plugin import EducationResource, OMEPlugin
 from server.plugins.qubes.qubes_models import Model, ModelItem
 from server.plugins.qubes.utils import extract_from_url
@@ -72,7 +71,6 @@ if __name__ == "__main__":
     json_path = Path(__file__).parent / "qubes_records.json"
     records = Model.model_validate_json(json_path.read_text()).root
     for i, record in enumerate(records, start=1):
-        # print(f"{i:>2}. {record = }\n")
         print(f"{i:>2}. {record.title = }")
         print(f"{record.description = }")
         print(f"{record.creator = }")
@@ -80,5 +78,3 @@ if __name__ == "__main__":
 
         print(f"{plugin = }")
         print(f"{plugin.mimetypes = }")
-        # TODO(cclauss): fix the next line to read a list of json records.
-        # print(f"{plugin.make_metadata_card_from_json(json_path.read_text()) = }")

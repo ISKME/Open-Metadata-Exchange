@@ -32,8 +32,6 @@ class EducationResource(BaseModel):
         # TBD: usage: Description of usage
     """
 
-    # from .pedigree_record import PedigreeRecord
-
     title: str = ""
     description: str = ""
     authors: list[str] = []

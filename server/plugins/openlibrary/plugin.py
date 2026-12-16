@@ -9,7 +9,6 @@
 
 from types import MappingProxyType
 
-# from pydantic import BaseModel
 from server.plugins.ome_plugin import EducationResource, OMEPlugin
 from server.plugins.openlibrary.openlibrary_authors_models import Model as AuthorsModel
 from server.plugins.openlibrary.openlibrary_work_models import Model as WorkModel
