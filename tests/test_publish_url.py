@@ -40,7 +40,7 @@ def inn_answers(
     def use(answer: Callable[[Post], str | bool]) -> list[Post]:
         sent: list[Post] = []
 
-        def fake_create_post(post: Post) -> str | bool:
+        def fake_create_post(post: Post, _references: str = "") -> str | bool:
             sent.append(post)
             return answer(post)
 

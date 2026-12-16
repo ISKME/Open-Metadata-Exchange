@@ -39,21 +39,31 @@ def page(*records: str, next_page: str = "") -> bytes:
 
 @pytest.fixture
 def sent(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
-    """Answer two pages of a collection and remember the requests."""
-    answers = [
-        page(
+    """Answer two pages of a collection and remember the requests of one read."""
+    pages = {
+        "": page(
             dim_record("123456789/3", "First"),
             dim_record("123456789/4", "Gone", deleted=True),
             next_page="token-2",
         ),
-        page(dim_record("123456789/5", "Second")),
-    ]
+        "token-2": page(dim_record("123456789/5", "Second")),
+    }
     requests: list[dict[str, str]] = []
+    calls = 0
 
     def fake_fetch(base_url: str, params: dict[str, str]) -> bytes:
+        nonlocal calls
+        calls += 1
+        # A reader that ignores the token would ask for page 1 forever.
+        assert calls < 100, "the reader does not follow the resumption token"
         assert base_url == OAI_URL
+        token = params.get("resumptionToken", "")
+        if not token:
+            # A new read of the collection. CI repeats the body of a test with the
+            # same fixture (--iterations, #448), so forget the earlier reads.
+            requests.clear()
         requests.append(params)
-        return answers.pop(0)
+        return pages[token]
 
     monkeypatch.setattr(oai_pmh, "_fetch", fake_fetch)
     return requests

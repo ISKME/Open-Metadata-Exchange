@@ -126,6 +126,16 @@ class OMEPlugin:
         msg = "save_resource() not implemented in the subclass"
         raise NotImplementedError(msg)
 
+    def cms_item_from_url(self, url: str) -> SavedItem:
+        """The CMS ID and URL of the item a link points to (#228).
+
+        Publishing stores them next to the Message-ID of the new article, so a
+        second publish or a save of the card finds the item. Raise the same errors
+        as `make_metadata_card_from_url()`.
+        """
+        msg = "cms_item_from_url() not implemented in the subclass"
+        raise NotImplementedError(msg)
+
 
 # TODO(anooparyal): need to create a class here called 'Site' so that
 # many different sites can use the same plugin but have different
@@ -135,3 +145,8 @@ class OMEPlugin:
 def can_save(plugin: OMEPlugin) -> bool:
     """False for a plugin that keeps the default save_resource()."""
     return type(plugin).save_resource is not OMEPlugin.save_resource
+
+
+def can_map(plugin: OMEPlugin) -> bool:
+    """False for a plugin that keeps the default cms_item_from_url()."""
+    return type(plugin).cms_item_from_url is not OMEPlugin.cms_item_from_url

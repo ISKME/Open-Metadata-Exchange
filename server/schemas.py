@@ -152,6 +152,14 @@ class ErrorResponse(BaseModel):
     detail: str
 
 
+class SubscriptionState(BaseModel):
+    """200 of subscribe and unsubscribe (#356): `since` is None when not subscribed."""
+
+    channel: str
+    subscribed: bool
+    since: datetime | None
+
+
 class AlreadySavedResponse(BaseModel):
     """409 of `POST /api/channel/{name}/save`: the CMS already has the card."""
 
