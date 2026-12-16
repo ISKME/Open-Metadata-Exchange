@@ -9,6 +9,7 @@ ome_faq.md
 README.md
 server/README.md
 INSTALL.md
+frontend/STYLEGUIDE.md
 server/plugins/README.md
 demo/README.md
 CONTRIBUTING.md

@@ -133,6 +133,13 @@ script, the page only needs an element and a script tag:
   give the element `data-nonce` with the nonce of the page.
 - A page that adds the element later, such as a single-page app, works too: OME starts when the
   element appears and stops when it goes.
+- OME has an accessibility statement and a privacy statement under its own path, such as
+  `/ome/accessibility` and `/ome/privacy`. Inside a CMS they have no link of their own, because the
+  footer belongs to the CMS. Link to them from the accessibility statement and the privacy policy
+  of the library website, or from its footer next to them.
+- The app on a node (`/imls/`) has `noindex` and the node has a `robots.txt` that keeps out
+  `/api/` and the API docs. On a CMS page the library decides if search engines index OME, as for
+  any other page.
 
 DSpace does not allow a script in a page, so it needs a route. `cms/dspace` builds the DSpace UI
 with a page `/ome`, a link "OME" in its menu, and loads `ome.js` through its theme config. See

@@ -50,6 +50,8 @@ describe('AppLayout', () => {
     expect(screen.getByRole('link', { name: 'Back to the library website' }).getAttribute('href')).toBe(
       'https://library.example',
     );
+    expect(screen.getByRole('link', { name: 'Accessibility' }).getAttribute('href')).toBe('/accessibility');
+    expect(screen.getByRole('link', { name: 'Privacy' }).getAttribute('href')).toBe('/privacy');
   });
 
   test('inside a CMS page it shows no header and no footer of its own', () => {

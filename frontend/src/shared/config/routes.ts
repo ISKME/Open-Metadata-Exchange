@@ -11,6 +11,8 @@ export const routes = {
   library: '/libraries/:name',
   myLibrary: '/my-library',
   myLibrarySection: '/my-library/:section',
+  accessibility: '/accessibility',
+  privacy: '/privacy',
   devComponents: '/dev/components',
 } as const satisfies Record<string, `/${string}`>;
 

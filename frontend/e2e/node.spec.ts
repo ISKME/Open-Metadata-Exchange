@@ -52,3 +52,11 @@ test('every file the node caches for a year has a hash in its name', () => {
   expect(assets.length).toBeGreaterThan(0);
   expect(assets.filter((file) => !/-[\w-]{8,}\.js(\.map)?$/.test(file))).toEqual([]);
 });
+
+test('the footer leads to the statements under the path of the node, and the app is not indexed', async ({ page }) => {
+  await page.goto('/imls/');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy' }).click();
+  await expect(page).toHaveURL(/\/imls\/privacy$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Privacy statement' })).toBeVisible();
+});

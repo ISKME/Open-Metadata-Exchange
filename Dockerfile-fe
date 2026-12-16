@@ -11,7 +11,7 @@ FROM nginx:latest AS production
 COPY --from=build_image /app/build/ /var/www/html/imls
 COPY server_config/frontend_server/dev/etc/nginx /etc/nginx
 COPY frontend/public/tweaks.css /var/www/html/imls/css/
-COPY ./static/index.html /var/www/html/
+COPY ./static/index.html ./static/robots.txt /var/www/html/
 # The node serves the app under /imls: / is the landing page and /channels belongs to the API.
 # The grep fails the build when index.html has no <div id="root"> to rewrite, because the app then has no base path.
 RUN sed -e 's:/static/:/imls/:g' -e 's:<div id="root">:<div id="root" data-base-path="/imls">:' -i /var/www/html/imls/index.html \

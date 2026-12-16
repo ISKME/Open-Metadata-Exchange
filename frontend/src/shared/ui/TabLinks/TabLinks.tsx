@@ -74,72 +74,73 @@ export function TabLinks<Key extends string>({ label, links, active, currentPath
   }
 
   const list = (
-    <Box
-      component="ul"
-      ref={listRef}
-      sx={(theme) => ({
-        position: 'relative',
-        display: 'flex',
-        gap: 1,
-        margin: 0,
-        padding: 0,
-        listStyle: 'none',
-        ...(menuBelow && {
-          [theme.breakpoints.down(menuBelow)]: { flexDirection: 'column', gap: 0, paddingBlockEnd: 2 },
-        }),
-      })}
-    >
-      {links.map(({ key, label: linkLabel, to }) => (
-        <li key={key}>
-          <Box
-            component={RouterLink}
-            to={to}
-            onClick={() => setMenuOpen(false)}
-            aria-current={key === active ? currentOf(to, currentPath) : undefined}
-            sx={(theme) => ({
-              position: 'relative',
-              display: 'flex',
-              alignItems: 'center',
-              minHeight: theme.spacing(7),
-              paddingInline: 3,
-              ...theme.typography.subtitle1,
-              whiteSpace: 'nowrap',
-              textDecoration: 'none',
-              color: theme.palette.ome.textMuted,
-              transition: transition(['color', 'background-color']),
-              '&::after': {
-                content: '""',
-                position: 'absolute',
-                insetInline: 0,
-                insetBlockEnd: 0,
-                blockSize: ACTIVE_LINE,
-                backgroundColor: alpha(theme.palette.ome.brand, brandEdgeAlpha),
-                transform: 'scaleX(0)',
-                transformOrigin: 'left',
-                transition: transition(['transform'], motion.base),
-              },
-              '&:hover': { color: theme.palette.ome.text, textDecoration: 'none' },
-              '&:hover:not([aria-current])::after': { transform: 'scaleX(1)' },
-              // Inside the tab: the scrolling nav would clip a ring outside it
-              '&:focus-visible': { ...focusRing, outlineOffset: -2 },
-              '&[aria-current]': { color: theme.palette.ome.text },
-              ...(menuBelow && {
-                [theme.breakpoints.down(menuBelow)]: {
-                  borderInlineStart: `${ACTIVE_LINE}px solid transparent`,
-                  '&::after': { display: 'none' },
-                  '&:hover': { backgroundColor: theme.palette.ome.surfaceMuted },
-                  '&[aria-current]': {
-                    borderInlineStartColor: theme.palette.ome.brand,
-                    backgroundColor: theme.palette.ome.brandTint,
-                  },
+    <Box sx={{ position: 'relative' }}>
+      <Box
+        component="ul"
+        ref={listRef}
+        sx={(theme) => ({
+          display: 'flex',
+          gap: 1,
+          margin: 0,
+          padding: 0,
+          listStyle: 'none',
+          ...(menuBelow && {
+            [theme.breakpoints.down(menuBelow)]: { flexDirection: 'column', gap: 0, paddingBlockEnd: 2 },
+          }),
+        })}
+      >
+        {links.map(({ key, label: linkLabel, to }) => (
+          <li key={key}>
+            <Box
+              component={RouterLink}
+              to={to}
+              onClick={() => setMenuOpen(false)}
+              aria-current={key === active ? currentOf(to, currentPath) : undefined}
+              sx={(theme) => ({
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'center',
+                minHeight: theme.spacing(7),
+                paddingInline: 3,
+                ...theme.typography.subtitle1,
+                whiteSpace: 'nowrap',
+                textDecoration: 'none',
+                color: theme.palette.ome.textMuted,
+                transition: transition(['color', 'background-color']),
+                '&::after': {
+                  content: '""',
+                  position: 'absolute',
+                  insetInline: 0,
+                  insetBlockEnd: 0,
+                  blockSize: ACTIVE_LINE,
+                  backgroundColor: alpha(theme.palette.ome.brand, brandEdgeAlpha),
+                  transform: 'scaleX(0)',
+                  transformOrigin: 'left',
+                  transition: transition(['transform'], motion.base),
                 },
-              }),
-            })}
-          >
-            {linkLabel}
-          </Box>
-        </li>
-      ))}
+                '&:hover': { color: theme.palette.ome.text, textDecoration: 'none' },
+                '&:hover:not([aria-current])::after': { transform: 'scaleX(1)' },
+                // Inside the tab: the scrolling nav would clip a ring outside it
+                '&:focus-visible': { ...focusRing, outlineOffset: -2 },
+                '&[aria-current]': { color: theme.palette.ome.text },
+                ...(menuBelow && {
+                  [theme.breakpoints.down(menuBelow)]: {
+                    borderInlineStart: `${ACTIVE_LINE}px solid transparent`,
+                    '&::after': { display: 'none' },
+                    '&:hover': { backgroundColor: theme.palette.ome.surfaceMuted },
+                    '&[aria-current]': {
+                      borderInlineStartColor: theme.palette.ome.brand,
+                      backgroundColor: theme.palette.ome.brandTint,
+                    },
+                  },
+                }),
+              })}
+            >
+              {linkLabel}
+            </Box>
+          </li>
+        ))}
+      </Box>
       <Box
         aria-hidden
         sx={(theme) => ({

@@ -298,6 +298,16 @@ const REBUILT_PAGES: RebuiltPage[] = [
     ready: (page) => page.getByRole('heading', { level: 1, name: 'Page not found' }),
   },
   {
+    name: 'the accessibility statement',
+    path: '/accessibility',
+    ready: (page) => page.getByRole('heading', { level: 1, name: 'Accessibility statement' }),
+  },
+  {
+    name: 'the privacy statement',
+    path: '/privacy',
+    ready: (page) => page.getByRole('heading', { level: 1, name: 'Privacy statement' }),
+  },
+  {
     name: 'the error screen',
     path: '/explore',
     prepare: (page) => page.route('**/assets/Explore-*.js', (route) => route.abort()),
@@ -310,6 +320,12 @@ async function expectNoAxeViolations(page: Page): Promise<void> {
   const { violations } = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
   const summary = violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`);
   expect(summary, 'axe violations').toEqual([]);
+}
+
+// axe skips hidden elements, so it misses an aria-hidden element in a list, which the HTML validator rejects
+async function expectListsHoldOnlyItems(page: Page): Promise<void> {
+  const strayChildren = await page.locator('ul > :not(li, script, template), ol > :not(li, script, template)').count();
+  expect(strayChildren, 'elements in a list that are not a list item').toBe(0);
 }
 
 test.use({ playRecordedApi: false });
@@ -330,6 +346,7 @@ for (const width of WIDTHS) {
         await expect(ready(page)).toBeVisible();
         await expectNoHorizontalScroll(page);
         await expectNoAxeViolations(page);
+        await expectListsHoldOnlyItems(page);
       });
     }
   });

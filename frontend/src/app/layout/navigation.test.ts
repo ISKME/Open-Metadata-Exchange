@@ -11,6 +11,8 @@ describe('pageFor', () => {
     ['/my-library', 'My Library', 'myLibrary'],
     ['/my-library/shared', 'My Library', 'myLibrary'],
     ['/my-library/shared/old', 'Page not found', null],
+    ['/accessibility', 'Accessibility statement', null],
+    ['/privacy', 'Privacy statement', null],
     ['/does-not-exist', 'Page not found', null],
   ])('%s is %s, under tab %s', (pathname, title, tab) => {
     expect(pageFor(pathname)).toMatchObject({ title, tab });
