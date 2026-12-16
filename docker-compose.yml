@@ -20,7 +20,6 @@ services:
     volumes:
       - ./server:/app/server:rw
       - ./static:/app/static:rw
-      - ./templates:/app/templates:rw
     build:
       dockerfile: Dockerfile-api
     environment:

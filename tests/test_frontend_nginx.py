@@ -56,8 +56,6 @@ FASTAPI_PATHS = [
     "/docs",
     "/redoc",
     "/openapi.json",
-    "/channels",
-    "/channel/ome.test",
 ]
 
 pytestmark = [
@@ -198,7 +196,7 @@ def test_fastapi_gets_the_request(site: str, path: str) -> None:
     assert status == 200, f"{path} gives {status}: is FastAPI reached on port 8000?"
     received = json.loads(body)
     assert received["path"] == path
-    # FastAPI builds links (url_for) from Host: this site, not fastapi-server.
+    # FastAPI builds its redirects from Host: this site, not fastapi-server.
     assert received["host"] == site.removeprefix("http://")
 
 
@@ -208,6 +206,12 @@ def test_a_cms_page_can_read_a_failed_api_answer(site: str) -> None:
         urllib.request.urlopen(f"{site}{BROKEN_API_PATH}", timeout=5)  # noqa: S310
     assert failed.value.code == 502
     assert failed.value.headers["Access-Control-Allow-Origin"] == "*"
+
+
+@pytest.mark.parametrize("path", ["/channels", "/channel/ome.test"])
+def test_old_channel_pages_are_gone(site: str, path: str) -> None:
+    status, _body = get(f"{site}{path}")
+    assert status == 404
 
 
 def test_redirect_keeps_the_host_port(site: str) -> None:
