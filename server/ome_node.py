@@ -25,9 +25,10 @@ import dateparser
 import nntp
 from pydantic import ValidationError
 
-from server.get_ome_plugins import load_plugin
+from server.get_ome_plugins import get_newsgroups_from_plugins, load_plugin
 from server.schemas import (
     Attachment,
+    Channel,
     ChannelSummary,
     NewsgroupPost,
     Post,
@@ -72,6 +73,13 @@ def select_group(
         if error.code == NO_SUCH_GROUP:
             raise ChannelNotFoundError(error.code, error.message) from error
         raise
+
+
+def channels() -> Iterator[Channel]:
+    with ClientContextManager() as nntp_client:
+        ome_newsgroups = get_newsgroups_from_plugins()
+        for name, _low, _high, _status in sorted(nntp_client.list_active()):
+            yield Channel(name=name, description=ome_newsgroups.get(name, ""))
 
 
 def channel_summary(channel_name: str) -> ChannelSummary:
@@ -229,4 +237,5 @@ def get_all_posts(channel: str) -> Iterator[Post]:
 
 
 if __name__ == "__main__":
+    print(f"{tuple(channels())=}")
     print(channel_summary("local.test"))
