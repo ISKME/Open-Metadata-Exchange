@@ -39,11 +39,24 @@ def error(code: str) -> bytes:
 
 
 class FakeRepository:
-    """Stands in for the HTTP call: hands out `answers` and remembers `requests`."""
+    """Stands in for the HTTP call: hands out `answers` and remembers `requests`.
+
+    Setting `answers` starts a new run and forgets the earlier requests: CI repeats
+    the body of a test with the same fixture (--iterations, #448).
+    """
 
     def __init__(self) -> None:
-        self.answers: list[bytes] = []
+        self._answers: list[bytes] = []
         self.requests: list[dict[str, str]] = []
+
+    @property
+    def answers(self) -> list[bytes]:
+        return self._answers
+
+    @answers.setter
+    def answers(self, pages: list[bytes]) -> None:
+        self._answers = list(pages)
+        self.requests = []
 
     def fetch(self, base_url: str, params: dict[str, str]) -> bytes:
         assert base_url == BASE_URL
