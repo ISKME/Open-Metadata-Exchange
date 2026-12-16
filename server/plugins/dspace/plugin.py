@@ -259,6 +259,49 @@ class DSpacePlugin(OMEPlugin):
         """Create an EducationResource from a raw JSON string."""
         return self.make_metadata_card(DSpaceItem.model_validate_json(json_payload))
 
+    def cms_item_from_url(self, url: str) -> SavedItem:
+        """The UUID and item page of the item a link points to (#228).
+
+        The CMS ID of a DSpace item is its UUID, not its handle: an item in a review
+        workflow has no handle yet (ADR 0011 §4). An ``/items/<uuid>`` link has
+        the UUID already, a handle link is asked to the REST API. The item page is
+        ``<website>/items/<uuid>``, like the items that `save_resource()` creates.
+        """
+        if not (endpoint := oai_url()):
+            msg = "Neither DSPACE_SERVER_URL nor DSPACE_OAI_URL is set"
+            raise RuntimeError(msg)
+        dspace_server_url = server_url(endpoint)
+        website = ui_url(dspace_server_url).rstrip("/")
+        match = ITEM_UUID_IN_URL.match(urlparse(url.strip()).path)
+        if match and _host_and_port(url) == _host_and_port(website):
+            uuid = match["uuid"].lower()
+        else:
+            handle = self.handle_from_url(url, endpoint)
+            uuid = self.uuid_of_handle(dspace_server_url, handle)
+        return SavedItem(cms_id=uuid, cms_url=f"{website}/items/{uuid}")
+
+    def uuid_of_handle(self, dspace_server_url: str, handle: str) -> str:
+        """Ask the DSpace REST API for the UUID of a handle (no login needed)."""
+        find = f"{dspace_server_url}/api/pid/find"
+        try:
+            # DSpace answers with a redirect to /api/core/items/<uuid>.
+            response = httpx2.get(
+                find, params={"id": f"hdl:{handle}"}, timeout=30, follow_redirects=True
+            )
+        except httpx2.TransportError as error:
+            msg = f"DSpace at {find} did not answer: {error}"
+            raise CMSUnreachableError(msg) from error
+        if response.status_code in UNREACHABLE_STATUSES:
+            msg = f"DSpace at {find} answered {response.status_code}"
+            raise CMSUnreachableError(msg)
+        if response.status_code == httpx2.codes.NOT_FOUND:
+            msg = f"The {self.site_name} DSpace has no item {handle}. Check the link."
+            raise ItemNotFoundError(msg)
+        if not (uuid := response.raise_for_status().json().get("uuid")):
+            msg = f"DSpace gave no UUID for handle {handle}"
+            raise RuntimeError(msg)
+        return uuid
+
     def save_resource(self, resource: EducationResource, ome_id: str) -> SavedItem:
         """Deposit a card from the network as a new DSpace item, through SWORD v2.
 
