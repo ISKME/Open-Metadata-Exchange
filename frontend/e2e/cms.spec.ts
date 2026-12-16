@@ -78,8 +78,8 @@ test.describe(() => {
   test.use({ recordingOf: 'channel-lists-the-resources-of-the-channel' });
 
   test('a deep link opens its page', async ({ page }) => {
-    await page.goto(`${OME_PAGE}/collection-details/ome.openstax/1/resources`);
-    await expect(ome(page).getByRole('link', { name: 'Biology 2e', exact: true }).first()).toBeVisible();
+    await page.goto(`${OME_PAGE}/channels/ome.openstax`);
+    await expect(ome(page).getByRole('link', { name: 'Biology 2e', exact: true })).toBeVisible();
   });
 });
 
@@ -95,9 +95,9 @@ test.describe(() => {
         headers: { 'access-control-allow-origin': '*' },
       });
     });
-    await page.goto(`${OME_PAGE}/collection-details/ome.openstax/1/resources`);
-    await ome(page).getByRole('button', { name: /^Save to my library/ }).click();
-    await expect(ome(page).getByRole('status').filter({ hasText: 'Saved' })).toHaveText('Saved to your library.');
+    await page.goto(`${OME_PAGE}/channels/ome.openstax`);
+    await ome(page).getByRole('button', { name: 'Save: Biology 2e' }).click();
+    await expect(ome(page).getByRole('link', { name: /^Saved/ })).toHaveAttribute('href', 'https://repo.example.org/items/1');
     expect(savedBody).toEqual({ id: 1 });
   });
 });

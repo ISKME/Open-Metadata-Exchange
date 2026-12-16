@@ -4,7 +4,7 @@ describe('pageFor', () => {
   test.each([
     ['/', 'Home', 'home'],
     ['/explore', 'Explore', 'explore'],
-    ['/collection-details/ome.openstax/1/resources', 'Channel', 'explore'],
+    ['/channels/ome.openstax', 'Channel', 'explore'],
     ['/channels/ome.openstax/resources/1', 'Resource', 'explore'],
     ['/libraries/ome.odisee', 'Library', 'explore'],
     ['/search', 'Search', 'home'],

@@ -10,7 +10,6 @@ import {
   pageCountOf,
   shownChannels,
   subjectOptions,
-  withValue,
   type ExploreState,
 } from './exploreState';
 
@@ -124,12 +123,6 @@ describe('select options', () => {
       'Mathematics',
       'Physics',
     ]);
-  });
-
-  test('a value from a link that no channel has is added, so the select shows it', () => {
-    const options = libraryOptions(channels);
-    expect(withValue(options, 'Gone').at(-1)).toEqual({ value: 'Gone', label: 'Gone' });
-    expect(withValue(options, 'MIT')).toBe(options);
   });
 });
 

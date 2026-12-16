@@ -10,14 +10,12 @@ import { SubscribedUpdates } from 'widgets/SubscribedUpdates';
 import { SharedUpdates } from 'widgets/SharedUpdates';
 import IMLSThemeProvider from 'shared/theme/IMLSThemeProvider';
 import { Asset } from '../../../pages/Asset';
-import { CollectionDetails } from '../../../pages/CollectionDetails/ui/CollectionDetails';
 import { SubscribedContent } from '../../../widgets/SubscribedContent';
 import { SharedContent } from '../../../widgets/SharedContent';
 import { LibraryContent } from '../../../widgets/LibraryContent';
 
 export enum AppRoutes {
   LIBRARY = 'library',
-  DETAILS = 'details',
   MICROSITE = 'microsite',
   ASSET = 'asset',
   NOT_FOUND = 'not_found',
@@ -25,7 +23,6 @@ export enum AppRoutes {
 
 export const RoutePath: Record<AppRoutes, string> = {
   [AppRoutes.LIBRARY]: `${routes.myLibrary}/*`,
-  [AppRoutes.DETAILS]: routes.channelPage,
   [AppRoutes.MICROSITE]: routes.library,
   [AppRoutes.ASSET]: routes.resource,
   [AppRoutes.NOT_FOUND]: '*',
@@ -78,14 +75,6 @@ export const routeConfig: Record<AppRoutes, RouteObject> = {
         element: <SharedUpdates />,
       },
     ],
-  },
-  [AppRoutes.DETAILS]: {
-    path: RoutePath.details,
-    element: (
-      <IMLSThemeProvider>
-        <CollectionDetails />
-      </IMLSThemeProvider>
-    ),
   },
   [AppRoutes.MICROSITE]: {
     path: RoutePath.microsite,

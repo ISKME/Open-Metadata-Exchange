@@ -48,12 +48,13 @@ export function LoadingState({ title = 'Loading…' }: LoadingStateProps) {
 
 export interface EmptyStateProps {
   title: string;
+  titleAs?: TitleElement;
   message?: string;
   action?: ReactNode;
 }
 
-export function EmptyState({ title, message, action }: EmptyStateProps) {
-  return <StateBlock title={title} message={message} action={action} />;
+export function EmptyState({ title, titleAs, message, action }: EmptyStateProps) {
+  return <StateBlock title={title} titleAs={titleAs} message={message} action={action} />;
 }
 
 export interface ErrorStateProps {

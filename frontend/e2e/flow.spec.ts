@@ -3,7 +3,7 @@ import { attachScreenshot, expect, test } from './fixtures';
 import { expectNoPageNotFound } from './expectations';
 
 // Ids from the cards of seed_cards.py.
-const OPENSTAX_CHANNEL = '/collection-details/ome.openstax/1/resources';
+const OPENSTAX_CHANNEL = '/channels/ome.openstax';
 const BIOLOGY_RESOURCE = '/channels/ome.openstax/resources/1';
 
 // FastAPI's own example of a successful save (SaveResponse in server/schemas.py).
@@ -104,7 +104,7 @@ test.describe('Explore', () => {
     await expect(page.getByText('by OAPEN Library · No resources yet')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Metadata from OpenStax open textbooks' })).toHaveAttribute(
       'href',
-      '/collection-details/ome.openstax/0/resources',
+      OPENSTAX_CHANNEL,
     );
     const odisee = channels.filter({ hasText: 'Metadata from a DSpace repository' });
     await expect(odisee.getByText('OD', { exact: true })).toBeVisible();
@@ -147,37 +147,39 @@ test.describe('Old Browse URLs', () => {
 test.describe('Channel', () => {
   test('lists the resources of the channel', async ({ page }, testInfo) => {
     await page.goto(OPENSTAX_CHANNEL);
-    await expect(page.getByRole('link', { name: 'Biology 2e', exact: true }).first()).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Introductory Statistics 2e', exact: true }).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Subscribe' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Metadata from OpenStax open textbooks' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Subscribe to Metadata from OpenStax open textbooks' })).toBeVisible();
+    const resources = page.getByRole('region', { name: 'Resources' });
+    await expect(resources.getByRole('link', { name: 'Biology 2e', exact: true })).toBeVisible();
+    await expect(resources.getByRole('link', { name: 'Introductory Statistics 2e', exact: true })).toBeVisible();
     await attachScreenshot(page, testInfo);
   });
 
   test('a resource opens its resource page', async ({ page }) => {
     await page.goto(OPENSTAX_CHANNEL);
-    await page.getByRole('link', { name: 'Biology 2e', exact: true }).first().click();
+    await page.getByRole('link', { name: 'Biology 2e', exact: true }).click();
     await expect(page).toHaveURL(BIOLOGY_RESOURCE);
   });
 
   test('Save sends the card to the save route and shows it is saved', async ({ page }) => {
     const savedBody = await saveAnswering(page, 'ome.openstax');
     await page.goto(OPENSTAX_CHANNEL);
-    await page.getByRole('button', { name: /^Save to my library/ }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toHaveText('Saved to your library.');
+    await page.getByRole('button', { name: 'Save: Biology 2e' }).click();
+    await expect(page.getByRole('link', { name: /^Saved/ })).toHaveAttribute('href', SAVED.cms_url);
     expect(savedBody()).toEqual({ id: 1 });
   });
 
-  test('the search asks the channel for the query', async ({ page }) => {
+  test('the filter searches inside the channel', async ({ page }) => {
     await page.goto(OPENSTAX_CHANNEL);
-    await page.getByRole('searchbox', { name: 'Search Individual Learning Materials' }).fill('biology');
-    const search = page.waitForRequest((request) => /\/collections\/ome\.openstax\/1\/resources\?.*biology/.test(request.url()));
-    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    const search = page.waitForRequest((request) => /channel=ome\.openstax.*biology|biology.*channel=ome\.openstax/.test(request.url()));
+    await page.getByRole('searchbox', { name: 'Filter this channel' }).fill('biology');
     await search;
+    await expect(page).toHaveURL(`${OPENSTAX_CHANNEL}?q=biology`);
   });
 
-  test('Back to Explore opens Explore', async ({ page }) => {
+  test('the breadcrumb leads back to Explore', async ({ page }) => {
     await page.goto(OPENSTAX_CHANNEL);
-    await page.getByRole('button', { name: 'Back to Explore' }).click();
+    await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Explore' }).click();
     await expect(page).toHaveURL(/\/explore$/);
   });
 });

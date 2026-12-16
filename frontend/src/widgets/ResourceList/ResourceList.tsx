@@ -7,10 +7,11 @@ import { RowList, type CardHeading } from '@/shared/ui';
 export interface ResourceListProps {
   result: SearchResult;
   titleAs?: CardHeading;
+  withChannel?: boolean;
   linkState?: FromSearch;
 }
 
-export function ResourceList({ result, titleAs, linkState }: ResourceListProps) {
+export function ResourceList({ result, titleAs, withChannel = true, linkState }: ResourceListProps) {
   const names = new Map(result.channels.map(({ slug, name }) => [slug, displayName({ slug, name })]));
   return (
     <RowList>
@@ -18,7 +19,7 @@ export function ResourceList({ result, titleAs, linkState }: ResourceListProps) 
         <li key={`${resource.channel}/${resource.id}`}>
           <ResourceRow
             resource={resource}
-            channelName={names.get(resource.channel) ?? resource.channel}
+            channelName={withChannel ? (names.get(resource.channel) ?? resource.channel) : undefined}
             titleAs={titleAs}
             linkState={linkState}
             tile={<ChannelLogo channel={{ slug: resource.channel, logo: resource.thumbnail }} />}

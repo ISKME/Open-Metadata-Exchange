@@ -1,6 +1,7 @@
 export { useResources } from './api/useResources';
 export {
   searchStatus,
+  sortOptions,
   type ChannelOption,
   type Resource,
   type SearchResult,

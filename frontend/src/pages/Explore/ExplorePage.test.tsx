@@ -53,7 +53,7 @@ describe('ExplorePage', () => {
       within(rows[1] as HTMLElement)
         .getByRole('link')
         .getAttribute('href'),
-    ).toBe('/collection-details/ome.openstax/0/resources');
+    ).toBe('/channels/ome.openstax');
     expect(screen.getByText('by OpenStax · 2 resources · updated 1 Dec 2026')).toBeTruthy();
     expect(screen.getByText('by OAPEN · No resources yet')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Subscribe to OpenStax' })).toBeTruthy();

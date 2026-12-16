@@ -18,7 +18,7 @@ export interface PageInfo {
 const pages: readonly (Omit<PageInfo, 'path'> & { pattern: string })[] = [
   { pattern: routes.home, title: 'Home', tab: 'home' },
   { pattern: routes.explore, title: 'Explore', tab: 'explore' },
-  { pattern: routes.channelPage, title: 'Channel', tab: 'explore' },
+  { pattern: routes.channel, title: 'Channel', tab: 'explore' },
   { pattern: routes.resource, title: 'Resource', tab: 'explore' },
   { pattern: routes.library, title: 'Library', tab: 'explore' },
   { pattern: routes.search, title: 'Search', tab: 'home' },

@@ -5,7 +5,16 @@ import { useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { channelCount, useChannels, type Channel } from '@/entities/channel';
 import { pageSuffix } from '@/shared/lib';
-import { Button, EmptyState, FilterField, FilterPanel, PageHeader, Pagination, SelectField } from '@/shared/ui';
+import {
+  Button,
+  EmptyState,
+  FilterField,
+  FilterPanel,
+  PageHeader,
+  Pagination,
+  SelectField,
+  withValue,
+} from '@/shared/ui';
 import { ChannelRows, ChannelsLoader } from '@/widgets/ChannelList';
 import {
   ALL,
@@ -19,7 +28,6 @@ import {
   shownChannels,
   sortOptions,
   subjectOptions,
-  withValue,
   type ExploreState,
 } from './exploreState';
 

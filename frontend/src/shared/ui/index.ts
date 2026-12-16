@@ -1,7 +1,9 @@
 export { ActiveFilter, type ActiveFilterProps } from './ActiveFilter/ActiveFilter';
 export { AppLink, type AppLinkProps } from './AppLink/AppLink';
+export { Breadcrumbs, type BreadcrumbsProps } from './Breadcrumbs/Breadcrumbs';
 export { Button, type ButtonProps, type ButtonVariant } from './Button/Button';
 export { Card, type CardHeading, type CardProps } from './Card/Card';
+export { EntityHeader, type EntityHeaderProps } from './EntityHeader/EntityHeader';
 export { FilterField, type FilterFieldProps } from './FilterField/FilterField';
 export { FilterGroup, type FilterGroupProps } from './FilterGroup/FilterGroup';
 export { FilterPanel, type FilterPanelProps } from './FilterPanel/FilterPanel';
@@ -12,7 +14,7 @@ export { PageHeader, type PageHeaderProps } from './PageHeader/PageHeader';
 export { Pagination, type PaginationProps } from './Pagination/Pagination';
 export { RowList, type RowListProps } from './RowList/RowList';
 export { SearchField, type SearchFieldProps } from './SearchField/SearchField';
-export { SelectField, type SelectFieldProps, type SelectOption } from './SelectField/SelectField';
+export { SelectField, withValue, type SelectFieldProps, type SelectOption } from './SelectField/SelectField';
 export {
   EmptyState,
   ErrorState,

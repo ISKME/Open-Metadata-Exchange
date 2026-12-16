@@ -5,14 +5,13 @@ import Typography from '@mui/material/Typography';
 import { useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { loadErrorMessage } from '@/api';
-import { searchStatus, useResources, type SearchResult } from '@/entities/resource';
+import { searchStatus, sortOptions, useResources, type SearchResult } from '@/entities/resource';
 import { routes, searchPath, searchStateOf, type SearchState } from '@/shared/config/routes';
 import { filterWidth, iconSize, targetSize } from '@/shared/theme/tokens';
 import {
   ActiveFilter,
   AppLink,
   Button,
-  EmptyState,
   ErrorState,
   FilterGroup,
   FilterPanel,
@@ -21,8 +20,8 @@ import {
   SearchField,
   SelectField,
 } from '@/shared/ui';
-import { ResourceList } from '@/widgets/ResourceList';
-import { activeFilters, channelOptions, sortOptions, subjectOptions, withoutFilters } from './searchFilters';
+import { NoResources, ResourceList } from '@/widgets/ResourceList';
+import { activeFilters, channelOptions, subjectOptions, withoutFilters } from './searchFilters';
 
 interface SearchControlsProps {
   search: SearchState;
@@ -79,34 +78,21 @@ function SearchResults({ search, onChange }: Omit<SearchControlsProps, 'result'>
     focusStatus();
   }
 
-  function noResults(lastPage: number) {
-    if (search.page > lastPage) {
-      return (
-        <EmptyState
-          title="This page is past the last page of results"
-          action={<AppLink to={searchPath({ ...search, page: lastPage })}>Go to page {lastPage}</AppLink>}
-        />
-      );
-    }
+  function noResultsHelp() {
     const filtered = active.length > 0;
-    return (
-      <EmptyState
-        title="No resources found"
-        message={
-          filtered ? 'Try other words, or search without the filters.' : 'Try other words, or explore the channels.'
-        }
-        action={
-          <Stack direction="row" sx={{ flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 4 }}>
-            {filtered && (
-              <Button variant="secondary" onClick={() => change(withoutFilters(search))}>
-                Search without filters
-              </Button>
-            )}
-            <AppLink to={routes.explore}>Explore channels</AppLink>
-          </Stack>
-        }
-      />
-    );
+    return {
+      hint: filtered ? 'Try other words, or search without the filters.' : 'Try other words, or explore the channels.',
+      action: (
+        <Stack direction="row" sx={{ flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 4 }}>
+          {filtered && (
+            <Button variant="secondary" onClick={() => change(withoutFilters(search))}>
+              Search without filters
+            </Button>
+          )}
+          <AppLink to={routes.explore}>Explore channels</AppLink>
+        </Stack>
+      ),
+    };
   }
 
   function content() {
@@ -126,7 +112,12 @@ function SearchResults({ search, onChange }: Omit<SearchControlsProps, 'result'>
           <ErrorState title="The results could not be refreshed" message={loadErrorMessage(error)} onRetry={retry} />
         )}
         {result.resources.length === 0 ? (
-          noResults(result.pageCount)
+          <NoResources
+            page={search.page}
+            pageCount={result.pageCount}
+            pathOf={(page) => searchPath({ ...search, page })}
+            {...noResultsHelp()}
+          />
         ) : (
           <ResourceList result={result} linkState={{ fromSearch: searchPath(search) }} />
         )}

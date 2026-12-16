@@ -33,6 +33,10 @@ export const pageRoutes: RouteObject[] = [
       },
       { path: routes.channels, element: <BrowseRedirect /> },
       {
+        path: routes.channel,
+        lazy: async () => ({ Component: (await import('@/pages/Channel')).ChannelPage }),
+      },
+      {
         path: routes.accessibility,
         lazy: async () => ({ Component: (await import('@/pages/Accessibility')).AccessibilityPage }),
       },

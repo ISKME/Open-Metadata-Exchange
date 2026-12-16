@@ -7,6 +7,7 @@ import { createOmeTheme } from '@/shared/theme';
 import {
   ActiveFilter,
   Button,
+  EntityHeader,
   EmptyState,
   ErrorState,
   FilterGroup,
@@ -16,6 +17,7 @@ import {
   Pagination,
   SearchField,
   SelectField,
+  withValue,
 } from '.';
 
 function renderWithTheme(element: ReactElement) {
@@ -231,5 +233,28 @@ describe('FilterPanel', () => {
       </FilterPanel>,
     );
     expect(screen.getByRole('button', { name: 'Filters', hidden: true })).toBeTruthy();
+  });
+});
+
+describe('withValue', () => {
+  const options = [{ value: '', label: 'All' }];
+
+  test('adds a value no option has, so the select shows it', () => {
+    expect(withValue(options, 'Gone')).toEqual([...options, { value: 'Gone', label: 'Gone' }]);
+  });
+
+  test('keeps the options when one has the value', () => {
+    expect(withValue(options, '')).toBe(options);
+  });
+});
+
+describe('EntityHeader', () => {
+  test('makes the title the h1 and keeps the action beside it', () => {
+    renderWithTheme(
+      <EntityHeader kind="Channel" title="OpenStax" meta="2 resources" tile={<span />} action={<Button>Do</Button>} />,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'OpenStax' })).toBeTruthy();
+    expect(screen.getByText('Channel')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Do' })).toBeTruthy();
   });
 });

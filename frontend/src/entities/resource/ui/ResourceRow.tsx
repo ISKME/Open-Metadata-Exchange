@@ -10,7 +10,7 @@ const MOST_SUBJECTS = 3;
 
 export interface ResourceRowProps {
   resource: Resource;
-  channelName: string;
+  channelName?: string;
   tile: ReactNode;
   titleAs?: CardHeading;
   action?: ReactNode;
@@ -24,7 +24,13 @@ export function ResourceRow({ resource, channelName, tile, titleAs = 'h2', actio
         {resource.title}
       </RowTitle>
       <Typography variant="body2" color="text.secondary">
-        <AppLink to={channelPath(resource.channel)}>{channelName}</AppLink> · {shortDate(resource.timestamp)}
+        {channelName && (
+          <>
+            <AppLink to={channelPath(resource.channel)}>{channelName}</AppLink>
+            {' · '}
+          </>
+        )}
+        {shortDate(resource.timestamp)}
       </Typography>
       {resource.abstract && (
         <Typography

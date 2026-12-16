@@ -4,7 +4,6 @@ import { desktopRecording, expect, expectNoHorizontalScroll, test } from './fixt
 
 const WIDTHS = [320, 768, 1024];
 const LEGACY_PAGES = [
-  '/collection-details/ome.openstax/1/resources',
   '/channels/ome.openstax/resources/1',
   '/libraries/odisee',
   '/my-library',
@@ -123,6 +122,26 @@ const REBUILT_PAGES: RebuiltPage[] = [
     // A 404, because the app retries a 5xx
     prepare: (page) => page.route(EXPLORE_API, (route) => route.fulfill({ status: 404, json: {} })),
     ready: (page) => page.getByRole('alert').filter({ hasText: 'The channels could not be loaded' }),
+  },
+  {
+    name: 'Channel with resources',
+    path: '/channels/ome.openstax',
+    prepare: (page) => page.routeFromHAR(desktopRecording('channel-lists-the-resources-of-the-channel'), { url: '**/api/**' }),
+    ready: (page) => page.getByRole('region', { name: 'Resources' }).getByRole('article').first(),
+  },
+  { name: 'Channel while loading', path: '/channels/ome.openstax', ready: (page) => page.getByText('Loading the resources…') },
+  {
+    name: 'Channel that is not on the node',
+    path: '/channels/ome.unknown',
+    prepare: (page) =>
+      page.routeFromHAR(desktopRecording('channel-lists-the-resources-of-the-channel'), { url: EXPLORE_API }),
+    ready: (page) => page.getByText('This channel is not on this node'),
+  },
+  {
+    name: 'Channel when the node fails',
+    path: '/channels/ome.openstax',
+    prepare: (page) => page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} })),
+    ready: (page) => page.getByRole('alert').filter({ hasText: 'The channel could not be loaded' }),
   },
   {
     name: 'Accessibility statement',

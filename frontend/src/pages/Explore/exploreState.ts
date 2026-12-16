@@ -101,8 +101,3 @@ export function subjectOptions(channels: Channel[]): SelectOption<string>[] {
   const subjects = uniqueSorted(channels.flatMap(({ subjects: channelSubjects }) => channelSubjects));
   return [{ value: ALL, label: 'All subjects' }, ...subjects.map((subject) => ({ value: subject, label: subject }))];
 }
-
-export function withValue(options: SelectOption<string>[], value: string): SelectOption<string>[] {
-  if (options.some((option) => option.value === value)) return options;
-  return [...options, { value, label: value }];
-}

@@ -8,6 +8,7 @@ import {
   resourcePathFromDetailUrl,
   searchPath,
   searchStateOf,
+  channelSearchStateOf,
   type SearchState,
 } from './routes';
 
@@ -19,7 +20,9 @@ describe('newPathForOldRoute', () => {
     ['/imls/explore-oer-exchange/', '/explore'],
     ['/imls/browse', '/channels'],
     ['/imls/browse/', '/channels'],
-    ['/imls/collection-details/ome.openstax/1/resources', '/collection-details/ome.openstax/1/resources'],
+    ['/imls/collection-details/ome.openstax/1/resources', '/channels/ome.openstax'],
+    ['/collection-details/ome.openstax/0/resources/', '/channels/ome.openstax'],
+    ['/imls/collection-details/My%20Channel/1/resources', '/channels/My%20Channel'],
     ['/imls/search', '/search'],
     ['/imls/asset/ome.openstax/materials/1', '/channels/ome.openstax/resources/1'],
     ['/imls/microsite/ome.odisee', '/libraries/ome.odisee'],
@@ -46,7 +49,7 @@ describe('newPathForOldRoute', () => {
     expect(newPathForOldRoute('/imls/microsite/%E0%A4%A')).toBeNull();
   });
 
-  test.each(['/', '/search', '/explore', '/collection-details/ome.openstax/1/resources', '/imlsx', '/unknown'])(
+  test.each(['/', '/search', '/explore', '/channels/ome.openstax', '/imlsx', '/unknown'])(
     '%s is not an old route',
     (path) => {
       expect(newPathForOldRoute(path)).toBeNull();
@@ -84,6 +87,7 @@ describe('oldRoutePaths', () => {
       'imls/*',
       'explore-oer-exchange/*',
       'browse/*',
+      'collection-details/*',
       'asset/*',
       'microsite/*',
       'site-collections/*',
@@ -158,7 +162,7 @@ describe('searchStateOf', () => {
 describe('browseRedirectPath', () => {
   test.each([
     ['', '/explore'],
-    ['?tenant=ome.odisee', '/collection-details/ome.odisee/0/resources'],
+    ['?tenant=ome.odisee', '/channels/ome.odisee'],
     ['?tenant=ome.odisee&f.search=biology', '/search?q=biology&channel=ome.odisee'],
     ['?f.search=', '/explore'],
     ['?f.search=biology', '/search?q=biology'],
@@ -167,8 +171,29 @@ describe('browseRedirectPath', () => {
   });
 });
 
-test('channelPath links to the legacy channel page with the id 0', () => {
-  expect(channelPath('ome.openstax')).toBe('/collection-details/ome.openstax/0/resources');
+test('channelPath links to the channel page with the search inside it', () => {
+  expect(channelPath('ome.openstax')).toBe('/channels/ome.openstax');
+  expect(channelPath('ome.openstax', { query: 'cells', subjects: ['Biology'], sort: 'title', page: 2 })).toBe(
+    '/channels/ome.openstax?q=cells&subject=Biology&sort=title&page=2',
+  );
+});
+
+test('channelSearchStateOf keeps one subject, as the channel page can show only one', () => {
+  expect(channelSearchStateOf('?subject=Biology&subject=Algebra').subjects).toEqual(['Biology']);
+});
+
+test('channelPath leaves out channels, also from a whole search state', () => {
+  const search: SearchState = { query: '', channels: ['ome.other'], subjects: [], sort: 'newest', page: 1 };
+  expect(channelPath('ome.openstax', search)).toBe('/channels/ome.openstax');
+});
+
+test('channelSearchStateOf reads a search without channels: the channel is in the path', () => {
+  expect(channelSearchStateOf('?q=cells&channel=ome.other&subject=Biology&page=2')).toEqual({
+    query: 'cells',
+    subjects: ['Biology'],
+    sort: 'newest',
+    page: 2,
+  });
 });
 
 describe('fromSearchOf', () => {
