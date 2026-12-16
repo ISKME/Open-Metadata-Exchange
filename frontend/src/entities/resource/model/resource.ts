@@ -1,6 +1,7 @@
 import { generatePath } from 'react-router';
-import type { Schemas } from '@/api';
-import { routes, type SearchState } from '@/shared/config/routes';
+import type { paths, Schemas } from '@/api';
+import { routes, SEARCH_SORTS, type SearchSort, type SearchState } from '@/shared/config/routes';
+import { counted, pageSuffix, slugOf } from '@/shared/lib';
 
 export type Resource = Schemas['ResourceDetailData'];
 
@@ -10,49 +11,92 @@ export interface ChannelOption {
   count: number;
 }
 
+export interface SubjectOption {
+  name: string;
+  count: number;
+}
+
 export interface SearchResult {
   resources: Resource[];
   total: number;
+  page: number;
+  pageCount: number;
   channels: ChannelOption[];
+  subjects: SubjectOption[];
 }
 
+const SORT_LABELS: Record<SearchSort, string> = {
+  newest: 'Newest first',
+  oldest: 'Oldest first',
+  title: 'Title A to Z',
+};
+
+export const sortOptions: { value: SearchSort; label: string }[] = SEARCH_SORTS.map((value) => ({
+  value,
+  label: SORT_LABELS[value],
+}));
+
 const SEARCH_URL = '/api/imls/v2/resources/';
+
+// Fails the typecheck when the sorts of the app and of the API drift apart
+type ApiSearchSort = NonNullable<NonNullable<paths['/api/imls/v2/resources/']['get']['parameters']['query']>['sort']>;
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+const sortsMatch: Same<SearchSort, ApiSearchSort> = true;
+void sortsMatch;
+
 const CHANNEL_FILTER = 'channel';
-const UPDATED = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const SUBJECT_FILTER = 'subject';
 
 export function searchRequest(
-  { query, channels }: SearchState,
+  { query, channels, subjects, sort, page }: SearchState,
   perPage?: number,
 ): { url: string; params: URLSearchParams } {
-  const params = new URLSearchParams({ 'f.search': query });
+  const params = new URLSearchParams({ 'f.search': query, sort, page: String(page) });
   channels.forEach((channel) => params.append('channel', channel));
+  subjects.forEach((subject) => params.append('subject', subject));
   if (perPage) params.set('per_page', String(perPage));
   return { url: SEARCH_URL, params };
 }
 
+type ApiFilter = Schemas['Filter'];
+
+function filterOf(filters: ApiFilter[], keyword: string): ApiFilter {
+  const found = filters.find((filter) => filter.keyword === keyword);
+  if (!found) throw new Error(`The search answer has no ${keyword} filter`);
+  return found;
+}
+
 export function searchResultOf(answer: Schemas['ChannelResourcesResponse']): SearchResult {
   const { items, filters, pagination } = answer.resources;
-  const channelFilter = filters.find(({ keyword }) => keyword === CHANNEL_FILTER);
-  if (!channelFilter) throw new Error('The search answer has no channel filter');
   return {
     resources: items,
     total: pagination.count,
-    channels: channelFilter.items.map(({ slug, name, numResources }) => ({ slug, name, count: numResources })),
+    page: pagination.page,
+    pageCount: pagination.numPages,
+    channels: filterOf(filters, CHANNEL_FILTER).items.map(({ slug, name, numResources }) => ({
+      slug,
+      name,
+      count: numResources,
+    })),
+    subjects: filterOf(filters, SUBJECT_FILTER).items.map(({ name, numResources }) => ({ name, count: numResources })),
   };
 }
 
-export function resourcePath({ channel, id }: Pick<Resource, 'channel' | 'id'>): string {
-  return generatePath(routes.resource, { channel, id: String(id) });
+// The title is only there for a reader: the number at the end finds the resource, so a link keeps
+// working when the title changes, and an old link with the number alone works too
+export function resourcePath({ channel, id, title }: Pick<Resource, 'channel' | 'id' | 'title'>): string {
+  const slug = slugOf(title);
+  return generatePath(routes.resource, { channel, id: slug ? `${slug}-${id}` : String(id) });
 }
 
-export function updatedOn(timestamp: string): string {
-  return `Updated ${UPDATED.format(new Date(timestamp))}`;
+export function resourceIdOf(segment: string): string {
+  return /(?:^|-)(\d+)$/.exec(segment)?.[1] ?? '';
 }
 
-export function resultSummary(total: number, shown: number, query: string): string {
-  const resources = total === 1 ? '1 resource' : `${total} resources`;
-  const count = shown < total ? `${shown} of ${resources}` : resources;
-  return query ? `${count} for “${query}”` : count;
+export function resultSummary({ total, page, pageCount }: SearchResult, query: string): string {
+  const resources = counted(total, 'resource', 'resources');
+  const found = query ? `${resources} for “${query}”` : resources;
+  return `${found}${pageSuffix(page, pageCount)}`;
 }
 
 export interface SearchProgress {
@@ -64,5 +108,5 @@ export interface SearchProgress {
 export function searchStatus({ query, result, searching }: SearchProgress): string {
   if (searching) return 'Searching…';
   if (!result) return '';
-  return resultSummary(result.total, result.resources.length, query);
+  return resultSummary(result, query);
 }

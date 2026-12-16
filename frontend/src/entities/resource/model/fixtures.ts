@@ -1,3 +1,4 @@
+import type { Schemas } from '@/api';
 import type { Resource, SearchResult } from './resource';
 
 export const biology: Resource = {
@@ -23,6 +24,8 @@ export const biology: Resource = {
   license_bucket_title: '',
   visits: 0,
   collections: [],
+  subjects: ['Biology'],
+  messageId: '<biology-2e@openstax.test>',
 };
 
 export const python: Resource = {
@@ -30,17 +33,55 @@ export const python: Resource = {
   id: 2,
   title: 'Think Python',
   abstract: '',
+  subjects: [],
   channel: 'ome.oapen_books',
   thumbnail: '',
+  messageId: '<think-python@oapen.test>',
 };
 
 export function resultOf(resources: Resource[], total = resources.length): SearchResult {
   return {
     resources,
     total,
+    page: 1,
+    pageCount: 1,
     channels: [
       { slug: 'ome.openstax', name: 'OpenStax', count: 1 },
       { slug: 'ome.oapen_books', name: '', count: 1 },
     ],
+    subjects: [
+      { name: 'Biology', count: 1 },
+      { name: 'Computer Science', count: 1 },
+    ],
   };
 }
+
+export const biologyPage: Schemas['ResourcePageResponse'] = {
+  clientInfo: { name: 'OpenStax', slug: 'ome.openstax' },
+  resource: {
+    id: 1,
+    channel: 'ome.openstax',
+    title: 'Biology 2e',
+    abstract: 'A textbook.',
+    authors: ['Clark, Mary Ann'],
+    generalSubjects: ['biology'],
+    keywords_names: [],
+    levels: [],
+    languages: ['en'],
+    materialTypes: [],
+    mediaFormats: [],
+    collections_titles: [],
+    createDate: '2026-12-01T10:00:00Z',
+    updateDate: null,
+    license_title: 'CC-BY-4.0',
+    license_image: '',
+    micrositeResourceURL: '',
+    thumbnail: '',
+    rating: 0,
+    visits: 0,
+    saves_count: 0,
+    downloads_count: 0,
+    history: [],
+    messageId: '<biology-2e@openstax.test>',
+  },
+};

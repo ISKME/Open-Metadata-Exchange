@@ -162,3 +162,15 @@ def test_an_article_this_node_cannot_read_gives_422() -> None:
 def test_an_unknown_channel_gives_404_from_inn() -> None:
     response = client.get("/api/imls/v2/resources/ome.does-not-exist/materials/1")
     assert response.status_code == HTTPStatus.NOT_FOUND
+
+
+@pytest.mark.thread_unsafe(reason="replaces ome_node.get_post for every thread")
+def test_a_failing_news_server_is_no_missing_card(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def failing(_channel: str, _article: int) -> Post:
+        raise nntp.NNTPTemporaryError(400, "Service temporarily unavailable")
+
+    monkeypatch.setattr(ome_node, "get_post", failing)
+    response = TestClient(app, raise_server_exceptions=False).get(PAGE_URL)
+    assert response.status_code == HTTPStatus.INTERNAL_SERVER_ERROR

@@ -1,14 +1,29 @@
 import type { Schemas } from '@/api';
 import { tile } from '@/shared/theme/tokens';
-import { channelCount, channelsOf, displayName, initials, resourceCount, tileOf, type Channel } from './channel';
+import {
+  channelCount,
+  channelsOf,
+  displayName,
+  initials,
+  isNodeChannel,
+  libraryCrumb,
+  nodeLibraryOf,
+  resourceCount,
+  tileOf,
+  withSubscribed,
+  type Channel,
+} from './channel';
 
 const openstax: Channel = {
   name: 'OpenStax',
   slug: 'ome.openstax',
+  library: 'Odisee',
+  subjects: [],
   educationLevels: [],
   logo: null,
   numCollections: 2,
   lastModified: '2026-12-01T10:00:00Z',
+  subscribed: false,
 };
 
 function summary(sections: Schemas['ExploreSection'][]): Schemas['ExploreSummary'] {
@@ -83,4 +98,35 @@ test.each([
 test('tileOf gives a channel always the same tile', () => {
   expect(tileOf('ome.openstax')).toBe(tileOf('ome.openstax'));
   expect(tile).toContain(tileOf('ome.openstax'));
+});
+
+test('nodeLibraryOf names the library of this node and the channel it shares in', () => {
+  expect(nodeLibraryOf(summary([]))).toEqual({ name: 'Odisee', channel: 'ome.odisee' });
+});
+
+test('nodeLibraryOf refuses an answer without a channel for the library', () => {
+  const answer = summary([]);
+  expect(() => nodeLibraryOf({ ...answer, clientInfo: { ...answer.clientInfo, slug: ' ' } })).toThrow(
+    'names no channel',
+  );
+});
+
+test('isNodeChannel is true only for the channel the library of this node shares in', () => {
+  const node = { name: 'Odisee', channel: 'ome.odisee' };
+  expect(isNodeChannel('ome.odisee', node)).toBe(true);
+  expect(isNodeChannel('ome.openstax', node)).toBe(false);
+  expect(isNodeChannel('ome.odisee', undefined)).toBe(false);
+});
+
+test('libraryCrumb leads to the library of a channel, and is left out without one', () => {
+  expect(libraryCrumb(openstax)).toEqual({ label: 'Odisee', to: '/libraries/Odisee' });
+  expect(libraryCrumb({ ...openstax, library: ' ' })).toBeNull();
+  expect(libraryCrumb(undefined)).toBeNull();
+});
+
+describe('subscriptions', () => {
+  test('withSubscribed changes only the channel it names', () => {
+    const channels = [openstax, { ...openstax, slug: 'ome.other' }];
+    expect(withSubscribed(channels, 'ome.other', true).map(({ subscribed }) => subscribed)).toEqual([false, true]);
+  });
 });

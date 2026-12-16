@@ -4,7 +4,6 @@ import { routes } from '@/shared/config/routes';
 import { AppLink, ErrorState } from '@/shared/ui';
 import { documentTitle } from './layout/navigation';
 
-// An unknown path never gets here: the old pages answer it with their own "Page not found".
 export function RouteError() {
   const error = useRouteError();
   useEffect(() => {

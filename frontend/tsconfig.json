@@ -20,7 +20,5 @@
     },
     "types": ["vite/client", "vitest/globals", "node"]
   },
-  "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"],
-  // The pages of today have their own, looser settings until they are rebuilt.
-  "exclude": ["src/legacy"]
+  "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"]
 }

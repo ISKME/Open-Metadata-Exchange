@@ -101,7 +101,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create Post */
+        /**
+         * Create Post
+         * @description Publish an item of this library's CMS to the network.
+         *
+         *     With a database, the node remembers which CMS item the new article belongs to
+         *     (#228). Publishing the same item again refers to its newest article, so the
+         *     new one lands in the same thread.
+         */
         post: operations["create_post_api_publish_url_post"];
         delete?: never;
         options?: never;
@@ -141,9 +148,11 @@ export interface paths {
          *
          *     The NNTP client and the plugin are synchronous, so both run in a thread:
          *     saving may take seconds, and the event loop keeps serving other requests.
-         *     When the CMS already has the card, the plugin raises CardAlreadySavedError and
-         *     the route answers 409 with the existing item. #228 adds a check in the node's
-         *     own mapping table before the plugin is called.
+         *     The route answers 409 with the existing item when the node's mapping table
+         *     knows the card (saved before, or published by this node), or when the
+         *     plugin finds it in the CMS. Both a save and an item the CMS already had are
+         *     noted in the table, so the card shows as saved on every list. When the
+         *     database does not answer, the CMS alone decides and the save still works.
          */
         post: operations["save_card_api_channel__name__save_post"];
         delete?: never;
@@ -180,6 +189,69 @@ export interface paths {
         get: operations["explore_oer_exchange_api_imls_v2_explore_oer_exchange__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imls/v2/collections/subscribed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Subscribed
+         * @description The channels this library subscribes to, for "Subscribed Content" (#356).
+         */
+        get: operations["subscribed_api_imls_v2_collections_subscribed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imls/v2/collections/{channel}/{_id}/subscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Subscribe
+         * @description Subscribe this library to a channel of the network (#356).
+         *
+         *     `_id` is in the path because the frontend sends it; a channel is enough.
+         */
+        post: operations["subscribe_api_imls_v2_collections__channel____id__subscribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imls/v2/collections/{channel}/{_id}/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unsubscribe
+         * @description Stop the subscription to a channel (#356). Also fine when there was none,
+         *     so a second click or a channel that is gone from INN gives no error.
+         */
+        post: operations["unsubscribe_api_imls_v2_collections__channel____id__unsubscribe_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -227,13 +299,50 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Resources
-         * @description The cards of one channel with tenant, or else a search over every channel.
-         *
-         *     The search takes a query in f.search and any number of channels in channel.
-         */
+        /** Get Resources */
         get: operations["get_resources_api_imls_v2_resources__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imls/v2/resources/subscribed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resources Of Subscriptions
+         * @description The newest cards of the channels this library subscribes to.
+         *
+         *     It never writes into the CMS: a card goes there only when the librarian saves it.
+         */
+        get: operations["resources_of_subscriptions_api_imls_v2_resources_subscribed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imls/v2/resources/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resources Saved
+         * @description The cards this library saved into its CMS, the newest save first.
+         */
+        get: operations["resources_saved_api_imls_v2_resources_saved_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -322,6 +431,14 @@ export interface components {
             educationLevels: string[];
             /** Logo */
             logo: string | null;
+            /** Library */
+            library: string;
+            /**
+             * Subjects
+             * @description The subjects of the newest cards of the channel only, the most common first: older cards are not read.
+             * @default []
+             */
+            subjects: string[];
             /** Numcollections */
             numCollections: number;
             /**
@@ -329,6 +446,11 @@ export interface components {
              * Format: date-time
              */
             lastModified: string;
+            /**
+             * Subscribed
+             * @default false
+             */
+            subscribed: boolean;
         };
         /** ChannelSummaryResponse */
         ChannelSummaryResponse: {
@@ -355,6 +477,12 @@ export interface components {
             /** Sortbyoptions */
             sortByOptions: components["schemas"]["SortOption"][];
             pagination: components["schemas"]["PaginationOptions"];
+            /**
+             * Notonnode
+             * @description Saved cards that are no longer on this node. Their items are still in the CMS. Only the list of saved cards counts them.
+             * @default 0
+             */
+            notOnNode: number;
         };
         /** Collections */
         Collections: {
@@ -508,14 +636,20 @@ export interface components {
             visits: number;
             /** Collections */
             collections: string[];
+            /**
+             * Subjects
+             * @default []
+             */
+            subjects: string[];
+            /** Messageid */
+            messageId: string;
+            /**
+             * Savedurl
+             * @description URL of the card's item in this library's CMS. Null when no librarian saved the card, or when the node database did not answer.
+             */
+            savedUrl?: string | null;
         };
-        /**
-         * ResourcePageData
-         * @description One card on the resource page (`frontend/src/pages/Asset`).
-         *
-         *     The names are the ones the page reads. Fields the network does not have yet
-         *     keep an empty default, so the page never meets `undefined`.
-         */
+        /** ResourcePageData */
         ResourcePageData: {
             /** Id */
             id: number;
@@ -614,6 +748,13 @@ export interface components {
              * @default []
              */
             history: string[];
+            /** Messageid */
+            messageId: string;
+            /**
+             * Savedurl
+             * @description URL of the card's item in this library's CMS. Null when no librarian saved the card, or when the node database did not answer.
+             */
+            savedUrl?: string | null;
         };
         /**
          * ResourcePageResponse
@@ -716,6 +857,18 @@ export interface components {
             name: string;
             /** Slug */
             slug: string;
+        };
+        /**
+         * SubscriptionState
+         * @description 200 of subscribe and unsubscribe (#356): `since` is None when not subscribed.
+         */
+        SubscriptionState: {
+            /** Channel */
+            channel: string;
+            /** Subscribed */
+            subscribed: boolean;
+            /** Since */
+            since: string | null;
         };
         /** UserInfo */
         UserInfo: {
@@ -837,6 +990,20 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChannelSummaryResponse"];
+                };
+            };
+            /** @description No group with this name on INN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "Channel ome.does-not-exist not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1007,7 +1174,7 @@ export interface operations {
                     "application/json": components["schemas"]["AlreadySavedResponse"];
                 };
             };
-            /** @description The body has no card number, or this node cannot read the card's metadata.json */
+            /** @description The body has no card number, or this node cannot read the article or the card's metadata.json */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1103,6 +1270,146 @@ export interface operations {
             };
         };
     };
+    subscribed_api_imls_v2_collections_subscribed_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+                "f.search"?: string;
+                tenant?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    subscribe_api_imls_v2_collections__channel____id__subscribe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+                _id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionState"];
+                };
+            };
+            /** @description No group with this name on INN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "Channel ome.does-not-exist not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The node runs without a database (no DATABASE_URL) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "This node runs without a database"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    unsubscribe_api_imls_v2_collections__channel____id__unsubscribe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+                _id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The node runs without a database (no DATABASE_URL) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "This node runs without a database"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     channel_summary_api_imls_v2_collections__channel____id__get: {
         parameters: {
             query?: never;
@@ -1122,6 +1429,20 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChannelSummaryResponse"];
+                };
+            };
+            /** @description No group with this name on INN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "Channel ome.does-not-exist not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1156,6 +1477,20 @@ export interface operations {
                     "application/json": components["schemas"]["ChannelResourcesResponse"];
                 };
             };
+            /** @description No group with this name on INN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "Channel ome.does-not-exist not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1172,7 +1507,56 @@ export interface operations {
             query?: {
                 tenant?: string | null;
                 "f.search"?: string;
-                channel?: string[] | null;
+                channel?: string[];
+                subject?: string[];
+                per_page?: number;
+                page?: number;
+                sort?: "newest" | "oldest" | "title";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelResourcesResponse"];
+                };
+            };
+            /** @description No group with this name on INN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "Channel ome.does-not-exist not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resources_of_subscriptions_api_imls_v2_resources_subscribed_get: {
+        parameters: {
+            query?: {
+                page?: number;
                 per_page?: number;
             };
             header?: never;
@@ -1197,6 +1581,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The node runs without a database (no DATABASE_URL) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "This node runs without a database"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    resources_saved_api_imls_v2_resources_saved_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelResourcesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The node runs without a database (no DATABASE_URL) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "This node runs without a database"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -1231,13 +1675,18 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The article is not a number, or this node cannot read it */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "detail": "This card cannot be read by this node"
+                     *     }
+                     */
+                    "application/json": unknown;
                 };
             };
         };

@@ -47,10 +47,11 @@ describe('AppLayout', () => {
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
     expect(screen.getByRole('main')).toBeTruthy();
     expect(screen.getByRole('contentinfo').textContent).toContain(`OME ${__OME_VERSION__}`);
-    expect(screen.getByRole('link', { name: 'Accessibility statement' }).getAttribute('href')).toBe('/accessibility');
     expect(screen.getByRole('link', { name: 'Back to the library website' }).getAttribute('href')).toBe(
       'https://library.example',
     );
+    expect(screen.getByRole('link', { name: 'Accessibility' }).getAttribute('href')).toBe('/accessibility');
+    expect(screen.getByRole('link', { name: 'Privacy' }).getAttribute('href')).toBe('/privacy');
   });
 
   test('inside a CMS page it shows no header and no footer of its own', () => {
@@ -67,6 +68,18 @@ describe('AppLayout', () => {
     expect(screen.getByRole('link', { name: 'Explore' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBeNull();
     expect(document.title).toBe('Explore · OME');
+  });
+
+  test('marks Home as the section of Search, and the page itself on Home', async () => {
+    const router = renderLayout({ embedded: true }, '/search');
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBe('true');
+
+    await act(() => router.navigate('/explore', { state: { fromSearch: '/search?q=python' } }));
+    expect(screen.getByRole('link', { name: 'Explore' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBeNull();
+
+    await act(() => router.navigate('/'));
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBe('page');
   });
 
   test('the skip link is the first stop and moves focus to main', async () => {

@@ -1,31 +1,32 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { ApiError } from '@/api';
 import type * as ChannelModule from '@/entities/channel';
-import { useChannels, type Channel } from '@/entities/channel';
-import { ThemeWrapper } from '@/shared/testing/ThemeWrapper';
+import { useChannels } from '@/entities/channel';
+import type * as UseChannelsModule from '@/entities/channel/api/useChannels';
+import { useNodeLibrary } from '@/entities/channel/api/useChannels';
+import { oapen, openstax } from '@/entities/channel/model/fixtures';
+import { AppWrapper } from '@/shared/testing/AppWrapper';
+import { chooseOption } from '@/shared/testing/chooseOption';
 import { ExplorePage } from './ExplorePage';
 
 vi.mock('@/entities/channel', async (importOriginal) => ({
   ...(await importOriginal<typeof ChannelModule>()),
   useChannels: vi.fn(),
 }));
+vi.mock('@/entities/channel/api/useChannels', async (importOriginal) => ({
+  ...(await importOriginal<typeof UseChannelsModule>()),
+  useNodeLibrary: vi.fn(),
+}));
 
 type ChannelsQuery = ReturnType<typeof useChannels>;
 
-const openstax: Channel = {
-  name: 'OpenStax',
-  slug: 'ome.openstax',
-  educationLevels: [],
-  logo: 'https://node.example/api/imls/demo/openstax.svg',
-  numCollections: 2,
-  lastModified: '2026-12-01T10:00:00Z',
-};
-const oapen: Channel = { ...openstax, name: 'OAPEN Library', slug: 'ome.oapen_books', logo: null, numCollections: 0 };
-
-function answering(query: Partial<ChannelsQuery>) {
+function answering(query: Partial<ChannelsQuery>, nodeChannel = 'ome.odisee') {
+  vi.mocked(useNodeLibrary).mockReturnValue({ data: { name: 'Odisee', channel: nodeChannel } } as ReturnType<
+    typeof useNodeLibrary
+  >);
   vi.mocked(useChannels).mockReturnValue({
     isPending: false,
     isError: false,
@@ -34,33 +35,125 @@ function answering(query: Partial<ChannelsQuery>) {
   } as ChannelsQuery);
 }
 
-function renderExplore() {
+function renderExplore(url = '/explore') {
   const router = createMemoryRouter(
     [
       { path: '/explore', element: <ExplorePage /> },
       { path: '*', element: <p>Went elsewhere</p> },
     ],
-    { initialEntries: ['/explore'] },
+    { initialEntries: [url] },
   );
-  render(<RouterProvider router={router} />, { wrapper: ThemeWrapper });
+  render(<RouterProvider router={router} />, { wrapper: AppWrapper });
   return router;
 }
 
 describe('ExplorePage', () => {
-  test('lists every channel as one link named by its title, with its counter', () => {
+  test('the library of a channel links to the library page', () => {
+    answering({ data: [oapen] });
+    renderExplore();
+    expect(screen.getByRole('link', { name: 'OAPEN' }).getAttribute('href')).toBe('/libraries/OAPEN');
+  });
+
+  test('a channel with a blank library names no library', () => {
+    answering({ data: [{ ...oapen, library: ' ' }] });
+    renderExplore();
+    const row = within(screen.getByRole('article'));
+    expect(row.getByText('No resources yet')).toBeTruthy();
+    expect(row.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/channels/ome.oapen_books']);
+  });
+
+  test('lists every channel with its library, its counter and a Subscribe button', () => {
     answering({ data: [openstax, oapen] });
     renderExplore();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Explore channels' })).toBeTruthy();
     expect(screen.getByText('2 channels')).toBeTruthy();
-    const items = screen.getAllByRole('listitem');
-    expect(items).toHaveLength(2);
-    expect(screen.getByRole('link', { name: 'OpenStax' }).getAttribute('href')).toBe(
-      '/collection-details/ome.openstax/0/resources',
+    const rows = screen.getAllByRole('article');
+    expect(rows.map((row) => within(row).getByRole('heading', { level: 2 }).textContent)).toEqual([
+      'OAPEN Library',
+      'OpenStax',
+    ]);
+    const [oapenRow, openstaxRow] = rows;
+    if (!oapenRow || !openstaxRow) throw new Error('Expected two rows');
+    expect(within(openstaxRow).getByRole('heading', { level: 2 }).querySelector('a')?.getAttribute('href')).toBe(
+      '/channels/ome.openstax',
     );
-    expect(screen.getByText('2 resources')).toBeTruthy();
-    expect(screen.getByText('No resources yet')).toBeTruthy();
-    expect(screen.getAllByRole('link')).toHaveLength(2);
+    expect(openstaxRow.textContent).toContain('by OpenStax · 2 resources · updated 1 Dec 2026');
+    expect(oapenRow.textContent).toContain('by OAPEN · No resources yet');
+    expect(screen.getByRole('button', { name: 'Subscribe to OpenStax' })).toBeTruthy();
+  });
+
+  test('the channel of this node has no Subscribe, every other channel has', () => {
+    answering({ data: [openstax, oapen] }, openstax.slug);
+    renderExplore();
+    expect(screen.queryByRole('button', { name: 'Subscribe to OpenStax' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Subscribe to OAPEN Library' })).toBeTruthy();
+  });
+
+  test('each channel shows whether the library subscribes to it', () => {
+    answering({ data: [{ ...openstax, subscribed: true }, oapen] });
+    renderExplore();
+
+    expect(screen.getByRole('button', { name: 'Subscribed to OpenStax, press to unsubscribe' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Subscribe to OAPEN Library' })).toBeTruthy();
+  });
+
+  test('the filter field narrows the list while typing, without a step in the history for each letter', async () => {
+    answering({ data: [openstax, oapen] });
+    const router = renderExplore();
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Filter channels' }), 'oapen');
+
+    expect(router.state.location.search).toBe('?filter=oapen');
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByText('1 channel')).toBeTruthy();
+  });
+
+  test('the library, subject and sort selects put their choice in the URL', async () => {
+    answering({ data: [openstax, oapen] });
+    const router = renderExplore('/explore?page=2');
+
+    await chooseOption(screen.getByRole('combobox', { name: 'Library', hidden: true }), 'OAPEN');
+    expect(router.state.location.search).toBe('?library=OAPEN');
+    await chooseOption(screen.getByRole('combobox', { name: 'Subject', hidden: true }), 'Mathematics');
+    await chooseOption(screen.getByRole('combobox', { name: 'Sort', hidden: true }), 'Name A to Z');
+
+    expect(router.state.location.search).toBe('?library=OAPEN&subject=Mathematics&sort=name');
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Filters (2)', hidden: true })).toBeTruthy();
+  });
+
+  test('without a match it says so and clears the filters', async () => {
+    answering({ data: [openstax, oapen] });
+    const router = renderExplore('/explore?filter=nothing&sort=name');
+
+    expect(screen.getByText('No channels match these filters')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+    expect(router.state.location.search).toBe('?sort=name');
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+  });
+
+  test('shows ten channels per page with links to the other pages', () => {
+    const many = Array.from({ length: 12 }, (_, index) => ({ ...openstax, slug: `ome.c${index}`, name: `C${index}` }));
+    answering({ data: many });
+    renderExplore('/explore?page=2');
+
+    expect(screen.getByText('12 channels · page 2 of 2')).toBeTruthy();
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+    const pages = within(screen.getByRole('navigation', { name: 'Pages of channels' }));
+    expect(pages.getByRole('link', { name: 'Previous' }).getAttribute('href')).toBe('/explore');
+    expect(pages.queryByRole('link', { name: 'Next' })).toBeNull();
+  });
+
+  test('a page link moves focus to the channel count, as the link may be gone on the new page', async () => {
+    const many = Array.from({ length: 12 }, (_, index) => ({ ...openstax, slug: `ome.c${index}`, name: `C${index}` }));
+    answering({ data: many });
+    renderExplore();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Next' }));
+    expect(document.activeElement?.textContent).toBe('12 channels · page 2 of 2');
   });
 
   test('shows the initials of a channel without a logo, hidden from screen readers', () => {
@@ -105,7 +198,7 @@ describe('ExplorePage', () => {
 
     expect(screen.getByRole('alert').textContent).toContain('The list could not be refreshed');
     expect(screen.getByRole('alert').textContent).toContain('The node had a problem');
-    expect(screen.getByRole('link', { name: 'OpenStax' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'OpenStax' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 });

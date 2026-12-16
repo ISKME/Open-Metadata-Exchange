@@ -1,26 +1,42 @@
 import { ChannelLogo, displayName } from '@/entities/channel';
-import { ResourceCard, type SearchResult } from '@/entities/resource';
-import { CardList, type CardHeading } from '@/shared/ui';
+import { ResourceRow, type Resource, type SearchResult } from '@/entities/resource';
+import { SaveButton } from '@/features/SaveResource';
+import type { FromSearch } from '@/shared/config/routes';
+import { RowList, type CardHeading } from '@/shared/ui';
 
 export interface ResourceListProps {
   result: SearchResult;
   titleAs?: CardHeading;
+  withChannel?: boolean;
+  withSave?: boolean;
+  linkState?: FromSearch;
+  isNew?: (resource: Resource) => boolean;
 }
 
-export function ResourceList({ result, titleAs }: ResourceListProps) {
+export function ResourceList({
+  result,
+  titleAs,
+  withChannel = true,
+  withSave = true,
+  linkState,
+  isNew,
+}: ResourceListProps) {
   const names = new Map(result.channels.map(({ slug, name }) => [slug, displayName({ slug, name })]));
   return (
-    <CardList>
+    <RowList>
       {result.resources.map((resource) => (
         <li key={`${resource.channel}/${resource.id}`}>
-          <ResourceCard
+          <ResourceRow
             resource={resource}
-            channelName={names.get(resource.channel) ?? resource.channel}
+            channelName={withChannel ? (names.get(resource.channel) ?? resource.channel) : undefined}
             titleAs={titleAs}
-            logo={<ChannelLogo channel={{ slug: resource.channel, logo: resource.thumbnail }} />}
+            linkState={linkState}
+            isNew={isNew?.(resource)}
+            tile={<ChannelLogo channel={{ slug: resource.channel, logo: resource.thumbnail }} />}
+            action={withSave ? <SaveButton resource={resource} /> : undefined}
           />
         </li>
       ))}
-    </CardList>
+    </RowList>
   );
 }

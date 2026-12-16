@@ -1,3 +1,15 @@
+export { useResourceDetail } from './api/useResourceDetail';
 export { useResources } from './api/useResources';
-export { searchStatus, type ChannelOption, type Resource, type SearchResult } from './model/resource';
-export { ResourceCard, type ResourceCardProps } from './ui/ResourceCard';
+export {
+  resourceIdOf,
+  resourcePath,
+  searchResultOf,
+  searchStatus,
+  sortOptions,
+  type ChannelOption,
+  type Resource,
+  type SearchResult,
+  type SubjectOption,
+} from './model/resource';
+export { ResourceRow, type ResourceRowProps } from './ui/ResourceRow';
+export { isResourceId, type ResourceDetail } from './model/resourceDetail';

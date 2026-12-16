@@ -1,5 +1,4 @@
-# Prettier formats only src/ outside src/legacy and the generated schema.
+# Prettier formats only src/, without the generated schema.
 /*
 !/src
-/src/legacy
 /src/api/schema.d.ts

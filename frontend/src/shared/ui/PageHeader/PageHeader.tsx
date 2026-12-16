@@ -10,11 +10,11 @@ export interface PageHeaderProps {
 
 export function PageHeader({ title, description, actions }: PageHeaderProps) {
   return (
+    // A div and not a header: embedded in a CMS page without main, a header would be a second banner
     <Stack
-      component="header"
       direction={{ xs: 'column', sm: 'row' }}
       spacing={4}
-      sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'flex-end' }, marginBlockEnd: 6 }}
+      sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'flex-end' } }}
     >
       <Stack spacing={2}>
         <Typography variant="h1">{title}</Typography>

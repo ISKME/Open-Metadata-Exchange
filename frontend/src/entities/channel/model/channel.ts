@@ -1,4 +1,6 @@
 import type { Schemas } from '@/api';
+import { libraryPath } from '@/shared/config/routes';
+import { counted, shortDate } from '@/shared/lib';
 import { tile } from '@/shared/theme/tokens';
 
 export type Channel = Schemas['ChannelSummaryData'];
@@ -10,6 +12,21 @@ function isChannel(item: ExploreItem): item is Channel {
   return 'slug' in item;
 }
 
+export interface NodeLibrary {
+  name: string;
+  channel: string;
+}
+
+export function nodeLibraryOf(summary: Schemas['ExploreSummary']): NodeLibrary {
+  const channel = summary.clientInfo.slug.trim();
+  if (!channel) throw new Error('The Explore answer names no channel for the library of this node');
+  return { name: summary.clientInfo.name, channel };
+}
+
+export function isNodeChannel(slug: string, node: NodeLibrary | undefined): boolean {
+  return slug === node?.channel;
+}
+
 export function channelsOf(summary: Schemas['ExploreSummary']): Channel[] {
   const section = summary.sections.find(({ type }) => type === CHANNEL_SECTION);
   if (!section) throw new Error(`The Explore answer has no ${CHANNEL_SECTION} section`);
@@ -18,14 +35,32 @@ export function channelsOf(summary: Schemas['ExploreSummary']): Channel[] {
   return section.data;
 }
 
+export function withSubscribed(channels: Channel[], slug: string, subscribed: boolean): Channel[] {
+  return channels.map((channel) => (channel.slug === slug ? { ...channel, subscribed } : channel));
+}
+
 export function resourceCount(count: number): string {
   if (count === 0) return 'No resources yet';
-  if (count === 1) return '1 resource';
-  return `${count} resources`;
+  return counted(count, 'resource', 'resources');
 }
 
 export function channelCount(count: number): string {
-  return count === 1 ? '1 channel' : `${count} channels`;
+  return counted(count, 'channel', 'channels');
+}
+
+export function channelMeta(channel: Channel): string {
+  const parts = [resourceCount(channel.numCollections)];
+  if (channel.numCollections > 0) parts.push(`updated ${shortDate(channel.lastModified)}`);
+  return parts.join(' · ');
+}
+
+export function hasLibrary(channel: Channel): boolean {
+  return channel.library.trim() !== '';
+}
+
+export function libraryCrumb(channel: Channel | undefined): { label: string; to: string } | null {
+  if (!channel || !hasLibrary(channel)) return null;
+  return { label: channel.library, to: libraryPath(channel.library) };
 }
 
 export function displayName({ name, slug }: Pick<Channel, 'name' | 'slug'>): string {

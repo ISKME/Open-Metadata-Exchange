@@ -1,7 +1,7 @@
 const RECORDINGS = [
   'home-shows-the-newest-resources-and-the-channels',
   'search-shows-the-results-for-the-query-of-the-url',
-  'explore-lists-every-channel-of-the-node',
+  'explore-lists-every-channel-of-the-node-with-subscribe-on-all-but-its-own',
 ].map((name) => `e2e/har/desktop/${name}.har`);
 
 module.exports = {
@@ -9,7 +9,7 @@ module.exports = {
     collect: {
       startServerCommand: `E2E_RECORDING=${RECORDINGS.join(',')} node e2e/serve.mjs`,
       startServerReadyPattern: 'e2e server on',
-      url: ['/', '/search?q=biology', '/explore', '/accessibility'].map((path) => `http://localhost:4100${path}`),
+      url: ['/', '/search?q=biology', '/explore'].map((path) => `http://localhost:4100${path}`),
       numberOfRuns: 5,
     },
     assert: {

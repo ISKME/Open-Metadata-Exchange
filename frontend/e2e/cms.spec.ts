@@ -35,7 +35,7 @@ test.describe(() => {
 
   test('the CMS keeps its own styles', async ({ page }) => {
     await page.goto(OME_PAGE);
-    await expect(ome(page).getByRole('heading', { level: 1, name: 'What’s new in OME' })).toBeVisible();
+    await expect(ome(page).getByRole('heading', { level: 1, name: 'New in OME' })).toBeVisible();
     const cms = await page.evaluate(() => ({
       headingFont: getComputedStyle(document.getElementById('cms-heading')!).fontFamily,
       textMargin: getComputedStyle(document.getElementById('cms-text')!).marginTop,
@@ -65,7 +65,7 @@ test.describe(() => {
 });
 
 test.describe(() => {
-  test.use({ recordingOf: 'explore-lists-every-channel-of-the-node' });
+  test.use({ recordingOf: 'explore-lists-every-channel-of-the-node-with-subscribe-on-all-but-its-own' });
 
   test('a logo the API gives as a path comes from the node', async ({ page }) => {
     const logo = page.waitForRequest('http://localhost:4100/api/imls/demo/odisee.svg');
@@ -78,8 +78,8 @@ test.describe(() => {
   test.use({ recordingOf: 'channel-lists-the-resources-of-the-channel' });
 
   test('a deep link opens its page', async ({ page }) => {
-    await page.goto(`${OME_PAGE}/collection-details/ome.openstax/1/resources`);
-    await expect(ome(page).getByRole('link', { name: 'Biology 2e', exact: true }).first()).toBeVisible();
+    await page.goto(`${OME_PAGE}/channels/ome.openstax`);
+    await expect(ome(page).getByRole('link', { name: 'Biology 2e', exact: true })).toBeVisible();
   });
 });
 
@@ -95,9 +95,9 @@ test.describe(() => {
         headers: { 'access-control-allow-origin': '*' },
       });
     });
-    await page.goto(`${OME_PAGE}/collection-details/ome.openstax/1/resources`);
-    await ome(page).getByRole('button', { name: /^Save to my library/ }).click();
-    await expect(ome(page).getByRole('status').filter({ hasText: 'Saved' })).toHaveText('Saved to your library.');
+    await page.goto(`${OME_PAGE}/channels/ome.openstax`);
+    await ome(page).getByRole('button', { name: 'Save to My Library: Biology 2e' }).click();
+    await expect(ome(page).getByRole('link', { name: /^Saved/ })).toHaveAttribute('href', 'https://repo.example.org/items/1');
     expect(savedBody).toEqual({ id: 1 });
   });
 });

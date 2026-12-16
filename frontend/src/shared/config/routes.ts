@@ -5,42 +5,122 @@ export const routes = {
   home: '/',
   explore: '/explore',
   channels: '/channels',
-  channelPage: '/collection-details/:name/:id/resources',
+  channel: '/channels/:channel',
   resource: '/channels/:channel/resources/:id',
   search: '/search',
   library: '/libraries/:name',
   myLibrary: '/my-library',
+  myLibrarySection: '/my-library/:section',
   accessibility: '/accessibility',
+  privacy: '/privacy',
   devComponents: '/dev/components',
 } as const satisfies Record<string, `/${string}`>;
 
-const CHANNEL_ID = '0';
+export const SEARCH_SORTS = ['newest', 'oldest', 'title'] as const;
+export type SearchSort = (typeof SEARCH_SORTS)[number];
 
-export function channelPath(slug: string): string {
-  return generatePath(routes.channelPage, { name: slug, id: CHANNEL_ID });
+export const LIBRARY_SECTIONS = ['saved', 'subscribed', 'shared'] as const;
+export type LibrarySection = (typeof LIBRARY_SECTIONS)[number];
+
+export const MY_LIBRARY_START: LibrarySection = 'shared';
+
+export function myLibraryPath(section: LibrarySection, page = FIRST_PAGE): string {
+  return withSearch(
+    generatePath(routes.myLibrarySection, { section }),
+    withPage(new URLSearchParams(), page).toString(),
+  );
+}
+
+export function libraryPath(name: string): string {
+  return generatePath(routes.library, { name });
 }
 
 export interface SearchState {
   query: string;
   channels: string[];
+  subjects: string[];
+  sort: SearchSort;
+  page: number;
 }
+
+export const FIRST_PAGE = 1;
+const DEFAULT_SORT: SearchSort = 'newest';
 
 const QUERY = 'q';
 const OLD_QUERY = 'f.search';
 const CHANNEL = 'channel';
+const SUBJECT = 'subject';
+const SORT = 'sort';
+const PAGE = 'page';
 
-export function searchPath({ query = '', channels = [] }: Partial<SearchState> = {}): string {
+export function withPage(params: URLSearchParams, page: number): URLSearchParams {
+  if (page > FIRST_PAGE) params.set(PAGE, String(page));
+  return params;
+}
+
+export function pageOf(params: URLSearchParams): number {
+  const page = Number(params.get(PAGE));
+  return Number.isInteger(page) && page > FIRST_PAGE ? page : FIRST_PAGE;
+}
+
+export function oneOf<T extends string>(options: readonly T[], value: string | null, fallback: T): T {
+  return options.find((option) => option === value) ?? fallback;
+}
+
+function searchParamsOf({
+  query = '',
+  channels = [],
+  subjects = [],
+  sort = DEFAULT_SORT,
+  page = FIRST_PAGE,
+}: Partial<SearchState>): string {
   const params = new URLSearchParams();
   if (query) params.set(QUERY, query);
   channels.forEach((channel) => params.append(CHANNEL, channel));
-  const search = params.toString();
-  return search ? `${routes.search}?${search}` : routes.search;
+  subjects.forEach((subject) => params.append(SUBJECT, subject));
+  if (sort !== DEFAULT_SORT) params.set(SORT, sort);
+  return withPage(params, page).toString();
+}
+
+function withSearch(path: string, search: string): string {
+  return search ? `${path}?${search}` : path;
+}
+
+export function searchPath(state: Partial<SearchState> = {}): string {
+  return withSearch(routes.search, searchParamsOf(state));
+}
+
+export type ChannelSearchState = Omit<SearchState, 'channels'>;
+
+export function channelPath(slug: string, state: Partial<ChannelSearchState> = {}): string {
+  return withSearch(generatePath(routes.channel, { channel: slug }), searchParamsOf({ ...state, channels: [] }));
+}
+
+export interface FromSearch {
+  fromSearch: string;
+}
+
+export function fromSearchState(search: SearchState): FromSearch {
+  return { fromSearch: searchPath(search) };
+}
+
+// History state is untyped and survives a reload, so only a path into Search is used as the way back
+export function fromSearchOf(state: unknown): string | null {
+  if (typeof state !== 'object' || state === null || !('fromSearch' in state)) return null;
+  const { fromSearch } = state;
+  if (typeof fromSearch !== 'string') return null;
+  return fromSearch === routes.search || fromSearch.startsWith(`${routes.search}?`) ? fromSearch : null;
 }
 
 export function searchStateOf(search: string): SearchState {
   const params = new URLSearchParams(search);
-  const channels = [...new Set(params.getAll(CHANNEL))];
-  return { query: params.get(QUERY) ?? params.get(OLD_QUERY) ?? '', channels };
+  return {
+    query: params.get(QUERY) ?? params.get(OLD_QUERY) ?? '',
+    channels: [...new Set(params.getAll(CHANNEL))],
+    subjects: [...new Set(params.getAll(SUBJECT))],
+    sort: oneOf(SEARCH_SORTS, params.get(SORT), DEFAULT_SORT),
+    page: pageOf(params),
+  };
 }
 
 export function browseRedirectPath(search: string): string {
@@ -76,9 +156,8 @@ export const oldRoutes: readonly OldRoute[] = [
   { prefix: 'browse', pattern: /^\/browse\/?$/, toNewPath: () => routes.channels },
   {
     prefix: 'collection-details',
-    stillARoute: true,
-    pattern: /^\/collection-details\/([^/]+)\/([^/]+)\/resources\/?$/,
-    toNewPath: ([name = '', id = '']) => generatePath(routes.channelPage, { name, id }),
+    pattern: /^\/collection-details\/([^/]+)\/[^/]+\/resources\/?$/,
+    toNewPath: ([name = '']) => channelPath(name),
   },
   { prefix: 'search', stillARoute: true, pattern: /^\/search\/?$/, toNewPath: () => routes.search },
   {
@@ -89,7 +168,7 @@ export const oldRoutes: readonly OldRoute[] = [
   {
     prefix: 'microsite',
     pattern: /^\/microsite\/([^/]+)\/?$/,
-    toNewPath: ([name = '']) => generatePath(routes.library, { name }),
+    toNewPath: ([name = '']) => libraryPath(name),
   },
   {
     prefix: 'site-collections',
@@ -133,4 +212,9 @@ export function newPathForOldRoute(pathname: string): string | null {
     }
   }
   return null;
+}
+
+export function channelSearchStateOf(search: string): ChannelSearchState {
+  const { query, subjects, sort, page } = searchStateOf(search);
+  return { query, subjects: subjects.slice(0, 1), sort, page };
 }

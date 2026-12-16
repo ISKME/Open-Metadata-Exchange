@@ -10,7 +10,6 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 const NEW_CODE = ['src/**/*.{ts,tsx}'];
-const LEGACY_CODE = ['src/legacy/**'];
 const NODE_CODE = ['vite.config.ts', 'playwright.config.ts', 'e2e/**/*.ts'];
 
 const NO_STYLE_PROP = {
@@ -27,7 +26,6 @@ export default defineConfig([
 
   {
     files: NEW_CODE,
-    ignores: LEGACY_CODE,
     extends: [
       js.configs.recommended,
       tseslint.configs.strict,
@@ -57,16 +55,14 @@ export default defineConfig([
           alphabetize: { order: 'asc', caseInsensitive: true },
         },
       ],
-      // @legacy is declared in src/legacy.d.ts and resolved by Vite
-      'import-x/no-unresolved': ['error', { ignore: ['^@legacy$'] }],
       'no-restricted-imports': [
         'error',
         {
           paths: [{ name: 'axios', message: 'Use the query hooks of a feature, axios lives in src/api.' }],
           patterns: [
             {
-              group: ['**/legacy/**', 'app/*', 'shared/*', 'pages/*', 'widgets/*', 'features/*', 'entities/*'],
-              message: 'Import new code with @/, the old pages only through @legacy.',
+              group: ['app/*', 'shared/*', 'pages/*', 'widgets/*', 'features/*', 'entities/*'],
+              message: 'Import with @/.',
             },
           ],
         },
@@ -87,14 +83,7 @@ export default defineConfig([
     files: ['src/api/**'],
     rules: { 'no-restricted-imports': 'off' },
   },
-  { ...prettier, files: NEW_CODE, ignores: LEGACY_CODE },
-
-  {
-    files: ['src/legacy/**/*.{ts,tsx}'],
-    languageOptions: { parser: tseslint.parser, globals: globals.browser },
-    plugins: { 'react-hooks': reactHooks },
-    rules: { 'react-hooks/rules-of-hooks': 'error' },
-  },
+  { ...prettier, files: NEW_CODE },
 
   {
     files: NODE_CODE,

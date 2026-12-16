@@ -101,11 +101,17 @@ function collectPageErrors(page: Page): string[] {
   return errors;
 }
 
-export const test = base.extend<{ allowPageErrors: boolean; playRecordedApi: boolean; recordingOf: string | null }>({
+export const test = base.extend<{
+  allowPageErrors: boolean;
+  allowServerErrors: boolean;
+  playRecordedApi: boolean;
+  recordingOf: string | null;
+}>({
   allowPageErrors: [false, { option: true }],
+  allowServerErrors: [false, { option: true }],
   playRecordedApi: [true, { option: true }],
   recordingOf: [null, { option: true }],
-  page: async ({ page, allowPageErrors, playRecordedApi, recordingOf }, use, testInfo) => {
+  page: async ({ page, allowPageErrors, allowServerErrors, playRecordedApi, recordingOf }, use, testInfo) => {
     await page.route((url) => !isLocal(url), (route) => route.abort());
     const pageErrors = collectPageErrors(page);
     const unrecorded = RECORD ? [] : await collectUnrecordedRequests(page);
@@ -126,7 +132,7 @@ export const test = base.extend<{ allowPageErrors: boolean; playRecordedApi: boo
     // A request still open when the test ends is saved without an answer and would hang on
     // playback, and a request the page has not started yet is missing from the recording.
     if (RECORD) await waitForQuietApi(page);
-    expect(serverErrors, 'API answers with a server error').toEqual([]);
+    if (!allowServerErrors) expect(serverErrors, 'API answers with a server error').toEqual([]);
     expect(unrecorded, 'API requests without a recorded answer').toEqual([]);
     if (!allowPageErrors) expect(pageErrors, 'Uncaught errors in the page').toEqual([]);
   },

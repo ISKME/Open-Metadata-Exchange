@@ -20,8 +20,9 @@ export function SiteFooter({ nodeHost, cmsUrl }: SiteFooterProps) {
       <Typography variant="body2" color="text.secondary">
         OME node at {nodeHost}
       </Typography>
-      <AppLink to={routes.accessibility}>Accessibility statement</AppLink>
       {cmsUrl && <Link href={cmsUrl}>Back to the library website</Link>}
+      <AppLink to={routes.accessibility}>Accessibility</AppLink>
+      <AppLink to={routes.privacy}>Privacy</AppLink>
       <Typography variant="body2" color="text.secondary">
         OME {__OME_VERSION__}
       </Typography>

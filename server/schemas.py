@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 from server.plugins.ome_plugin import SavedItem
 
@@ -152,6 +152,14 @@ class ErrorResponse(BaseModel):
     detail: str
 
 
+class SubscriptionState(BaseModel):
+    """200 of subscribe and unsubscribe (#356): `since` is None when not subscribed."""
+
+    channel: str
+    subscribed: bool
+    since: datetime | None
+
+
 class AlreadySavedResponse(BaseModel):
     """409 of `POST /api/channel/{name}/save`: the CMS already has the card."""
 
@@ -201,6 +209,15 @@ class ResourceDetailData(BaseModel):
     license_bucket_title: str
     visits: int
     collections: list[str]
+    subjects: list[str] = []
+    messageId: str
+    savedUrl: str | None = Field(
+        default=None,
+        description=(
+            "URL of the card's item in this library's CMS. Null when no librarian "
+            "saved the card, or when the node database did not answer."
+        ),
+    )
 
 
 class ChannelSummaryData(BaseModel):
@@ -208,8 +225,17 @@ class ChannelSummaryData(BaseModel):
     slug: str
     educationLevels: list[str]
     logo: str | None
+    library: str
+    subjects: list[str] = Field(
+        default=[],
+        description=(
+            "The subjects of the newest cards of the channel only, the most common "
+            "first: older cards are not read."
+        ),
+    )
     numCollections: int
     lastModified: datetime
+    subscribed: bool = False
 
 
 class ExploreSection(BaseModel):
@@ -224,12 +250,6 @@ class ClientInfo(BaseModel):
 
 
 class ResourcePageData(BaseModel):
-    """One card on the resource page (`frontend/src/pages/Asset`).
-
-    The names are the ones the page reads. Fields the network does not have yet
-    keep an empty default, so the page never meets `undefined`.
-    """
-
     id: int
     channel: str
     title: str
@@ -253,6 +273,14 @@ class ResourcePageData(BaseModel):
     saves_count: int = 0
     downloads_count: int = 0
     history: list[str] = []
+    messageId: str
+    savedUrl: str | None = Field(
+        default=None,
+        description=(
+            "URL of the card's item in this library's CMS. Null when no librarian "
+            "saved the card, or when the node database did not answer."
+        ),
+    )
 
 
 class ResourcePageResponse(BaseModel):
@@ -322,6 +350,13 @@ class CollectionDetails(BaseModel):
     sortBy: str
     sortByOptions: list[SortOption]
     pagination: PaginationOptions
+    notOnNode: int = Field(
+        default=0,
+        description=(
+            "Saved cards that are no longer on this node. Their items are still in "
+            "the CMS. Only the list of saved cards counts them."
+        ),
+    )
 
 
 class ExploreSummary(BaseModel):
@@ -350,3 +385,25 @@ class ChannelResourcesResponse(BaseModel):
     response: ResponseCode
     userInfo: UserInfo
     clientInfo: ClientInfo
+
+
+DEFAULT_PER_PAGE = 30
+SearchSort = Literal["newest", "oldest", "title"]
+
+
+# Dot-separated components of letters, digits, "+", "-" and "_" (RFC 5536 3.1.4)
+NEWSGROUP_NAME = r"^[A-Za-z0-9+_-]+(\.[A-Za-z0-9+_-]+)*$"
+# An NNTP argument is at most 497 octets (RFC 3977 3.1): INN answers 501 to more
+NEWSGROUP_NAME_MAX_LENGTH = 497
+
+
+class SearchParams(BaseModel):
+    tenant: str | None = Field(
+        None, pattern=NEWSGROUP_NAME, max_length=NEWSGROUP_NAME_MAX_LENGTH
+    )
+    query: str = Field("", alias="f.search")
+    channel: list[str] = []
+    subject: list[str] = []
+    per_page: int = Field(DEFAULT_PER_PAGE, ge=1, le=100)
+    page: int = Field(1, ge=1)
+    sort: SearchSort = "newest"
