@@ -6,7 +6,12 @@ from operator import attrgetter
 from pydantic import ValidationError
 
 from server.get_ome_plugins import get_ome_plugins
-from server.ome_node import channel_summary, get_all_posts, get_last_n_posts
+from server.ome_node import (
+    ChannelNotFoundError,
+    channel_summary,
+    get_all_posts,
+    get_last_n_posts,
+)
 from server.ome_node import channels as channels_on_inn
 from server.ome_node import plugin as site_plugin
 from server.plugins.ome_plugin import EducationResource, OMEPlugin
@@ -35,6 +40,7 @@ from server.schemas import (
     SortOption,
     UserInfo,
 )
+from server.subscriptions import Subscription
 
 sort_options = [
     SortOption(name="Relevance", slug="search"),
@@ -51,18 +57,24 @@ def get_channels() -> Iterable[tuple[str, str, OMEPlugin]]:
             yield slug, description, plugin
 
 
-def get_channels_on_this_node() -> Iterable[tuple[str, str, OMEPlugin]]:
-    """The channels of the plugins that exist as a group on INN.
+OME_GROUP_PREFIX = "ome."
 
-    A group that is missing on this node is skipped, so one missing group does not
-    break Explore and Browse for all the others.
+
+def get_channels_on_this_node() -> Iterable[tuple[str, str, OMEPlugin | None]]:
+    """The `ome.*` groups that INN carries, with the plugin that declares each.
+
+    The channels come from INN, not from the loaded plugins (ADR 0012 §2), so the
+    channel of another library shows once its group exists on this node. It has no
+    plugin here: its description is its newsgroup name and the plugin is None,
+    until ADR 0012 §3 decides how its name and logo arrive (#310). A plugin group
+    that is missing on this node is not listed, so it does not break Explore and
+    Browse for all the others.
     """
-    on_inn = {channel.name for channel in channels_on_inn()}
-    for slug, description, plugin in get_channels():
-        if slug in on_inn:
-            yield slug, description, plugin
-        else:
-            print(f"Skipping {slug}: no such group on this node", flush=True)
+    known = {slug: (description, p) for slug, description, p in get_channels()}
+    for channel in channels_on_inn():
+        if channel.name.startswith(OME_GROUP_PREFIX):
+            description, plugin = known.get(channel.name, (channel.name, None))
+            yield channel.name, description, plugin
 
 
 def get_channels_filters() -> Iterable[FilterItem]:
@@ -73,7 +85,7 @@ def get_channels_filters() -> Iterable[FilterItem]:
             isSelected=False,
             numResources=channel_summary(slug).estimated_total_articles,
             level=0,
-            icons=[plugin.logo],
+            icons=[plugin.logo] if plugin else [],
         )
 
 
@@ -114,8 +126,8 @@ def get_active_channels(num: int = -1) -> list[ChannelSummaryData]:
             name=description,
             slug=slug,
             educationLevels=[],
-            logo=plugin.logo,
-            library=plugin.site_name,
+            logo=plugin.logo if plugin else None,
+            library=plugin.site_name if plugin else "",
             subjects=most_common_subjects(subject_counts(posts)),
             numCollections=summary.estimated_total_articles,
             lastModified=latest_post.date
@@ -242,7 +254,11 @@ def browse_results(sortby: str = "timestamp", per_page: int = 10) -> BrowseRespo
 
 
 def get_channel_summary(
-    channel_slug: str, _per_page: int = 3, _sortby: str = "timestamp"
+    channel_slug: str,
+    _per_page: int = 3,
+    _sortby: str = "timestamp",
+    *,
+    subscribed: bool = False,
 ) -> ChannelSummaryResponse:
     plugin = site_plugin
     plugin_by_slug = {slug: plugin for slug, _description, plugin in get_channels()}
@@ -270,11 +286,98 @@ def get_channel_summary(
             numAlerts=0,
             numResources=100,
             numSubscribers=0,
-            subscribed=False,
+            subscribed=subscribed,
             thumbnail=channel_plugin.logo if channel_plugin else "",
             updatedOn=datetime.now(tz=UTC),
         ),
         response=ResponseCode(code=200, message="Successful operation"),
+        userInfo=UserInfo(
+            email=plugin.librarian_contact, isAuthenticated=True, name=""
+        ),
+        clientInfo=ClientInfo(name=plugin.site_name, slug=tenant_slug),
+    )
+
+
+def subscribed_collections(
+    subscriptions: list[Subscription],
+    *,
+    page: int = 1,
+    per_page: int = 9,
+    search: str = "",
+    channels: list[str] | None = None,
+) -> BrowseResponse:
+    """The subscribed channels as the "Subscribed Content" tab of My Library reads them.
+
+    `search` keeps the channels whose name contains it, `channels` keeps only those
+    channels (the `tenant` filter of the tab). A channel that is gone from INN
+    shows with 0 resources, so the librarian can still unsubscribe.
+    """
+    plugin = site_plugin
+    known = {slug: (description, p) for slug, description, p in get_channels()}
+    plugin_by_slug = {slug: p for slug, (_description, p) in known.items()}
+
+    def name_of(channel: str) -> str:
+        # A channel of another node has no plugin here: show its newsgroup name
+        return known[channel][0] if channel in known else channel
+
+    kept = [
+        subscription
+        for subscription in subscriptions
+        if (not channels or subscription.channel in channels)
+        and search.casefold()
+        in f"{subscription.channel} {name_of(subscription.channel)}".casefold()
+    ]
+    start = (page - 1) * per_page
+    items = []
+    for subscription in kept[start : start + per_page]:
+        channel = subscription.channel
+        channel_plugin = plugin_by_slug.get(channel)
+        try:
+            num_resources = channel_summary(channel).estimated_total_articles
+        except ChannelNotFoundError:
+            num_resources = 0
+        items.append(
+            ResourceSummaryData(
+                id=0,
+                name=name_of(channel),
+                abstract="",
+                isShared=True,
+                educationLevels=[],
+                micrositeName=channel_plugin.site_name if channel_plugin else channel,
+                micrositeSlug=channel,
+                channel=channel,
+                numAlerts=0,
+                numResources=num_resources,
+                numSubscribers=0,
+                subscribed=True,
+                thumbnail=channel_plugin.logo if channel_plugin else "",
+                updatedOn=subscription.since,
+            )
+        )
+
+    tenant_slug = next(iter(plugin.newsgroups.keys()))
+    return BrowseResponse(
+        collections=Collections(
+            items=items,
+            filters=[],
+            sortBy="timestamp",
+            sortByOptions=sort_options,
+            pagination=PaginationOptions(
+                count=len(kept),
+                numPages=math.ceil(len(kept) / per_page),
+                page=page,
+                perPage=per_page,
+                perPageOptions=[9, 18, 36],
+            ),
+        ),
+        response=ResponseCodeExtended(
+            code=200,
+            message="Successful operation",
+            tenant=tenant_slug,
+            request_schema=tenant_slug,
+            all_tenants=True,
+            shared_only=True,
+        ),
         userInfo=UserInfo(
             email=plugin.librarian_contact, isAuthenticated=True, name=""
         ),

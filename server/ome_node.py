@@ -96,7 +96,12 @@ def channel_summary(channel_name: str) -> ChannelSummary:
         )
 
 
-def create_post(post: Post) -> str | bool:
+def create_post(post: Post, references: str = "") -> str | bool:
+    """Post an article. Returns its Message-ID, or True when INN's reply has none.
+
+    `references` is the Message-ID of an earlier article about the same item, so
+    the new article lands in the same thread (#228).
+    """
     with ClientContextManager() as nntp_client:
         message = MIMEMultipart()
         message["Subject"] = post.subject
@@ -121,6 +126,8 @@ def create_post(post: Post) -> str | bool:
 
         headers = dict(message._headers)  # noqa: SLF001
         headers["Newsgroups"] = ",".join(post.channels)
+        if references:
+            headers["References"] = references
         return nntp_client.post(headers=headers, body=msg)
 
 
