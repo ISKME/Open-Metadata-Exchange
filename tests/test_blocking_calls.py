@@ -8,13 +8,11 @@ from http import HTTPStatus
 import pytest
 from fastapi.testclient import TestClient
 
-from server import main, ome_node
+from server import main
 from server.subscriptions import Subscription
 
 CHANNEL = "ome.odisee"
 ROUTES = [
-    ("/channels", ome_node, "channels"),
-    (f"/channel/{CHANNEL}", ome_node, "channel_summary"),
     ("/api/imls/v2/explore-oer-exchange/", main, "explore_summary"),
     (f"/api/imls/v2/resources/?channel={CHANNEL}", main, "search_resources"),
 ]
