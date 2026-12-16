@@ -1,7 +1,12 @@
 import Box from '@mui/material/Box';
+import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { visuallyHidden } from '@mui/utils';
 import type { ReactNode } from 'react';
+import { panelSx } from '../panelSx';
+
+const SKELETON_HEIGHT = 128;
 
 export interface EntityHeaderProps {
   kind: string;
@@ -19,11 +24,7 @@ export function EntityHeader({ kind, title, meta, tile, action }: EntityHeaderPr
         gridTemplateColumns: { xs: '1fr', sm: 'auto minmax(0, 1fr) auto' },
         gap: 4,
         alignItems: 'center',
-        padding: { xs: 4, sm: 5 },
-        border: 1,
-        borderColor: 'divider',
-        borderRadius: 2,
-        backgroundColor: 'background.paper',
+        ...panelSx,
       }}
     >
       {tile}
@@ -40,5 +41,16 @@ export function EntityHeader({ kind, title, meta, tile, action }: EntityHeaderPr
       </Stack>
       {action}
     </Box>
+  );
+}
+
+export function EntityHeaderSkeleton({ kind }: { kind: string }) {
+  return (
+    <div>
+      <Typography variant="h1" sx={visuallyHidden}>
+        {kind}
+      </Typography>
+      <Skeleton variant="rounded" height={SKELETON_HEIGHT} aria-hidden />
+    </div>
   );
 }

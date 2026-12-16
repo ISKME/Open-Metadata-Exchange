@@ -187,13 +187,51 @@ test.describe('Channel', () => {
 test.describe('Resource', () => {
   test('shows the resource', async ({ page }, testInfo) => {
     await page.goto(BIOLOGY_RESOURCE);
-    await expect(page.getByRole('heading', { level: 4, name: 'Biology 2e' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'View Resource' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Biology 2e' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View resource (new tab)' })).toHaveAttribute(
+      'href',
+      'https://openstax.org/details/books/biology-2e',
+    );
+    const about = page.getByRole('region', { name: 'About this resource' });
+    await expect(about.getByRole('link', { name: 'CC BY 4.0 (new tab)' })).toHaveAttribute(
+      'href',
+      'https://creativecommons.org/licenses/by/4.0/',
+    );
     await attachScreenshot(page, testInfo);
+  });
+
+  test('Save sends the card to the save route and shows it is saved', async ({ page }) => {
+    const savedBody = await saveAnswering(page, 'ome.openstax');
+    await page.goto(BIOLOGY_RESOURCE);
+    await page.getByRole('button', { name: 'Save: Biology 2e' }).click();
+    const saved = page.getByRole('link', { name: /^Saved/ });
+    await expect(saved).toHaveAttribute('href', SAVED.cms_url);
+    await expect(saved).toBeFocused();
+    expect(savedBody()).toEqual({ id: 1 });
+  });
+
+  test('the breadcrumb leads back to the channel', async ({ page }) => {
+    await page.goto(BIOLOGY_RESOURCE);
+    await page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Metadata from OpenStax open textbooks' })
+      .click();
+    await expect(page).toHaveURL(OPENSTAX_CHANNEL);
   });
 });
 
 test.describe('Search', () => {
+  test('a result opens its resource under Home, and the breadcrumb leads back to the results', async ({ page }) => {
+    await page.goto('/search?q=biology');
+    await page.getByRole('link', { name: 'Biology 2e', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Biology 2e' })).toBeVisible();
+    const tabs = page.getByRole('navigation', { name: 'Main' });
+    await expect(tabs.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+    await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Search results' }).click();
+    await expect(page).toHaveURL('/search?q=biology');
+    await expect(page.getByRole('link', { name: 'Biology 2e', exact: true })).toBeVisible();
+  });
+
   test.describe(() => {
     test.use({ allowServerErrors: true });
 

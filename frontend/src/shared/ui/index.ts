@@ -3,7 +3,9 @@ export { AppLink, type AppLinkProps } from './AppLink/AppLink';
 export { Breadcrumbs, type BreadcrumbsProps } from './Breadcrumbs/Breadcrumbs';
 export { Button, type ButtonProps, type ButtonVariant } from './Button/Button';
 export { Card, type CardHeading, type CardProps } from './Card/Card';
-export { EntityHeader, type EntityHeaderProps } from './EntityHeader/EntityHeader';
+export { DetailList, type Detail } from './DetailList/DetailList';
+export { EntityHeader, EntityHeaderSkeleton, type EntityHeaderProps } from './EntityHeader/EntityHeader';
+export { ExternalButtonLink, ExternalLink } from './ExternalLink/ExternalLink';
 export { FilterField, type FilterFieldProps } from './FilterField/FilterField';
 export { FilterGroup, type FilterGroupProps } from './FilterGroup/FilterGroup';
 export { FilterPanel, type FilterPanelProps } from './FilterPanel/FilterPanel';
@@ -25,3 +27,4 @@ export {
 } from './StateBlock/StateBlock';
 export { TagList } from './TagList/TagList';
 export { TaskLink, type TaskLinkProps } from './TaskLink/TaskLink';
+export { panelSx } from './panelSx';

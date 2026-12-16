@@ -1,8 +1,6 @@
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { visuallyHidden } from '@mui/utils';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { loadErrorMessage } from '@/api';
@@ -16,6 +14,7 @@ import {
   Breadcrumbs,
   EmptyState,
   EntityHeader,
+  EntityHeaderSkeleton,
   ErrorState,
   FilterField,
   FilterPanel,
@@ -29,7 +28,6 @@ import { lookUpChannel } from './channelLookup';
 
 const ALL_SUBJECTS = '';
 const LOADING_ROWS = 3;
-const HEADER_HEIGHT = 128;
 // Each search reads the newest cards of every channel on the node, even with one channel
 // selected, so the filter waits for the typing to stop
 const FILTER_DELAY_MS = 300;
@@ -147,17 +145,6 @@ function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
   );
 }
 
-function ChannelHeaderSkeleton() {
-  return (
-    <div>
-      <Typography variant="h1" sx={visuallyHidden}>
-        Channel
-      </Typography>
-      <Skeleton variant="rounded" height={HEADER_HEIGHT} aria-hidden />
-    </div>
-  );
-}
-
 function ChannelHeader({ channel }: { channel: Channel }) {
   return (
     <EntityHeader
@@ -205,7 +192,7 @@ export function ChannelPage() {
         current={channel ? displayName(channel) : 'Channel'}
       />
       {channel && <ChannelHeader channel={channel} />}
-      {lookup.kind === 'loading' && <ChannelHeaderSkeleton />}
+      {lookup.kind === 'loading' && <EntityHeaderSkeleton kind="Channel" />}
       {lookup.kind === 'failed' && (
         <ErrorState
           titleAs="h1"

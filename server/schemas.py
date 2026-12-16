@@ -241,12 +241,6 @@ class ClientInfo(BaseModel):
 
 
 class ResourcePageData(BaseModel):
-    """One card on the resource page (`frontend/src/pages/Asset`).
-
-    The names are the ones the page reads. Fields the network does not have yet
-    keep an empty default, so the page never meets `undefined`.
-    """
-
     id: int
     channel: str
     title: str

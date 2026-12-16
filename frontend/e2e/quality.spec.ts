@@ -4,7 +4,6 @@ import { desktopRecording, expect, expectNoHorizontalScroll, test } from './fixt
 
 const WIDTHS = [320, 768, 1024];
 const LEGACY_PAGES = [
-  '/channels/ome.openstax/resources/1',
   '/libraries/odisee',
   '/my-library',
 ] as const satisfies readonly `/${string}`[];
@@ -142,6 +141,25 @@ const REBUILT_PAGES: RebuiltPage[] = [
     path: '/channels/ome.openstax',
     prepare: (page) => page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} })),
     ready: (page) => page.getByRole('alert').filter({ hasText: 'The channel could not be loaded' }),
+  },
+  {
+    name: 'Resource',
+    path: '/channels/ome.openstax/resources/1',
+    prepare: (page) => page.routeFromHAR(desktopRecording('resource-shows-the-resource'), { url: '**/api/**' }),
+    ready: (page) => page.getByRole('region', { name: 'About this resource' }),
+  },
+  { name: 'Resource while loading', path: '/channels/ome.openstax/resources/1', ready: (page) => page.locator('.MuiSkeleton-root') },
+  {
+    name: 'Resource that is not on the node',
+    path: '/channels/ome.openstax/resources/99',
+    prepare: (page) => page.route('**/api/imls/v2/resources/**', (route) => route.fulfill({ status: 404, json: {} })),
+    ready: (page) => page.getByRole('heading', { level: 1, name: 'This resource is not on this node' }),
+  },
+  {
+    name: 'Resource when the node fails',
+    path: '/channels/ome.openstax/resources/1',
+    prepare: (page) => page.route('**/api/**', (route) => route.fulfill({ status: 403, json: {} })),
+    ready: (page) => page.getByRole('heading', { level: 1, name: 'The resource could not be loaded' }),
   },
   {
     name: 'Accessibility statement',

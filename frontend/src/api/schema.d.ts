@@ -525,7 +525,7 @@ export interface components {
         };
         /**
          * ResourcePageData
-         * @description One card on the resource page (`frontend/src/pages/Asset`).
+         * @description One card on the resource page.
          *
          *     The names are the ones the page reads. Fields the network does not have yet
          *     keep an empty default, so the page never meets `undefined`.

@@ -13,7 +13,7 @@ test('a deep link loads the pages and their styles', async ({ page }) => {
   page.on('response', (response) => {
     if (response.status() >= 400 && !response.url().includes('/api/')) failedFiles.push(response.url());
   });
-  await page.goto('/imls/channels/ome.openstax/resources/1');
+  await page.goto('/imls/my-library/shared-collections');
   await expect(page.locator('.ome-legacy')).toBeVisible();
   expect(failedFiles).toEqual([]);
 });

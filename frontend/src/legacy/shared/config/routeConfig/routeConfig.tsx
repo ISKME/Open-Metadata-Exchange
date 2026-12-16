@@ -9,7 +9,6 @@ import { SubscribedPreferences } from 'widgets/SubscribedPreferences';
 import { SubscribedUpdates } from 'widgets/SubscribedUpdates';
 import { SharedUpdates } from 'widgets/SharedUpdates';
 import IMLSThemeProvider from 'shared/theme/IMLSThemeProvider';
-import { Asset } from '../../../pages/Asset';
 import { SubscribedContent } from '../../../widgets/SubscribedContent';
 import { SharedContent } from '../../../widgets/SharedContent';
 import { LibraryContent } from '../../../widgets/LibraryContent';
@@ -17,14 +16,12 @@ import { LibraryContent } from '../../../widgets/LibraryContent';
 export enum AppRoutes {
   LIBRARY = 'library',
   MICROSITE = 'microsite',
-  ASSET = 'asset',
   NOT_FOUND = 'not_found',
 }
 
 export const RoutePath: Record<AppRoutes, string> = {
   [AppRoutes.LIBRARY]: `${routes.myLibrary}/*`,
   [AppRoutes.MICROSITE]: routes.library,
-  [AppRoutes.ASSET]: routes.resource,
   [AppRoutes.NOT_FOUND]: '*',
 };
 
@@ -81,14 +78,6 @@ export const routeConfig: Record<AppRoutes, RouteObject> = {
     element: (
       <IMLSThemeProvider>
         <MicrositeCollections />
-      </IMLSThemeProvider>
-    ),
-  },
-  [AppRoutes.ASSET]: {
-    path: RoutePath.asset,
-    element: (
-      <IMLSThemeProvider>
-        <Asset />
       </IMLSThemeProvider>
     ),
   },
