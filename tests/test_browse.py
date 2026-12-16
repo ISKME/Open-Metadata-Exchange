@@ -33,11 +33,19 @@ class FakeINN:
         self.read.append(number)
         return number, {"Subject": f"Card {number}"}, "Body"
 
+    def over(self, numbers: tuple[int, int]) -> list[tuple[int, dict[str, str]]]:
+        first, last = numbers
+        return [(n, {"Message-ID": f"<{n}@fake>"}) for n in range(last, first - 1, -1)]
+
+    def stat(self, number: int) -> tuple[int, str]:
+        return number, f"<{number}@fake>"
+
 
 def fake_inn(monkeypatch: pytest.MonkeyPatch) -> FakeINN:
     """A new fake INN for every run, so `--iterations` does not add up the reads."""
     inn = FakeINN()
     monkeypatch.setattr(ome_node, "ClientContextManager", lambda: inn)
+    ome_node.post_cache.clear()
     return inn
 
 

@@ -24,6 +24,7 @@ from email.mime.text import MIMEText
 
 import dateparser
 import nntp
+from nntp import NNTPClient
 from pydantic import ValidationError
 
 from server.get_ome_plugins import get_newsgroups_from_plugins, load_plugin
@@ -36,6 +37,7 @@ from server.schemas import (
 )
 
 from .connection_pool import ClientContextManager
+from .post_cache import PostCache
 
 DEFAULT_NEWSGROUP_NAMES: set[str] = {
     "control.cancel",
@@ -186,13 +188,47 @@ def from_post(post: NewsgroupPost) -> Post:
     )
 
 
-def get_post(channel: str, message_id: int) -> Post:
+# A search reads every article of every channel, in the same order each time. With
+# fewer places than articles, each search pushes out the posts that the next search
+# reads first, so every search reads all of INN again.
+POST_CACHE_SIZE = 50_000
+post_cache = PostCache(POST_CACHE_SIZE)
+
+
+def _read_post(
+    nntp_client: NNTPClient, channel: str, number: int, message_id: str
+) -> Post:
+    if (cached := post_cache.get(channel, number, message_id)) is not None:
+        return cached
+    post_number, headers, body = nntp_client.article(number)
+    post = from_post(
+        NewsgroupPost(id=post_number, channel=channel, headers=headers, body=body)
+    )
+    post_cache.put(channel, number, message_id, post)
+    return post
+
+
+def get_post(channel: str, number: int) -> Post:
     with ClientContextManager() as nntp_client:
         select_group(nntp_client, channel)
-        post_number, headers, body = nntp_client.article(message_id)
-        return from_post(
-            NewsgroupPost(id=post_number, channel=channel, headers=headers, body=body)
-        )
+        # Raises 423 for a cancelled article, which the cache would still hold
+        _number, message_id = nntp_client.stat(number)
+        return _read_post(nntp_client, channel, number, message_id)
+
+
+def _articles_in(
+    nntp_client: NNTPClient, first: int, last: int
+) -> list[tuple[int, str]]:
+    try:
+        overview = nntp_client.over((first, last))
+    except nntp.NNTPTemporaryError as error:
+        # INN answers 423 when no number in the range still has an article
+        if error.code != NO_SUCH_ARTICLE:
+            raise
+        return []
+    return sorted(
+        ((number, fields["Message-ID"]) for number, fields in overview), reverse=True
+    )
 
 
 def is_missing(error: nntp.NNTPTemporaryError) -> bool:
@@ -205,32 +241,32 @@ def get_last_n_posts(channel: str, num: int = 3) -> Iterator[Post]:
     A number without an article (423, for example after a cancel) and an article
     that cannot be read are skipped, so one bad article does not break Explore,
     Browse and the channel page. It goes on down until it has `num` articles or
-    reaches the first article of the group.
+    reaches the first article of the group. INN lists the numbers that exist, with
+    their Message-ID, for as many numbers as are still missing, and only articles
+    that are not in the cache are read.
     """
     with ClientContextManager() as nntp_client:
         _est_total, first, last, _name = select_group(nntp_client, channel)
         found = 0
-        for i in range(last, first - 1, -1):
-            if found >= num:
-                break
-            try:
-                post_number, headers, body = nntp_client.article(i)
-            except nntp.NNTPTemporaryError as error:
-                if error.code != NO_SUCH_ARTICLE:
-                    raise
-                print(f"Skipping {channel}/{i}: no such article", flush=True)
-                continue
-            try:
-                post = from_post(
-                    NewsgroupPost(
-                        id=post_number, channel=channel, headers=headers, body=body
+        while found < num and last >= first:
+            window_first = max(last - (num - found) + 1, first)
+            for number, message_id in _articles_in(nntp_client, window_first, last):
+                try:
+                    post = _read_post(nntp_client, channel, number, message_id)
+                except nntp.NNTPTemporaryError as error:
+                    if error.code != NO_SUCH_ARTICLE:
+                        raise
+                    print(f"Skipping {channel}/{number}: no such article", flush=True)
+                    continue
+                except ValidationError:
+                    print(
+                        f"Skipping {channel}/{number}: this node cannot read it",
+                        flush=True,
                     )
-                )
-            except ValidationError:
-                print(f"Skipping {channel}/{i}: this node cannot read it", flush=True)
-                continue
-            found += 1
-            yield post
+                    continue
+                found += 1
+                yield post
+            last = window_first - 1
 
 
 def get_all_posts(channel: str) -> Iterator[Post]:

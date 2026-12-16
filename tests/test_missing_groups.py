@@ -179,6 +179,13 @@ class FakeINN:
             return number, *article
         return number, {"Subject": f"Card {number}"}, "Body"
 
+    def over(self, numbers: tuple[int, int]) -> list[tuple[int, dict[str, str]]]:
+        first, last = numbers
+        return [(n, {"Message-ID": f"<{n}@fake>"}) for n in range(last, first - 1, -1)]
+
+    def stat(self, number: int) -> tuple[int, str]:
+        return number, f"<{number}@fake>"
+
 
 def bad_newest_articles(
     monkeypatch: pytest.MonkeyPatch, newest: list[Article | None]
@@ -190,6 +197,7 @@ def bad_newest_articles(
         utils, "channels_on_inn", lambda: iter([Channel(name=first, description="")])
     )
     monkeypatch.setattr(ome_node, "ClientContextManager", lambda: FakeINN(newest))
+    ome_node.post_cache.clear()
     return first
 
 

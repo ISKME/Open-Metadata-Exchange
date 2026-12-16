@@ -182,6 +182,26 @@ def test_create_post(metadata: schemas.Metadata) -> None:
     )
 
 
+@pytest.mark.usefixtures("enable_a_default_newsgroup")
+def test_a_second_read_of_the_newest_cards_asks_inn_for_no_article(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Needs the cards that test_create_post posts to local.test
+    ome_node.post_cache.clear()
+    first = [post.id for post in ome_node.get_last_n_posts("local.test", 5)]
+    assert first
+    read: list[int] = []
+    article = nntp.NNTPClient.article
+
+    def counting_article(client: nntp.NNTPClient, number: int) -> tuple:
+        read.append(number)
+        return article(client, number)
+
+    monkeypatch.setattr(nntp.NNTPClient, "article", counting_article)
+    assert [post.id for post in ome_node.get_last_n_posts("local.test", 5)] == first
+    assert read == []
+
+
 @pytest.mark.skipif(
     not hasattr(ome_node, "channel_cards"),
     reason="channel_cards was removed",
