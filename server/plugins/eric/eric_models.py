@@ -76,7 +76,6 @@ if __name__ == "__main__":
 
     records = Model.model_validate_json(json_path.read_text()).root
     for i, record in enumerate(records, start=1):
-        # print(f"{record = }\n")
         print(f"\n{i:>2}. {record.id = }")
         print(f"{record.title = }")
         print(f"{record.author = }")

@@ -9,7 +9,6 @@
 
 from types import MappingProxyType
 
-# from pydantic import BaseModel
 from server.plugins.ome_plugin import EducationResource, OMEPlugin
 from server.plugins.whg.whg_models import Feature
 
