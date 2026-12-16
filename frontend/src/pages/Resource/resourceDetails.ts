@@ -1,5 +1,5 @@
 import type { ResourceDetail } from '@/entities/resource';
-import { shortDate } from '@/shared/lib';
+import { capitalized, shortDate } from '@/shared/lib';
 
 type Dates = Pick<ResourceDetail, 'published' | 'updated'>;
 
@@ -33,7 +33,7 @@ export interface TextDetail {
 export function textDetails(resource: ResourceDetail): TextDetail[] {
   const details: TextDetail[] = [
     { term: resource.authors.length === 1 ? 'Author' : 'Authors', values: resource.authors },
-    { term: 'Subject', values: resource.subjects },
+    { term: 'Subject', values: resource.subjects.map(capitalized) },
     { term: 'Education level', values: resource.levels },
     { term: 'Language', values: resource.languages },
     { term: 'Type', values: resource.materialTypes },

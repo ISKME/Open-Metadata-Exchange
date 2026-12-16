@@ -52,10 +52,6 @@ export const pageRoutes: RouteObject[] = [
         path: routes.myLibrarySection,
         lazy: async () => ({ Component: (await import('@/pages/MyLibrary')).MyLibraryPage }),
       },
-      {
-        path: routes.accessibility,
-        lazy: async () => ({ Component: (await import('@/pages/Accessibility')).AccessibilityPage }),
-      },
       // Not lazy: OldRouteRedirect imports NotFoundPage, so it is in the main bundle already
       { path: '*', Component: NotFoundPage },
     ],

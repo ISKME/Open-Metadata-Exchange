@@ -65,7 +65,7 @@ test.describe(() => {
 });
 
 test.describe(() => {
-  test.use({ recordingOf: 'explore-lists-every-channel-of-the-node' });
+  test.use({ recordingOf: 'explore-lists-every-channel-of-the-node-with-subscribe-on-all-but-its-own' });
 
   test('a logo the API gives as a path comes from the node', async ({ page }) => {
     const logo = page.waitForRequest('http://localhost:4100/api/imls/demo/odisee.svg');
@@ -96,7 +96,7 @@ test.describe(() => {
       });
     });
     await page.goto(`${OME_PAGE}/channels/ome.openstax`);
-    await ome(page).getByRole('button', { name: 'Save: Biology 2e' }).click();
+    await ome(page).getByRole('button', { name: 'Save to My Library: Biology 2e' }).click();
     await expect(ome(page).getByRole('link', { name: /^Saved/ })).toHaveAttribute('href', 'https://repo.example.org/items/1');
     expect(savedBody).toEqual({ id: 1 });
   });

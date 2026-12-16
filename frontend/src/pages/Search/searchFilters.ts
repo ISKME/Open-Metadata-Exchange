@@ -1,6 +1,7 @@
 import { displayName } from '@/entities/channel';
 import type { SearchResult } from '@/entities/resource';
 import type { SearchState } from '@/shared/config/routes';
+import { capitalized } from '@/shared/lib';
 import type { FilterOption } from '@/shared/ui';
 
 export function channelOptions(result: SearchResult | undefined): FilterOption[] {
@@ -12,7 +13,7 @@ export function channelOptions(result: SearchResult | undefined): FilterOption[]
 }
 
 export function subjectOptions(result: SearchResult | undefined): FilterOption[] {
-  return (result?.subjects ?? []).map(({ name, count }) => ({ value: name, label: name, count }));
+  return (result?.subjects ?? []).map(({ name, count }) => ({ value: name, label: capitalized(name), count }));
 }
 
 export interface ActiveFilterItem {
@@ -34,7 +35,7 @@ export function activeFilters(search: SearchState, result: SearchResult | undefi
   }));
   const subjects = search.subjects.map((subject) => ({
     key: `subject:${subject}`,
-    label: subject,
+    label: capitalized(subject),
     without: { ...search, page: 1, subjects: search.subjects.filter((other) => other !== subject) },
   }));
   return [...channels, ...subjects];

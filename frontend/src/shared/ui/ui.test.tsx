@@ -1,8 +1,10 @@
 import { ThemeProvider } from '@mui/material/styles';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
+import { chooseOption } from '@/shared/testing/chooseOption';
 import { createOmeTheme } from '@/shared/theme';
 import {
   ActiveFilter,
@@ -177,7 +179,56 @@ describe('ActiveFilter', () => {
 });
 
 describe('SelectField', () => {
-  test('is a select named by its label that gives the chosen value', () => {
+  test('opens its menu inside the app, so a CMS page styles it and it sits in a landmark', async () => {
+    const { container } = renderWithTheme(
+      <SelectField
+        label="Sort"
+        value="newest"
+        options={[{ value: 'newest', label: 'Newest first' }]}
+        onChange={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole('combobox', { name: 'Sort' }));
+    expect(container.contains(screen.getByRole('listbox'))).toBe(true);
+  });
+
+  test('marks the chosen option with a check, and shows only its label in the field', async () => {
+    renderWithTheme(
+      <SelectField
+        label="Sort"
+        value="oldest"
+        options={[
+          { value: 'newest', label: 'Newest first' },
+          { value: 'oldest', label: 'Oldest first' },
+        ]}
+        onChange={vi.fn()}
+      />,
+    );
+    const field = screen.getByRole('combobox', { name: 'Sort' });
+    expect(field.textContent).toBe('Oldest first');
+    await userEvent.click(field);
+    const chosen = screen.getByRole('option', { name: 'Oldest first' });
+    expect(chosen.getAttribute('aria-selected')).toBe('true');
+    expect(chosen.querySelector('svg')).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Newest first' }).querySelector('svg')).toBeNull();
+  });
+
+  test('shows an option with the empty value as chosen', () => {
+    renderWithTheme(
+      <SelectField
+        label="Subject"
+        value=""
+        options={[
+          { value: '', label: 'All subjects' },
+          { value: 'Biology', label: 'Biology' },
+        ]}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('combobox', { name: 'Subject' }).textContent).toBe('All subjects');
+  });
+
+  test('is a select named by its label that gives the chosen value', async () => {
     const onChange = vi.fn();
     renderWithTheme(
       <SelectField
@@ -190,7 +241,7 @@ describe('SelectField', () => {
         onChange={onChange}
       />,
     );
-    fireEvent.change(screen.getByRole('combobox', { name: 'Sort' }), { target: { value: 'b' } });
+    await chooseOption(screen.getByRole('combobox', { name: 'Sort' }), 'B');
     expect(onChange).toHaveBeenCalledWith('b');
   });
 });
@@ -283,5 +334,29 @@ describe('TabLinks', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('link', { name: 'Explore' }).getAttribute('aria-current')).toBe('true');
+  });
+
+  test('the menu opens with its button and closes on a new page and after a link', async () => {
+    const menu = (active: 'home' | 'explore') => (
+      <ThemeProvider theme={createOmeTheme()}>
+        <MemoryRouter>
+          <TabLinks label="Main" links={links} active={active} menuBelow="md" />
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+    const { rerender } = render(menu('home'));
+    const button = () => screen.getByRole('button', { name: 'Menu', hidden: true });
+    expect(button().getAttribute('aria-expanded')).toBe('false');
+
+    await userEvent.click(button());
+    expect(button().getAttribute('aria-expanded')).toBe('true');
+    rerender(menu('explore'));
+    expect(button().getAttribute('aria-expanded')).toBe('false');
+
+    await userEvent.click(button());
+    const [home] = screen.getAllByRole('link', { name: 'Home', hidden: true });
+    if (!home) throw new Error('Expected a link to Home');
+    await userEvent.click(home);
+    expect(button().getAttribute('aria-expanded')).toBe('false');
   });
 });

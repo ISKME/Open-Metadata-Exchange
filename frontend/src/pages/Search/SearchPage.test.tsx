@@ -8,6 +8,7 @@ import { useResources } from '@/entities/resource';
 import { biology, python, resultOf } from '@/entities/resource/model/fixtures';
 import { channelPath, type SearchState } from '@/shared/config/routes';
 import { AppWrapper } from '@/shared/testing/AppWrapper';
+import { chooseOption } from '@/shared/testing/chooseOption';
 import { SearchPage } from './SearchPage';
 
 vi.mock('@/entities/resource', async (importOriginal) => ({
@@ -53,7 +54,7 @@ describe('SearchPage', () => {
     expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search resources on OME' }).value).toBe('python');
     expect(screen.getByRole('status').textContent).toBe('2 resources for “python”');
     expect(screen.getByRole('link', { name: 'Biology 2e' }).getAttribute('href')).toBe(
-      '/channels/ome.openstax/resources/1',
+      '/channels/ome.openstax/resources/biology-2e-1',
     );
     expect(screen.getByRole('heading', { level: 2, name: 'Think Python' })).toBeTruthy();
   });
@@ -93,7 +94,7 @@ describe('SearchPage', () => {
     renderSearch();
     const row = within(screen.getByRole('article'));
     expect(within(row.getByRole('list', { name: 'Subjects' })).getByText('Biology')).toBeTruthy();
-    expect(row.getByRole('button', { name: 'Save: Biology 2e' })).toBeTruthy();
+    expect(row.getByRole('button', { name: 'Save to My Library: Biology 2e' })).toBeTruthy();
   });
 
   test('reads the query of an old f.search link', () => {
@@ -187,10 +188,7 @@ describe('SearchPage', () => {
   test('the sort puts its choice in the URL and goes back to the first page', async () => {
     answering({ data: resultOf([biology]) });
     const router = renderSearch('/search?q=python&page=2');
-    const [desktopSort] = screen.getAllByRole('combobox', { name: 'Sort', hidden: true });
-    if (!desktopSort) throw new Error('Expected a sort');
-
-    await userEvent.selectOptions(desktopSort, 'Title A to Z');
+    await chooseOption(screen.getByRole('combobox', { name: 'Sort' }), 'Title A to Z');
 
     expect(at(router)).toBe('/search?q=python&sort=title');
   });

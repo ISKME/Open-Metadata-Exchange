@@ -18,6 +18,11 @@ test('the options name each channel by its name, else its slug, with the counts 
   expect(subjectOptions(resultOf([]))[0]).toEqual({ value: 'Biology', label: 'Biology', count: 1 });
 });
 
+test('a subject in lower case gets a capital in its label, not in its value', () => {
+  const result = { ...resultOf([]), subjects: [{ name: 'computer science', count: 2 }] };
+  expect(subjectOptions(result)).toEqual([{ value: 'computer science', label: 'Computer science', count: 2 }]);
+});
+
 test('without a result there are no options yet', () => {
   expect(channelOptions(undefined)).toEqual([]);
   expect(subjectOptions(undefined)).toEqual([]);

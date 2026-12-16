@@ -1,2 +1,2 @@
-export { createOmeTheme, focusRing, pxToRem } from './theme';
+export { createOmeTheme, focusRing, pxToRem, transition } from './theme';
 export * as tokens from './tokens';

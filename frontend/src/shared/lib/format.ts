@@ -16,3 +16,21 @@ export function counted(count: number, one: string, many: string): string {
 export function pageSuffix(page: number, pageCount: number): string {
   return pageCount > 1 && page <= pageCount ? ` · page ${page} of ${pageCount}` : '';
 }
+
+export function capitalized(text: string): string {
+  return text.charAt(0).toLocaleUpperCase('en') + text.slice(1);
+}
+
+const SLUG_LENGTH = 60;
+
+export function slugOf(text: string): string {
+  const slug = text
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (slug.length <= SLUG_LENGTH) return slug;
+  const cut = slug.slice(0, SLUG_LENGTH + 1);
+  return cut.slice(0, cut.lastIndexOf('-')) || slug.slice(0, SLUG_LENGTH);
+}

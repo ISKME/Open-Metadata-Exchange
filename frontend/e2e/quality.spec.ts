@@ -35,7 +35,14 @@ async function searchThenSave(page: Page, answer: { status: number; json: unknow
 }
 
 async function pressSave(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Save: Biology 2e' }).click();
+  await page.getByRole('button', { name: 'Save to My Library: Biology 2e' }).click();
+}
+
+async function openMenu(page: Page, label: string): Promise<void> {
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const filters = page.getByRole('button', { name: /^Filters/ });
+  if (await filters.isVisible()) await filters.click();
+  await page.getByRole('combobox', { name: label }).filter({ visible: true }).click();
 }
 
 interface RebuiltPage {
@@ -65,6 +72,13 @@ const REBUILT_PAGES: RebuiltPage[] = [
     path: '/search?q=biology',
     prepare: (page) => page.routeFromHAR(desktopRecording('search-shows-the-results-for-the-query-of-the-url'), { url: RESOURCES_API }),
     ready: (page) => page.getByRole('main').getByRole('article').first(),
+  },
+  {
+    name: 'Search with the sort menu open, on the chosen option',
+    path: '/search?q=biology&sort=oldest',
+    prepare: (page) => page.routeFromHAR(desktopRecording('search-shows-the-results-for-the-query-of-the-url'), { url: RESOURCES_API }),
+    act: (page) => openMenu(page, 'Sort'),
+    ready: (page) => page.getByRole('option', { name: 'Oldest first', selected: true }),
   },
   {
     name: 'Search with a filter and more than one page',
@@ -114,8 +128,16 @@ const REBUILT_PAGES: RebuiltPage[] = [
     name: 'Explore with channels',
     path: '/explore',
     prepare: (page) =>
-      page.routeFromHAR(desktopRecording('explore-lists-every-channel-of-the-node'), { url: EXPLORE_API }),
+      page.routeFromHAR(desktopRecording('explore-lists-every-channel-of-the-node-with-subscribe-on-all-but-its-own'), { url: EXPLORE_API }),
     ready: (page) => page.getByRole('main').getByRole('listitem').getByRole('link').first(),
+  },
+  {
+    name: 'Explore with the library menu open',
+    path: '/explore',
+    prepare: (page) =>
+      page.routeFromHAR(desktopRecording('explore-lists-every-channel-of-the-node-with-subscribe-on-all-but-its-own'), { url: EXPLORE_API }),
+    act: (page) => openMenu(page, 'Library'),
+    ready: (page) => page.getByRole('option', { name: 'All libraries', selected: true }),
   },
   { name: 'Explore while loading', path: '/explore', ready: (page) => page.getByRole('status') },
   {
@@ -153,11 +175,11 @@ const REBUILT_PAGES: RebuiltPage[] = [
   },
   {
     name: 'Resource',
-    path: '/channels/ome.openstax/resources/1',
+    path: '/channels/ome.openstax/resources/biology-2e-1',
     prepare: (page) => page.routeFromHAR(desktopRecording('resource-shows-the-resource'), { url: '**/api/**' }),
     ready: (page) => page.getByRole('region', { name: 'About this resource' }),
   },
-  { name: 'Resource while loading', path: '/channels/ome.openstax/resources/1', ready: (page) => page.locator('.MuiSkeleton-root') },
+  { name: 'Resource while loading', path: '/channels/ome.openstax/resources/biology-2e-1', ready: (page) => page.locator('.MuiSkeleton-root') },
   {
     name: 'Resource that is not on the node',
     path: '/channels/ome.openstax/resources/99',
@@ -166,7 +188,7 @@ const REBUILT_PAGES: RebuiltPage[] = [
   },
   {
     name: 'Resource when the node fails',
-    path: '/channels/ome.openstax/resources/1',
+    path: '/channels/ome.openstax/resources/biology-2e-1',
     prepare: (page) => page.route('**/api/**', (route) => route.fulfill({ status: 403, json: {} })),
     ready: (page) => page.getByRole('heading', { level: 1, name: 'The resource could not be loaded' }),
   },
@@ -231,19 +253,14 @@ const REBUILT_PAGES: RebuiltPage[] = [
     ready: (page) => page.getByRole('heading', { level: 1, name: 'The library could not be loaded' }),
   },
   {
-    name: 'Accessibility statement',
-    path: '/accessibility',
-    ready: (page) => page.getByRole('heading', { level: 1, name: 'Accessibility statement' }),
-  },
-  {
     name: 'Page not found',
     path: '/does-not-exist',
     ready: (page) => page.getByRole('heading', { level: 1, name: 'Page not found' }),
   },
   {
     name: 'the error screen',
-    path: '/accessibility',
-    prepare: (page) => page.route('**/assets/Accessibility-*.js', (route) => route.abort()),
+    path: '/explore',
+    prepare: (page) => page.route('**/assets/Explore-*.js', (route) => route.abort()),
     ready: (page) => page.getByRole('heading', { level: 1, name: 'This page could not be shown' }),
   },
 ];

@@ -67,11 +67,13 @@ export function HomePage() {
 
   return (
     <Stack spacing={7}>
-      <SearchField label="Search resources on OME" onSearch={(query) => navigate(searchPath({ query }))} />
-      <PageHeader
-        title="New in OME"
-        description="The newest resources and channels shared by the libraries on this node."
-      />
+      <Stack spacing={5}>
+        <PageHeader
+          title="New in OME"
+          description="The newest resources and channels shared by the libraries on this node. Add channels and resources to your library from the libraries that share metadata on the Open Metadata Exchange (OME)."
+        />
+        <SearchField label="Search resources on OME" onSearch={(query) => navigate(searchPath({ query }))} />
+      </Stack>
       <HomeSection title="New resources" more={{ label: 'Search all resources', to: routes.search }}>
         <NewResources />
       </HomeSection>

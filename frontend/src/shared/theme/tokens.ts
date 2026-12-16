@@ -41,12 +41,13 @@ export interface TypeStyle {
   lineHeight: number;
   letterSpacing: number;
   uppercase?: boolean;
+  compactSize?: number;
 }
 
 // Sizes in px as in Figma, the theme turns them into rem.
 export const type = {
-  pageTitle: { size: 28, weight: 700, lineHeight: 1.25, letterSpacing: -0.2 },
-  sectionTitle: { size: 20, weight: 600, lineHeight: 1.3, letterSpacing: 0 },
+  pageTitle: { size: 28, compactSize: 24, weight: 700, lineHeight: 1.25, letterSpacing: -0.2 },
+  sectionTitle: { size: 20, compactSize: 18, weight: 600, lineHeight: 1.3, letterSpacing: 0 },
   cardTitle: { size: 16, weight: 600, lineHeight: 1.4, letterSpacing: 0 },
   body: { size: 15, weight: 400, lineHeight: 1.5, letterSpacing: 0 },
   bodyStrong: { size: 15, weight: 600, lineHeight: 1.5, letterSpacing: 0 },
@@ -75,14 +76,20 @@ export const targetSize = 44;
 
 export const iconSize = { md: 24, lg: 32 } as const;
 
+export const pillHeight = { tag: 28, filter: 32 } as const;
+
+export const brandEdgeAlpha = 0.35;
+
 export const tileSize = { sm: 40, lg: 64 } as const;
 
-export const filterWidth = 260;
+export const filterWidth = 320;
 
 export const textMeasure = 640;
 
 export const motion = {
   fast: 120,
   base: 200,
+  slow: 280,
   easing: 'cubic-bezier(0.2, 0, 0, 1)',
+  pressScale: 0.97,
 } as const;

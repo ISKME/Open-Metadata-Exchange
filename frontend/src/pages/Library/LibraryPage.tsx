@@ -3,8 +3,8 @@ import Typography from '@mui/material/Typography';
 import { useId } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { loadErrorMessage } from '@/api';
-import { ChannelLogo, useChannelLookup, useNodeLibrary } from '@/entities/channel';
-import { libraryPath, myLibraryPath, routes } from '@/shared/config/routes';
+import { ChannelLogo, NodeLibraryNote, useChannelLookup, useNodeLibrary } from '@/entities/channel';
+import { libraryPath, routes } from '@/shared/config/routes';
 import { AppLink, Breadcrumbs, EmptyState, EntityHeader, EntityHeaderSkeleton, ErrorState } from '@/shared/ui';
 import { ChannelRows } from '@/widgets/ChannelList';
 import { findLibrary, isNodeLibrary, libraryMeta, type Library } from './library';
@@ -20,12 +20,7 @@ function LibraryView({ library }: { library: Library }) {
         meta={libraryMeta(library)}
         tile={<ChannelLogo channel={library.channels[0]} size="lg" />}
       />
-      {isNodeLibrary(library, nodeLibrary) && (
-        <Typography variant="body1">
-          This is the library of this node.{' '}
-          <AppLink to={myLibraryPath('shared')}>See what it shares in My Library</AppLink>
-        </Typography>
-      )}
+      {isNodeLibrary(library, nodeLibrary) && <NodeLibraryNote>This is the library of this node.</NodeLibraryNote>}
       <Stack component="section" spacing={4} aria-labelledby={headingId}>
         <Typography variant="h2" id={headingId}>
           Channels of this library

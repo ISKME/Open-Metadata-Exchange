@@ -35,10 +35,10 @@ describe('updatesText', () => {
   });
 });
 
-test('textDetails leaves out the facts a card does not have, and counts the authors', () => {
+test('textDetails leaves out the facts a card does not have, counts the authors and starts a subject with a capital', () => {
   const resource = {
     authors: ['Downey, Allen B.'],
-    subjects: ['Python', 'Programming'],
+    subjects: ['python', 'Programming'],
     levels: [],
     languages: ['en'],
     materialTypes: [],

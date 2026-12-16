@@ -1,7 +1,7 @@
 import { generatePath } from 'react-router';
 import type { paths, Schemas } from '@/api';
 import { routes, SEARCH_SORTS, type SearchSort, type SearchState } from '@/shared/config/routes';
-import { counted, pageSuffix } from '@/shared/lib';
+import { counted, pageSuffix, slugOf } from '@/shared/lib';
 
 export type Resource = Schemas['ResourceDetailData'];
 
@@ -82,8 +82,15 @@ export function searchResultOf(answer: Schemas['ChannelResourcesResponse']): Sea
   };
 }
 
-export function resourcePath({ channel, id }: Pick<Resource, 'channel' | 'id'>): string {
-  return generatePath(routes.resource, { channel, id: String(id) });
+// The title is only there for a reader: the number at the end finds the resource, so a link keeps
+// working when the title changes, and an old link with the number alone works too
+export function resourcePath({ channel, id, title }: Pick<Resource, 'channel' | 'id' | 'title'>): string {
+  const slug = slugOf(title);
+  return generatePath(routes.resource, { channel, id: slug ? `${slug}-${id}` : String(id) });
+}
+
+export function resourceIdOf(segment: string): string {
+  return /(?:^|-)(\d+)$/.exec(segment)?.[1] ?? '';
 }
 
 export function resultSummary({ total, page, pageCount }: SearchResult, query: string): string {

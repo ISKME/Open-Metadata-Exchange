@@ -29,6 +29,8 @@ export function pxToRem(px: number): string {
   return `${px / rootFontSize}rem`;
 }
 
+const belowMd = `@media (max-width:${breakpoint.md - 0.05}px)`;
+
 function typeStyle(style: TypeStyle) {
   return {
     fontSize: pxToRem(style.size),
@@ -36,6 +38,7 @@ function typeStyle(style: TypeStyle) {
     lineHeight: style.lineHeight,
     letterSpacing: style.letterSpacing === 0 ? 'normal' : pxToRem(style.letterSpacing),
     textTransform: style.uppercase ? ('uppercase' as const) : ('none' as const),
+    ...(style.compactSize && { [belowMd]: { fontSize: pxToRem(style.compactSize) } }),
   };
 }
 
@@ -51,6 +54,10 @@ const typography: TypographyVariantsOptions = {
   overline: typeStyle(type.label),
   button: typeStyle(type.button),
 };
+
+export function transition(properties: readonly string[], duration: number = motion.fast): string {
+  return properties.map((property) => `${property} ${duration}ms ${motion.easing}`).join(', ');
+}
 
 export const focusRing = {
   outline: `2px solid ${color.focus}`,
@@ -82,6 +89,11 @@ export function createOmeTheme(): Theme {
           root: {
             color: color.text,
             backgroundColor: color.bg,
+            // A ring only for the keyboard: a CMS may draw one on every focus, also after a click
+            '& :focus:not(:focus-visible)': { outline: 'none' },
+            flex: '1 0 auto',
+            display: 'flex',
+            flexDirection: 'column',
             '@media (prefers-reduced-motion: reduce)': {
               '& *, & *::before, & *::after': {
                 animationDuration: '0.01ms !important',
@@ -98,7 +110,19 @@ export function createOmeTheme(): Theme {
       MuiButton: {
         defaultProps: { disableElevation: true },
         styleOverrides: {
-          root: { minHeight: targetSize, borderRadius: radius.md, paddingInline: space[4] },
+          root: {
+            minHeight: targetSize,
+            borderRadius: radius.md,
+            paddingInline: space[4],
+            transition: transition(['background-color', 'border-color', 'color', 'box-shadow', 'transform']),
+            // A CMS such as DSpace underlines every hovered link, also one that looks like a button
+            '&:hover': { textDecoration: 'none' },
+            '&:active': { transform: `scale(${motion.pressScale})` },
+          },
+          contained: {
+            '&:hover': { backgroundColor: color.brandStrong, boxShadow: shadow.md },
+            '&:active': { boxShadow: shadow.sm },
+          },
           outlined: {
             color: color.text,
             borderColor: color.borderStrong,
@@ -124,8 +148,28 @@ export function createOmeTheme(): Theme {
             minHeight: targetSize,
             backgroundColor: color.surface,
             borderRadius: radius.md,
-            '& .MuiOutlinedInput-notchedOutline': { borderColor: color.borderStrong },
+            '& .MuiOutlinedInput-notchedOutline': {
+              borderColor: color.borderStrong,
+              transition: transition(['border-color']),
+            },
+            '& .MuiOutlinedInput-notchedOutline legend': { transition: transition(['max-width']) },
+            '&:hover:not(.Mui-focused) .MuiOutlinedInput-notchedOutline': { borderColor: color.text },
             '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: color.focus, borderWidth: 2 },
+          },
+        },
+      },
+      MuiMenuItem: {
+        styleOverrides: {
+          root: {
+            minHeight: targetSize,
+            transition: transition(['background-color', 'color']),
+            '&:hover': { backgroundColor: color.surfaceMuted },
+            '&.Mui-focusVisible': { ...focusRing, outlineOffset: -2, backgroundColor: color.surfaceMuted },
+            '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': {
+              backgroundColor: color.brandTint,
+              color: color.textBrand,
+              fontWeight: 600,
+            },
           },
         },
       },

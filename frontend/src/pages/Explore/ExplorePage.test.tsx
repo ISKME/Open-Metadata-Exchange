@@ -5,18 +5,28 @@ import { vi } from 'vitest';
 import { ApiError } from '@/api';
 import type * as ChannelModule from '@/entities/channel';
 import { useChannels } from '@/entities/channel';
+import type * as UseChannelsModule from '@/entities/channel/api/useChannels';
+import { useNodeLibrary } from '@/entities/channel/api/useChannels';
 import { oapen, openstax } from '@/entities/channel/model/fixtures';
 import { AppWrapper } from '@/shared/testing/AppWrapper';
+import { chooseOption } from '@/shared/testing/chooseOption';
 import { ExplorePage } from './ExplorePage';
 
 vi.mock('@/entities/channel', async (importOriginal) => ({
   ...(await importOriginal<typeof ChannelModule>()),
   useChannels: vi.fn(),
 }));
+vi.mock('@/entities/channel/api/useChannels', async (importOriginal) => ({
+  ...(await importOriginal<typeof UseChannelsModule>()),
+  useNodeLibrary: vi.fn(),
+}));
 
 type ChannelsQuery = ReturnType<typeof useChannels>;
 
-function answering(query: Partial<ChannelsQuery>) {
+function answering(query: Partial<ChannelsQuery>, nodeChannel = 'ome.odisee') {
+  vi.mocked(useNodeLibrary).mockReturnValue({ data: { name: 'Odisee', channel: nodeChannel } } as ReturnType<
+    typeof useNodeLibrary
+  >);
   vi.mocked(useChannels).mockReturnValue({
     isPending: false,
     isError: false,
@@ -73,6 +83,13 @@ describe('ExplorePage', () => {
     expect(screen.getByRole('button', { name: 'Subscribe to OpenStax' })).toBeTruthy();
   });
 
+  test('the channel of this node has no Subscribe, every other channel has', () => {
+    answering({ data: [openstax, oapen] }, openstax.slug);
+    renderExplore();
+    expect(screen.queryByRole('button', { name: 'Subscribe to OpenStax' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Subscribe to OAPEN Library' })).toBeTruthy();
+  });
+
   test('Subscribe says that it comes in a next version', async () => {
     answering({ data: [openstax] });
     renderExplore();
@@ -98,10 +115,10 @@ describe('ExplorePage', () => {
     answering({ data: [openstax, oapen] });
     const router = renderExplore('/explore?page=2');
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Library', hidden: true }), 'OAPEN');
+    await chooseOption(screen.getByRole('combobox', { name: 'Library', hidden: true }), 'OAPEN');
     expect(router.state.location.search).toBe('?library=OAPEN');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Subject', hidden: true }), 'Mathematics');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sort', hidden: true }), 'Name A to Z');
+    await chooseOption(screen.getByRole('combobox', { name: 'Subject', hidden: true }), 'Mathematics');
+    await chooseOption(screen.getByRole('combobox', { name: 'Sort', hidden: true }), 'Name A to Z');
 
     expect(router.state.location.search).toBe('?library=OAPEN&subject=Mathematics&sort=name');
     expect(screen.getAllByRole('article')).toHaveLength(1);

@@ -65,5 +65,6 @@ export default defineConfig(({ command }) => ({
     globals: true,
     include: ['src/**/*.test.{ts,tsx}'],
     restoreMocks: true,
+    setupFiles: ['src/shared/testing/setup.ts'],
   },
 }));

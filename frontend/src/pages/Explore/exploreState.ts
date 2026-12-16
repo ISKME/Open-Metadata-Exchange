@@ -1,6 +1,7 @@
 import type { Channel } from '@/entities/channel';
 import { displayName } from '@/entities/channel';
 import { FIRST_PAGE, oneOf, pageOf, routes, withPage } from '@/shared/config/routes';
+import { capitalized } from '@/shared/lib';
 import type { SelectOption } from '@/shared/ui';
 
 export const CHANNELS_PER_PAGE = 10;
@@ -99,5 +100,8 @@ export function libraryOptions(channels: Channel[]): SelectOption<string>[] {
 
 export function subjectOptions(channels: Channel[]): SelectOption<string>[] {
   const subjects = uniqueSorted(channels.flatMap(({ subjects: channelSubjects }) => channelSubjects));
-  return [{ value: ALL, label: 'All subjects' }, ...subjects.map((subject) => ({ value: subject, label: subject }))];
+  return [
+    { value: ALL, label: 'All subjects' },
+    ...subjects.map((subject) => ({ value: subject, label: capitalized(subject) })),
+  ];
 }

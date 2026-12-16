@@ -5,6 +5,8 @@ import {
   channelsOf,
   displayName,
   initials,
+  isNodeChannel,
+  libraryCrumb,
   nodeLibraryOf,
   resourceCount,
   tileOf,
@@ -105,4 +107,17 @@ test('nodeLibraryOf refuses an answer without a channel for the library', () => 
   expect(() => nodeLibraryOf({ ...answer, clientInfo: { ...answer.clientInfo, slug: ' ' } })).toThrow(
     'names no channel',
   );
+});
+
+test('isNodeChannel is true only for the channel the library of this node shares in', () => {
+  const node = { name: 'Odisee', channel: 'ome.odisee' };
+  expect(isNodeChannel('ome.odisee', node)).toBe(true);
+  expect(isNodeChannel('ome.openstax', node)).toBe(false);
+  expect(isNodeChannel('ome.odisee', undefined)).toBe(false);
+});
+
+test('libraryCrumb leads to the library of a channel, and is left out without one', () => {
+  expect(libraryCrumb(openstax)).toEqual({ label: 'Odisee', to: '/libraries/Odisee' });
+  expect(libraryCrumb({ ...openstax, library: ' ' })).toBeNull();
+  expect(libraryCrumb(undefined)).toBeNull();
 });

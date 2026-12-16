@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { loadErrorMessage } from '@/api';
 import { searchStatus, sortOptions, useResources, type SearchResult } from '@/entities/resource';
@@ -19,6 +19,7 @@ import {
   Pagination,
   SearchField,
   SelectField,
+  panelSx,
 } from '@/shared/ui';
 import { NoResources, ResourceList } from '@/widgets/ResourceList';
 import { activeFilterCount, activeFilters, channelOptions, subjectOptions, withoutFilters } from './searchFilters';
@@ -29,10 +30,17 @@ interface SearchControlsProps {
   onChange: (next: SearchState) => void;
 }
 
-function SortSelect({ search, onChange }: Omit<SearchControlsProps, 'result'>) {
+const SORT_WIDTH = 240;
+
+function SortSelect({
+  search,
+  onChange,
+  labelBeside,
+}: Omit<SearchControlsProps, 'result'> & { labelBeside?: boolean }) {
   return (
     <SelectField
       label="Sort"
+      labelBeside={labelBeside}
       value={search.sort}
       options={sortOptions}
       onChange={(sort) => onChange({ ...search, sort, page: 1 })}
@@ -43,7 +51,7 @@ function SortSelect({ search, onChange }: Omit<SearchControlsProps, 'result'>) {
 function Filters({ search, result, onChange }: SearchControlsProps) {
   return (
     <FilterPanel activeCount={activeFilterCount(search)}>
-      <Stack spacing={5} useFlexGap>
+      <Stack spacing={5} useFlexGap sx={panelSx}>
         <Box sx={{ display: { md: 'none' } }}>
           <SortSelect search={search} onChange={onChange} />
         </Box>
@@ -64,11 +72,15 @@ function Filters({ search, result, onChange }: SearchControlsProps) {
   );
 }
 
-function SearchResults({ search, onChange }: Omit<SearchControlsProps, 'result'>) {
+function SearchResults({
+  search,
+  onChange,
+  searchField,
+}: Omit<SearchControlsProps, 'result'> & { searchField: ReactNode }) {
   const { data: result, isPending, isPlaceholderData, isError, error, refetch } = useResources(search);
   const retry = () => void refetch();
   const searching = isPending || isPlaceholderData;
-  const statusRef = useRef<HTMLElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const active = activeFilters(search, result);
 
   const focusStatus = () => statusRef.current?.focus();
@@ -133,37 +145,47 @@ function SearchResults({ search, onChange }: Omit<SearchControlsProps, 'result'>
   }
 
   return (
-    <Stack spacing={5}>
-      <Stack direction="row" spacing={4} sx={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
-        <Stack direction="row" sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 3, minBlockSize: targetSize }}>
-          <Typography ref={statusRef} role="status" variant="body1" tabIndex={-1}>
+    <Box
+      sx={{
+        display: 'grid',
+        columnGap: 6,
+        rowGap: 5,
+        alignItems: 'start',
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: `${filterWidth}px minmax(0, 1fr)` },
+        gridTemplateAreas: { xs: '"field" "filters" "results"', md: '"filters field" "filters results"' },
+        gridTemplateRows: { md: 'auto 1fr' },
+      }}
+    >
+      <Box sx={{ gridArea: 'field' }}>{searchField}</Box>
+      <Box sx={{ gridArea: 'filters' }}>
+        <Filters search={search} result={result} onChange={onChange} />
+      </Box>
+      <Stack spacing={4} sx={{ gridArea: 'results' }}>
+        <Stack
+          direction="row"
+          spacing={4}
+          sx={{ justifyContent: 'space-between', alignItems: 'center', minBlockSize: targetSize }}
+        >
+          <Typography ref={statusRef} role="status" variant="subtitle1" component="p" tabIndex={-1}>
             {searchStatus({ query: search.query, result, searching })}
           </Typography>
-          {active.map((filter) => (
-            <ActiveFilter key={filter.key} label={filter.label} onRemove={() => change(filter.without)} />
-          ))}
-          {active.length > 0 && (
+          <Box sx={{ display: { xs: 'none', md: 'block' }, flexShrink: 0, minInlineSize: SORT_WIDTH }}>
+            <SortSelect search={search} onChange={onChange} labelBeside />
+          </Box>
+        </Stack>
+        {active.length > 0 && (
+          <Stack direction="row" sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
+            {active.map((filter) => (
+              <ActiveFilter key={filter.key} label={filter.label} onRemove={() => change(filter.without)} />
+            ))}
             <Button variant="ghost" onClick={() => change(withoutFilters(search))}>
               Clear filters
             </Button>
-          )}
-        </Stack>
-        <Box sx={{ display: { xs: 'none', md: 'block' }, flexShrink: 0 }}>
-          <SortSelect search={search} onChange={onChange} />
-        </Box>
+          </Stack>
+        )}
+        {content()}
       </Stack>
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 6,
-          gridTemplateColumns: { xs: '1fr', md: `${filterWidth}px minmax(0, 1fr)` },
-          alignItems: 'start',
-        }}
-      >
-        <Filters search={search} result={result} onChange={onChange} />
-        <Stack spacing={4}>{content()}</Stack>
-      </Box>
-    </Stack>
+    </Box>
   );
 }
 
@@ -175,13 +197,18 @@ export function SearchPage() {
 
   return (
     <Stack spacing={6}>
-      <SearchField
-        label="Search resources on OME"
-        query={state.query}
-        onSearch={(query) => go({ ...state, query, page: 1 })}
-      />
       <PageHeader title="Search" description="Resources from every channel on the exchange." />
-      <SearchResults search={state} onChange={go} />
+      <SearchResults
+        search={state}
+        onChange={go}
+        searchField={
+          <SearchField
+            label="Search resources on OME"
+            query={state.query}
+            onSearch={(query) => go({ ...state, query, page: 1 })}
+          />
+        }
+      />
     </Stack>
   );
 }

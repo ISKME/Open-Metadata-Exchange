@@ -56,7 +56,7 @@ export function AppLayout({ embedded, cmsUrl }: LayoutOptions) {
   usePageFocus(mainRef, page.path);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: embedded ? undefined : '100vh' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', flex: '1 0 auto', minHeight: embedded ? undefined : '100vh' }}>
       <SkipLink targetId={MAIN_ID} />
       {!embedded && (
         <Band border="bottom">

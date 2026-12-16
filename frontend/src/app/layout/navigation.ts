@@ -29,7 +29,6 @@ const pages: readonly (Omit<PageInfo, 'path'> & { pattern: string })[] = [
   // so the title and the tab must not say My Library
   { pattern: `${routes.myLibrarySection}/:below/*`, title: 'Page not found', tab: null },
   { pattern: `${routes.myLibrary}/*`, title: 'My Library', tab: 'myLibrary' },
-  { pattern: routes.accessibility, title: 'Accessibility statement', tab: null },
   { pattern: routes.devComponents, title: 'Components', tab: null },
 ];
 

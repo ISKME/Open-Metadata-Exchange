@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { ApiError } from '@/api';
+import { useNodeLibrary } from '@/entities/channel/api/useChannels';
 import { biology } from '@/entities/resource/model/fixtures';
 import { ThemeWrapper } from '@/shared/testing/ThemeWrapper';
 import { useSaveResource } from '../api/useSaveResource';
@@ -10,6 +11,13 @@ import { stateAfterError } from '../model/saveState';
 import { SaveButton } from './SaveButton';
 
 vi.mock('../api/useSaveResource', () => ({ useSaveResource: vi.fn() }));
+vi.mock('@/entities/channel/api/useChannels', () => ({ useNodeLibrary: vi.fn() }));
+
+beforeEach(() => {
+  vi.mocked(useNodeLibrary).mockReturnValue({ data: { name: 'Odisee', channel: 'ome.odisee' } } as ReturnType<
+    typeof useNodeLibrary
+  >);
+});
 
 function inState(state: SaveState, save = vi.fn()) {
   vi.mocked(useSaveResource).mockReturnValue({ state, save });
@@ -17,9 +25,25 @@ function inState(state: SaveState, save = vi.fn()) {
   return save;
 }
 
+test('a resource of the channel this node shares in has no Save', () => {
+  vi.mocked(useNodeLibrary).mockReturnValue({
+    data: { name: 'OpenStax College', channel: biology.channel },
+  } as ReturnType<typeof useNodeLibrary>);
+  inState({ kind: 'idle' });
+  expect(screen.queryByRole('button')).toBeNull();
+});
+
+test('a save that started stays when the node library then names its channel', () => {
+  vi.mocked(useNodeLibrary).mockReturnValue({
+    data: { name: 'OpenStax College', channel: biology.channel },
+  } as ReturnType<typeof useNodeLibrary>);
+  inState({ kind: 'saving' });
+  expect(screen.getByRole('button', { name: 'Saving…: Biology 2e' })).toBeTruthy();
+});
+
 test('Save is named with the title of its resource and saves it', async () => {
   const save = inState({ kind: 'idle' });
-  await userEvent.click(screen.getByRole('button', { name: 'Save: Biology 2e' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save to My Library: Biology 2e' }));
   expect(save).toHaveBeenCalledOnce();
 });
 

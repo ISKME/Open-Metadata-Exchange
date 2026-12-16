@@ -1,8 +1,6 @@
 import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { routes } from '@/shared/config/routes';
-import { AppLink } from '@/shared/ui';
 
 export interface SiteFooterProps {
   nodeHost: string;
@@ -20,7 +18,6 @@ export function SiteFooter({ nodeHost, cmsUrl }: SiteFooterProps) {
       <Typography variant="body2" color="text.secondary">
         OME node at {nodeHost}
       </Typography>
-      <AppLink to={routes.accessibility}>Accessibility statement</AppLink>
       {cmsUrl && <Link href={cmsUrl}>Back to the library website</Link>}
       <Typography variant="body2" color="text.secondary">
         OME {__OME_VERSION__}

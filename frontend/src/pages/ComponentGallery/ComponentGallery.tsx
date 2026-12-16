@@ -2,8 +2,23 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
+import { routes } from '@/shared/config/routes';
+import { capitalized } from '@/shared/lib';
 import { tokens } from '@/shared/theme';
-import { AppLink, Button, Card, EmptyState, ErrorState, LoadingState, PageHeader, SearchField } from '@/shared/ui';
+import {
+  AppLink,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  FilterPanel,
+  LoadingState,
+  PageHeader,
+  SearchField,
+  SelectField,
+  TabLinks,
+} from '@/shared/ui';
 
 const swatches = Object.entries(tokens.color);
 
@@ -19,6 +34,63 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+const demoTabs = ['first', 'second', 'third'] as const;
+type DemoTab = (typeof demoTabs)[number];
+
+const sortOptions = [
+  { value: 'updated', label: 'Recently updated' },
+  { value: 'name', label: 'Name A to Z' },
+  { value: 'resources', label: 'Most resources' },
+] as const;
+
+function MotionSection() {
+  const [params] = useSearchParams();
+  const activeTab = demoTabs.find((tab) => tab === params.get('tab')) ?? 'first';
+  const [sort, setSort] = useState<(typeof sortOptions)[number]['value']>('updated');
+  const links = demoTabs.map((key) => ({
+    key,
+    label: `${capitalized(key)} tab`,
+    to: `${routes.devComponents}?tab=${key}`,
+  }));
+
+  return (
+    <Section title="Motion">
+      <Typography variant="body2" color="text.secondary">
+        Hover and press each element. With reduce motion on in the system settings, nothing moves.
+      </Typography>
+      <Stack spacing={2}>
+        <Typography variant="subtitle1">
+          Tabs: the line slides to the tab you open, and grows under the one you hover
+        </Typography>
+        <TabLinks<DemoTab> label="Demo tabs" links={links} active={activeTab} />
+      </Stack>
+      <Stack spacing={2}>
+        <Typography variant="subtitle1">Buttons: darker on hover, a little smaller while pressed</Typography>
+        <Stack direction="row" spacing={3} sx={{ flexWrap: 'wrap', alignItems: 'center' }} useFlexGap>
+          <Button>Search</Button>
+          <Button variant="secondary">Subscribe</Button>
+          <Button variant="secondary">Save to My Library</Button>
+          <Button variant="ghost">Clear filters</Button>
+        </Stack>
+      </Stack>
+      <Stack spacing={2} sx={{ maxInlineSize: 280 }}>
+        <Typography variant="subtitle1">Menu: opens just under its field</Typography>
+        <SelectField label="Sort" value={sort} options={sortOptions} onChange={setSort} />
+      </Stack>
+      <Stack spacing={2}>
+        <Typography variant="subtitle1">
+          Filters on a phone and the main menu below a tablet: slide open (make the window narrow)
+        </Typography>
+        <FilterPanel activeCount={1}>
+          <Card sx={{ padding: 4 }}>
+            <Typography variant="body2">The filters of the page.</Typography>
+          </Card>
+        </FilterPanel>
+      </Stack>
+    </Section>
+  );
+}
+
 export function ComponentGallery() {
   const [lastSearch, setLastSearch] = useState('');
 
@@ -29,6 +101,8 @@ export function ComponentGallery() {
         description="The shared components and design tokens of OME."
         actions={<Button variant="secondary">Action</Button>}
       />
+
+      <MotionSection />
 
       <Section title="Colours">
         <Box

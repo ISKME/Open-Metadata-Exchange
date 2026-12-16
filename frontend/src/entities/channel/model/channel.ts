@@ -1,4 +1,5 @@
 import type { Schemas } from '@/api';
+import { libraryPath } from '@/shared/config/routes';
 import { counted, shortDate } from '@/shared/lib';
 import { tile } from '@/shared/theme/tokens';
 
@@ -20,6 +21,10 @@ export function nodeLibraryOf(summary: Schemas['ExploreSummary']): NodeLibrary {
   const channel = summary.clientInfo.slug.trim();
   if (!channel) throw new Error('The Explore answer names no channel for the library of this node');
   return { name: summary.clientInfo.name, channel };
+}
+
+export function isNodeChannel(slug: string, node: NodeLibrary | undefined): boolean {
+  return slug === node?.channel;
 }
 
 export function channelsOf(summary: Schemas['ExploreSummary']): Channel[] {
@@ -47,6 +52,11 @@ export function channelMeta(channel: Channel): string {
 
 export function hasLibrary(channel: Channel): boolean {
   return channel.library.trim() !== '';
+}
+
+export function libraryCrumb(channel: Channel | undefined): { label: string; to: string } | null {
+  if (!channel || !hasLibrary(channel)) return null;
+  return { label: channel.library, to: libraryPath(channel.library) };
 }
 
 export function displayName({ name, slug }: Pick<Channel, 'name' | 'slug'>): string {

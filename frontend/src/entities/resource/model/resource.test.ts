@@ -1,7 +1,15 @@
 import type { Schemas } from '@/api';
 import type { SearchState } from '@/shared/config/routes';
 import { resultOf } from './fixtures';
-import { resourcePath, resultSummary, searchRequest, searchResultOf, searchStatus, type Resource } from './resource';
+import {
+  resourceIdOf,
+  resourcePath,
+  resultSummary,
+  searchRequest,
+  searchResultOf,
+  searchStatus,
+  type Resource,
+} from './resource';
 
 const NEW_SEARCH: SearchState = { query: '', channels: [], subjects: [], sort: 'newest', page: 1 };
 
@@ -79,8 +87,22 @@ describe('searchResultOf', () => {
   });
 });
 
-test('resourcePath links to the resource page', () => {
-  expect(resourcePath({ channel: 'ome.openstax', id: 1 })).toBe('/channels/ome.openstax/resources/1');
+test('resourcePath names the resource by its title, with its number at the end', () => {
+  expect(resourcePath({ channel: 'ome.odisee', id: 2, title: 'Accessible web design: a checklist' })).toBe(
+    '/channels/ome.odisee/resources/accessible-web-design-a-checklist-2',
+  );
+  expect(resourcePath({ channel: 'ome.odisee', id: 3, title: '???' })).toBe('/channels/ome.odisee/resources/3');
+});
+
+test.each([
+  ['accessible-web-design-a-checklist-2', '2'],
+  ['python-3-15', '15'],
+  ['2', '2'],
+  ['biology', ''],
+  ['2-or-one', ''],
+  ['', ''],
+])('resourceIdOf finds the number at the end of %s', (segment, id) => {
+  expect(resourceIdOf(segment)).toBe(id);
 });
 
 describe('resultSummary', () => {

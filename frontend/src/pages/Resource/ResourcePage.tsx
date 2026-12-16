@@ -2,10 +2,10 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useId } from 'react';
-import { useLocation, useParams } from 'react-router';
+import { Navigate, useLocation, useParams } from 'react-router';
 import { loadErrorMessage } from '@/api';
-import { ChannelLogo, displayName, useChannels, type Channel } from '@/entities/channel';
-import { useResourceDetail, type ResourceDetail } from '@/entities/resource';
+import { ChannelLogo, displayName, libraryCrumb, useChannels, type Channel } from '@/entities/channel';
+import { resourceIdOf, resourcePath, useResourceDetail, type ResourceDetail } from '@/entities/resource';
 import { SaveButton } from '@/features/SaveResource';
 import { channelPath, fromSearchOf, routes } from '@/shared/config/routes';
 import {
@@ -115,12 +115,14 @@ function firstCrumb(locationState: unknown) {
 }
 
 export function ResourcePage() {
-  const { channel: slug = '', id = '' } = useParams();
-  const { state: locationState } = useLocation();
+  const { channel: slug = '', id: segment = '' } = useParams();
+  const { pathname, search, hash, state: locationState } = useLocation();
+  const id = resourceIdOf(segment);
   const { data, isPending, error, refetch } = useResourceDetail(slug, id);
   const state = resourceStateOf(id, { data, isPending, error });
   const { data: channels } = useChannels();
   const channel = channels?.find((known) => known.slug === slug);
+  const library = libraryCrumb(channel);
   const otherResources = channel
     ? `See the other resources of ${displayName(channel)}`
     : 'See the other resources of this channel';
@@ -148,11 +150,18 @@ export function ResourcePage() {
     );
   }
 
+  // From the channel of the URL: INN numbers a card in each of its groups, so the number belongs to this channel
+  const canonical = data && resourcePath({ channel: slug, id: data.id, title: data.title });
+  if (canonical && canonical !== pathname) {
+    return <Navigate to={{ pathname: canonical, search, hash }} state={locationState} replace />;
+  }
+
   return (
     <Stack spacing={5}>
       <Breadcrumbs
         parents={[
           firstCrumb(locationState),
+          ...(library ? [library] : []),
           { label: channel ? displayName(channel) : UNKNOWN_CHANNEL, to: channelPath(slug) },
         ]}
         current={data?.title ?? 'Resource'}

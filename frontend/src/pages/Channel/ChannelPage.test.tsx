@@ -3,15 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { ApiError } from '@/api';
-import { useChannels } from '@/entities/channel/api/useChannels';
+import { useChannels, useNodeLibrary } from '@/entities/channel/api/useChannels';
 import { oapen, openstax } from '@/entities/channel/model/fixtures';
 import type * as ResourceModule from '@/entities/resource';
 import { useResources } from '@/entities/resource';
 import { biology, resultOf } from '@/entities/resource/model/fixtures';
 import { AppWrapper } from '@/shared/testing/AppWrapper';
+import { chooseOption } from '@/shared/testing/chooseOption';
 import { ChannelPage } from './ChannelPage';
 
-vi.mock('@/entities/channel/api/useChannels', () => ({ useChannels: vi.fn() }));
+vi.mock('@/entities/channel/api/useChannels', () => ({ useChannels: vi.fn(), useNodeLibrary: vi.fn() }));
 vi.mock('@/entities/resource', async (importOriginal) => ({
   ...(await importOriginal<typeof ResourceModule>()),
   useResources: vi.fn(),
@@ -22,7 +23,9 @@ const loaded = { isPending: false, isFetching: false, isError: false, dataUpdate
 function answering(
   channels: Partial<ReturnType<typeof useChannels>>,
   resources: Partial<ReturnType<typeof useResources>> = { data: resultOf([biology]) },
+  nodeLibrary = { name: 'Odisee', channel: 'ome.odisee' },
 ) {
+  vi.mocked(useNodeLibrary).mockReturnValue({ data: nodeLibrary } as ReturnType<typeof useNodeLibrary>);
   vi.mocked(useChannels).mockReturnValue({ ...loaded, ...channels } as ReturnType<typeof useChannels>);
   vi.mocked(useResources).mockReturnValue({ ...loaded, ...resources } as ReturnType<typeof useResources>);
 }
@@ -38,6 +41,18 @@ function renderChannel(url = '/channels/ome.openstax') {
 const at = (router: ReturnType<typeof renderChannel>) => router.state.location.pathname + router.state.location.search;
 
 describe('ChannelPage', () => {
+  test('the channel of this node has no Subscribe, and leads to what it shares in My Library', () => {
+    answering({ data: [openstax, oapen] }, undefined, { name: 'OpenStax College', channel: 'ome.openstax' });
+    renderChannel();
+
+    expect(screen.queryByRole('button', { name: /^Subscribe/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Save to My Library/ })).toBeNull();
+    expect(screen.getByText(/The library of this node shares its resources in this channel/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See what it shares in My Library' }).getAttribute('href')).toBe(
+      '/my-library/shared',
+    );
+  });
+
   test('names the channel in the header, with its library, counter and Subscribe', () => {
     answering({ data: [openstax, oapen] });
     renderChannel();
@@ -107,10 +122,10 @@ describe('ChannelPage', () => {
     answering({ data: [openstax] });
     const router = renderChannel();
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Subject', hidden: true }), 'Biology');
+    await chooseOption(screen.getByRole('combobox', { name: 'Subject', hidden: true }), 'Biology');
     expect(at(router)).toBe('/channels/ome.openstax?subject=Biology');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Subject', hidden: true }), 'All subjects');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sort', hidden: true }), 'Oldest first');
+    await chooseOption(screen.getByRole('combobox', { name: 'Subject', hidden: true }), 'All subjects');
+    await chooseOption(screen.getByRole('combobox', { name: 'Sort', hidden: true }), 'Oldest first');
     expect(at(router)).toBe('/channels/ome.openstax?sort=oldest');
   });
 

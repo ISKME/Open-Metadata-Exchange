@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, parsePath, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { ApiError } from '@/api';
 import type * as ChannelModule from '@/entities/channel';
@@ -31,29 +31,60 @@ function answering(resource: Partial<ReturnType<typeof useResourceDetail>>, chan
   vi.mocked(useResourceDetail).mockReturnValue({ ...loaded, ...resource } as ReturnType<typeof useResourceDetail>);
 }
 
-function renderResource(url = '/channels/ome.openstax/resources/1', state?: unknown) {
+function renderResource(url = '/channels/ome.openstax/resources/biology-2e-1', state?: unknown) {
   const router = createMemoryRouter([{ path: '/channels/:channel/resources/:id', element: <ResourcePage /> }], {
-    initialEntries: [{ pathname: url, state }],
+    initialEntries: [{ ...parsePath(url), state }],
   });
   render(<RouterProvider router={router} />, { wrapper: AppWrapper });
+  return router;
 }
 
 describe('ResourcePage', () => {
-  test('asks for the resource of the URL', () => {
+  test('asks for the resource by the number at the end of the URL', () => {
     answering({ data: biology });
-    renderResource('/channels/ome.openstax/resources/7');
+    renderResource('/channels/ome.openstax/resources/biology-2e-7');
     expect(useResourceDetail).toHaveBeenCalledWith('ome.openstax', '7');
   });
 
-  test('names the resource in the h1, under its channel, with Save', () => {
+  test('the move to the link with the title keeps the query and the hash', () => {
+    answering({ data: biology });
+    const router = renderResource('/channels/ome.openstax/resources/1?from=mail#updates');
+    const { pathname, search, hash } = router.state.location;
+    expect([pathname, search, hash]).toEqual([
+      '/channels/ome.openstax/resources/biology-2e-1',
+      '?from=mail',
+      '#updates',
+    ]);
+  });
+
+  test('a card posted to more groups keeps the channel of the URL in its link with the title', () => {
+    answering({ data: { ...biology, channel: 'ome.other' } });
+    const router = renderResource('/channels/ome.openstax/resources/1');
+    expect(router.state.location.pathname).toBe('/channels/ome.openstax/resources/biology-2e-1');
+  });
+
+  test('an old link with the number alone moves to the link with the title, and keeps its way back', () => {
+    answering({ data: biology });
+    const state = { fromSearch: '/search?q=biology' };
+    const router = renderResource('/channels/ome.openstax/resources/1', state);
+    expect(router.state.location.pathname).toBe('/channels/ome.openstax/resources/biology-2e-1');
+    expect(router.state.location.state).toEqual(state);
+    expect(router.state.historyAction).toBe('REPLACE');
+  });
+
+  test('names the resource in the h1, under its library and channel, with Save', () => {
     answering({ data: biology });
     renderResource();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Biology 2e' })).toBeTruthy();
     expect(screen.getByText('Published 1 Dec 2026')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save: Biology 2e' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save to My Library: Biology 2e' })).toBeTruthy();
     const breadcrumb = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
-    expect(breadcrumb.getByRole('link', { name: 'OpenStax' }).getAttribute('href')).toBe('/channels/ome.openstax');
+    expect(breadcrumb.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/explore',
+      '/libraries/OpenStax',
+      '/channels/ome.openstax',
+    ]);
     expect(breadcrumb.getByText('Biology 2e').getAttribute('aria-current')).toBe('page');
   });
 
@@ -73,7 +104,10 @@ describe('ResourcePage', () => {
       '/search?q=biology&subject=Biology',
     );
     expect(breadcrumb.queryByRole('link', { name: 'Explore' })).toBeNull();
-    expect(breadcrumb.getByRole('link', { name: 'OpenStax' }).getAttribute('href')).toBe('/channels/ome.openstax');
+    expect(breadcrumb.getAllByRole('link', { name: 'OpenStax' }).map((link) => link.getAttribute('href'))).toEqual([
+      '/libraries/OpenStax',
+      '/channels/ome.openstax',
+    ]);
   });
 
   test('links to the resource at its source in a new tab, when it has one', () => {

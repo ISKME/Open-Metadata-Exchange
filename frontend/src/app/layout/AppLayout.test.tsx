@@ -47,7 +47,6 @@ describe('AppLayout', () => {
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
     expect(screen.getByRole('main')).toBeTruthy();
     expect(screen.getByRole('contentinfo').textContent).toContain(`OME ${__OME_VERSION__}`);
-    expect(screen.getByRole('link', { name: 'Accessibility statement' }).getAttribute('href')).toBe('/accessibility');
     expect(screen.getByRole('link', { name: 'Back to the library website' }).getAttribute('href')).toBe(
       'https://library.example',
     );

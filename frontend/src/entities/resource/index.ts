@@ -1,6 +1,8 @@
 export { useResourceDetail } from './api/useResourceDetail';
 export { useResources } from './api/useResources';
 export {
+  resourceIdOf,
+  resourcePath,
   searchStatus,
   sortOptions,
   type ChannelOption,

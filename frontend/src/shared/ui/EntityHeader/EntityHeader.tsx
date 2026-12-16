@@ -21,7 +21,7 @@ export function EntityHeader({ kind, title, meta, tile, action }: EntityHeaderPr
     <Box
       sx={{
         display: 'grid',
-        gridTemplateColumns: { xs: '1fr', sm: 'auto minmax(0, 1fr) auto' },
+        gridTemplateColumns: { xs: '1fr', sm: 'auto minmax(0, 1fr)', md: 'auto minmax(0, 1fr) auto' },
         gap: 4,
         alignItems: 'center',
         ...panelSx,
@@ -39,7 +39,7 @@ export function EntityHeader({ kind, title, meta, tile, action }: EntityHeaderPr
           {meta}
         </Typography>
       </Stack>
-      {action}
+      {action && <Box sx={{ gridColumn: { sm: '1 / -1', md: 'auto' } }}>{action}</Box>}
     </Box>
   );
 }
