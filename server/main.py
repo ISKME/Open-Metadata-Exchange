@@ -9,10 +9,8 @@ import nntp
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
-from jinja2 import Environment, FileSystemLoader
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 from pydantic import ValidationError
@@ -93,28 +91,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-@app.get("/channels", response_class=HTMLResponse)
-def show_channels(request: Request) -> HTMLResponse:
-    channels = ome_node.channels()
-    channel_list = [ome_node.channel_summary(channel.name) for channel in channels]
-    return templates.TemplateResponse(
-        request,
-        "channels.html",
-        {"channels": channel_list},
-    )
-
-
-@app.get("/channel/{channel_name:str}")
-def show_channel_details(request: Request, channel_name: str) -> HTMLResponse:
-    summary = ome_node.channel_summary(channel_name)
-    posts = list(ome_node.get_last_n_posts(channel_name, 10))
-    return templates.TemplateResponse(
-        request,
-        "channel_details.html",
-        {"channel_summary": summary, "posts": posts},
-    )
 
 
 ChannelInPath = Annotated[
@@ -617,5 +593,3 @@ async def get_resource(
 
 
 app.mount("/", StaticFiles(directory="static", html=True), name="static")
-jinja_env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
-templates = Jinja2Templates(env=jinja_env)
