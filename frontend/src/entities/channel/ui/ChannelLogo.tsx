@@ -39,6 +39,8 @@ export function ChannelLogo({ channel, size = 'sm' }: ChannelLogoProps) {
           component="img"
           src={channel.logo ?? undefined}
           alt=""
+          width={tileSize[size]}
+          height={tileSize[size]}
           onError={() => setFailedLogo(channel.logo ?? null)}
           sx={{ inlineSize: '100%', blockSize: '100%', objectFit: 'contain' }}
         />

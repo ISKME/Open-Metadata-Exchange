@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
 import { expectNoPageNotFound } from './expectations';
 import { expect, test } from './fixtures';
 
@@ -42,4 +44,11 @@ test('when a page cannot be loaded, the error screen links to Home under /imls',
   await page.route('**/imls/assets/Explore-*.js', (route) => route.abort());
   await page.goto('/imls/explore');
   await expect(page.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/imls');
+});
+
+// nginx caches /imls/assets/ for a year as immutable, which is only safe for a name that changes with its content
+test('every file the node caches for a year has a hash in its name', () => {
+  const assets = readdirSync(path.join(__dirname, '..', 'build', 'assets'));
+  expect(assets.length).toBeGreaterThan(0);
+  expect(assets.filter((file) => !/-[\w-]{8,}\.js(\.map)?$/.test(file))).toEqual([]);
 });

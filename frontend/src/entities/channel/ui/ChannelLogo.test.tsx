@@ -34,3 +34,10 @@ test('shows the initials when the logo does not load, and tries a new logo again
   rerender(<ChannelLogo channel={{ ...odisee, logo: 'https://node.example/api/imls/demo/new.svg' }} />);
   expect(logoImage(container)?.getAttribute('src')).toBe('https://node.example/api/imls/demo/new.svg');
 });
+
+test('a logo has the width and height of its tile, so nothing shifts while it loads', () => {
+  const { container } = render(<ChannelLogo channel={odisee} size="lg" />, { wrapper: ThemeWrapper });
+  const logo = container.querySelector('img');
+  expect(logo?.getAttribute('width')).toBe('64');
+  expect(logo?.getAttribute('height')).toBe('64');
+});
