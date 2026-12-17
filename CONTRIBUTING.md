@@ -60,6 +60,13 @@ when the reason is gone:
 * ESLint 10: `eslint-config-airbnb-extended`, `eslint-plugin-react`, `eslint-plugin-import` and
   `eslint-plugin-jsx-a11y` only support ESLint 9, and `eslint-plugin-react` crashes on ESLint 10
 
+TypeScript 7 has no compiler API yet, and `typescript-eslint`, `ts-loader` and `ts-node` need
+one. In `frontend/package.json`, `typescript` is therefore an npm alias of
+`@typescript/typescript6`, which gives these tools the API of TypeScript 6, and
+`@typescript/native` is TypeScript 7, whose `tsc` is the one `npm run typecheck` uses.
+Dependabot skips `typescript` 6.1 and later, so that it does not replace the alias. Remove the
+alias and that entry when these three tools support TypeScript 7.
+
 ## Starting from scratch
 
 Start by creating your own `fork` of the `Open-Metadata-Exchange` GitHub repository.
