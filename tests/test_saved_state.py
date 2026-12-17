@@ -3,13 +3,12 @@ INN is a fake that knows two channels. The table and route tests need a PostgreS
 see ``OME_DATABASE_URL`` and ``test_card_mapping.py``.
 """
 
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from http import HTTPStatus
 
 import psycopg
 import pytest
-from psycopg_pool import AsyncConnectionPool
 
 from server import card_mapping, ome_node, utils
 from server.main import app, node_db
@@ -216,18 +215,10 @@ def test_without_a_database_search_works_and_nothing_is_saved() -> None:
     assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
 
 
+@pytest.mark.usefixtures("database_without_answer")
 @pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
 def test_search_works_when_the_database_does_not_answer() -> None:
-    async def pool_without_answer() -> AsyncIterator[AsyncConnectionPool]:
-        unreachable = "postgresql://ome@127.0.0.1:1/ome"
-        async with AsyncConnectionPool(unreachable, open=False, timeout=0.5) as pool:
-            yield pool
-
-    app.dependency_overrides[node_db] = pool_without_answer
-    try:
-        assert set(search().values()) == {None}
-    finally:
-        app.dependency_overrides.pop(node_db, None)
+    assert set(search().values()) == {None}
 
 
 @needs_database

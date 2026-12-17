@@ -1,6 +1,6 @@
 """The channel of another library loads under its newsgroup name.
 
-INN carries the group of another node, but no loaded plugin declares it (#413).
+INN carries the group of another node, but no loaded plugin declares it.
 """
 
 from datetime import UTC, datetime
@@ -89,7 +89,7 @@ def test_the_channel_resources_show_the_newsgroup_name(url: str) -> None:
     assert response.status_code == HTTPStatus.OK
     items = response.json()["resources"]["items"]
     assert [(item["site"], item["channel"]) for item in items] == [(FOREIGN, FOREIGN)]
-    assert items[0]["thumbnail"] == ""
+    assert items[0]["thumbnail"] is None
 
 
 @pytest.mark.usefixtures("foreign_group_on_inn")
@@ -103,7 +103,7 @@ def test_browse_shows_an_article_of_another_library() -> None:
     ]
 
 
-# ---------- the channels come from INN (#310) ----------
+# ---------- the channels come from INN ----------
 
 
 def post_in(channel: str, day: int) -> Post:
@@ -164,11 +164,7 @@ def test_the_channels_are_the_ome_groups_on_inn(
     (on_inn, description, plugin), (missing, _, _) = plugin_channels
     channels = list(utils.get_channels_on_this_node())
     # Not the groups of INN itself, and not a plugin's group that INN lacks.
-    # get_ome_plugins() loads the plugin files again on every call: compare names.
-    assert [(slug, d, p and p.__name__) for slug, d, p in channels] == [
-        (FOREIGN, FOREIGN, None),
-        (on_inn, description, plugin.__name__),
-    ]
+    assert channels == [(FOREIGN, FOREIGN, None), (on_inn, description, plugin)]
     assert missing not in [slug for slug, _description, _plugin in channels]
 
 

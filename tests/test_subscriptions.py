@@ -1,5 +1,5 @@
 """
-Subscribe to a channel and keep it in the node database (#356).
+Subscribe to a channel and keep it in the node database.
 
 The table tests need a PostgreSQL, see ``OME_DATABASE_URL``. Like in
 ``test_card_mapping.py``, every run of a test makes a schema of its own inside the
@@ -7,7 +7,8 @@ test, because CI repeats the body of a test with the same fixtures
 (``--iterations``). INN is a fake that knows a few channels.
 """
 
-from collections.abc import AsyncIterator, Iterator
+import logging
+from collections.abc import Iterator
 from http import HTTPStatus
 
 import psycopg
@@ -85,8 +86,6 @@ def test_the_newest_subscription_comes_first() -> None:
 
 @needs_database
 def test_a_subscription_survives_a_restart() -> None:
-    """Done when of #356: a new pool, like after a restart, still finds it."""
-
     async def with_new_pool(conninfo: str, channel: str | None) -> list[Subscription]:
         async with (
             AsyncConnectionPool(conninfo, open=False) as pool,
@@ -290,16 +289,38 @@ def test_without_a_database_explore_shows_nothing_subscribed() -> None:
     assert not any(explore_subscribed().values())
 
 
-@pytest.mark.usefixtures("fake_inn", "explore_reads_on_inn")
+@pytest.mark.usefixtures("fake_inn", "explore_reads_on_inn", "database_without_answer")
 @pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
 def test_explore_keeps_working_when_the_database_does_not_answer() -> None:
-    async def pool_without_answer() -> AsyncIterator[AsyncConnectionPool]:
-        unreachable = "postgresql://ome@127.0.0.1:1/ome"
-        async with AsyncConnectionPool(unreachable, open=False, timeout=0.5) as pool:
-            yield pool
+    assert explore_subscribed() == dict.fromkeys(ON_INN, False)
 
-    app.dependency_overrides[node_db] = pool_without_answer
-    try:
-        assert explore_subscribed() == dict.fromkeys(ON_INN, False)
-    finally:
-        app.dependency_overrides.pop(node_db, None)
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", url("ome.another-library")),
+        ("POST", url("ome.another-library", "subscribe")),
+        ("POST", url("ome.another-library", "unsubscribe")),
+        ("GET", "/api/imls/v2/collections/subscribed"),
+        ("GET", "/api/imls/v2/resources/saved"),
+        ("GET", "/api/imls/v2/resources/subscribed"),
+    ],
+)
+@pytest.mark.usefixtures("fake_inn", "database_without_answer")
+@pytest.mark.thread_unsafe(reason="dependency_overrides belongs to the one app")
+def test_a_database_that_does_not_answer_gives_503(
+    caplog: pytest.LogCaptureFixture, method: str, path: str
+) -> None:
+    caplog.clear()  # CI repeats the body with the same fixture
+    with caplog.at_level(logging.ERROR, logger="server.main"):
+        response = client().request(method, path)
+    assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+    assert response.json() == {"detail": "The node database does not answer"}
+    [logged] = [
+        record
+        for record in caplog.records
+        if record.name == "server.main"
+        and record.levelno == logging.ERROR
+        and path in record.getMessage()
+    ]
+    assert logged.exc_info is not None

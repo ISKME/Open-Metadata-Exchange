@@ -42,7 +42,7 @@ class FakeRepository:
     """Stands in for the HTTP call: hands out `answers` and remembers `requests`.
 
     Setting `answers` starts a new run and forgets the earlier requests: CI repeats
-    the body of a test with the same fixture (--iterations, #448).
+    the body of a test with the same fixture (--iterations).
     """
 
     def __init__(self) -> None:

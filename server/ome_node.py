@@ -12,8 +12,7 @@
 
 # PYTHONPATH="." server/ome_node.py
 
-# import json
-import os
+import logging
 import sys
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -50,6 +49,8 @@ DEFAULT_NEWSGROUP_NAMES: set[str] = {
     "local.test",
 }
 
+logger = logging.getLogger(__name__)
+
 NO_SUCH_GROUP = 411
 NO_SUCH_ARTICLE = 423
 
@@ -77,13 +78,9 @@ def select_group(
 
 
 def channels() -> Iterator[Channel]:
-    """Rename this function to channels() and remove this function below when
-    https://github.com/greenbender/pynntp/issues/95 is fixed.
-    """
     with ClientContextManager() as nntp_client:
         ome_newsgroups = get_newsgroups_from_plugins()
         for name, _low, _high, _status in sorted(nntp_client.list_active()):
-            # if description := ome_newsgroups.get(name):
             yield Channel(name=name, description=ome_newsgroups.get(name, ""))
 
 
@@ -102,7 +99,7 @@ def create_post(post: Post, references: str = "") -> str | bool:
     """Post an article. Returns its Message-ID, or True when INN's reply has none.
 
     `references` is the Message-ID of an earlier article about the same item, so
-    the new article lands in the same thread (#228).
+    the new article lands in the same thread.
     """
     with ClientContextManager() as nntp_client:
         message = MIMEMultipart()
@@ -256,12 +253,14 @@ def get_last_n_posts(channel: str, num: int = 3) -> Iterator[Post]:
                 except nntp.NNTPTemporaryError as error:
                     if error.code != NO_SUCH_ARTICLE:
                         raise
-                    print(f"Skipping {channel}/{number}: no such article", flush=True)
+                    logger.info("Skipping %s/%s: no such article", channel, number)
                     continue
-                except ValidationError:
-                    print(
-                        f"Skipping {channel}/{number}: this node cannot read it",
-                        flush=True,
+                except ValidationError as error:
+                    logger.warning(
+                        "Skipping %s/%s: this node cannot read it: %s",
+                        channel,
+                        number,
+                        error,
                     )
                     continue
                 found += 1
@@ -274,14 +273,5 @@ def get_all_posts(channel: str) -> Iterator[Post]:
 
 
 if __name__ == "__main__":
-    import os
-
-    # Environment variable INN_SERVER_NAME is defined in the docker-compose.yml file.
-    print(f"{os.getenv('INN_SERVER_NAME', 'localhost')=}")
-    print("Getting list of channels")
-    # nntp_client = get_client()  # TODO(@cclauss): Remove when fixed in pynntp
-    # print(f"{nntp_client=}")
-    print("Getting list of channels")
     print(f"{tuple(channels())=}")
     print(channel_summary("local.test"))
-    # print(create_post(NewCard(subject="test", body="test", channels=["local.test"])))

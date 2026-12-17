@@ -33,14 +33,14 @@ _ENV_EXAMPLE_REQUIRED_KEYS = (
 
 def test_env_example_exists() -> None:
     path = REPO_ROOT / ".env.example"
-    assert path.exists(), ".env.example is required (issue #15)"
+    assert path.exists(), ".env.example is required"
 
 
 @pytest.mark.parametrize("key", _ENV_EXAMPLE_REQUIRED_KEYS)
 def test_env_example_documents_key(key: str) -> None:
     path = REPO_ROOT / ".env.example"
     text = path.read_text()
-    assert key in text, f".env.example must mention {key!r} (issue #15)"
+    assert key in text, f".env.example must mention {key!r}"
 
 
 def test_env_example_header_warns_against_committing_real_secrets() -> None:

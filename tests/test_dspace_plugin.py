@@ -249,7 +249,7 @@ def dspace(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeDSpace]:
 )
 def test_card_from_each_kind_of_link(dspace: FakeDSpace, url: str) -> None:
     """Every link form ends up at the same OAI record, named by the repository."""
-    dspace.identifiers.clear()  # CI repeats the body with the same fixture (#448)
+    dspace.identifiers.clear()  # CI repeats the body with the same fixture
     card = DSpacePlugin().make_metadata_card_from_url(url)
     assert dspace.identifiers == ["oai:dspace.odisee.test:123456789/3"]
     assert card.title == "Introduction to AI"
@@ -259,7 +259,7 @@ def test_card_from_each_kind_of_link(dspace: FakeDSpace, url: str) -> None:
 
 
 def test_items_link_asks_the_rest_api_for_the_handle(dspace: FakeDSpace) -> None:
-    dspace.rest_urls.clear()  # CI repeats the body with the same fixture (#448)
+    dspace.rest_urls.clear()  # CI repeats the body with the same fixture
     DSpacePlugin().make_metadata_card_from_url(f"{UI_URL}/items/{ITEM_UUID}")
     assert dspace.rest_urls == [f"http://dspace:8080/server/api/core/items/{ITEM_UUID}"]
 
@@ -267,7 +267,7 @@ def test_items_link_asks_the_rest_api_for_the_handle(dspace: FakeDSpace) -> None
 def test_server_url_setting_wins_over_the_oai_url(
     dspace: FakeDSpace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    dspace.rest_urls.clear()  # CI repeats the body with the same fixture (#448)
+    dspace.rest_urls.clear()  # CI repeats the body with the same fixture
     monkeypatch.setenv("DSPACE_SERVER_URL", "https://api.dspace.test/server/")
     DSpacePlugin().make_metadata_card_from_url(f"{UI_URL}/items/{ITEM_UUID}")
     assert dspace.rest_urls == [
@@ -356,7 +356,6 @@ def test_a_failed_ask_for_the_website_is_not_kept(
 )
 @pytest.mark.usefixtures("dspace")
 def test_cms_item_is_the_uuid_and_its_item_page(url: str) -> None:
-    """The CMS ID is the UUID, never the handle (ADR 0011 §4, #228)."""
     assert DSpacePlugin().cms_item_from_url(url) == SavedItem(
         cms_id=ITEM_UUID, cms_url=f"{UI_URL}/items/{ITEM_UUID}"
     )
@@ -452,7 +451,7 @@ def test_handle_resolver_needs_the_handle_prefix_setting(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Without our prefix, a hdl.handle.net link cannot be checked, so it is refused."""
-    # A repeated run (#448) finds the variable removed already.
+    # A repeated run finds the variable removed already.
     monkeypatch.delenv("DSPACE_HANDLE_PREFIX", raising=False)
     with pytest.raises(NotAnItemLinkError):
         DSpacePlugin().make_metadata_card_from_url("https://hdl.handle.net/123456789/3")
@@ -512,7 +511,7 @@ def test_the_oai_url_comes_from_the_server_url_when_it_is_not_set(
 def test_publishing_works_with_only_the_server_url(
     dspace: FakeDSpace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # A repeated run (#448) finds the variable removed and the list filled already.
+    # A repeated run finds the variable removed and the list filled already.
     monkeypatch.delenv("DSPACE_OAI_URL", raising=False)
     dspace.identifiers.clear()
     monkeypatch.setenv("DSPACE_SERVER_URL", "http://dspace:8080/server")
@@ -541,6 +540,7 @@ def test_dspace_setting_falls_back_to_the_default(
 @pytest.fixture
 def reload_plugin(
     monkeypatch: pytest.MonkeyPatch,
+    fresh_plugins: None,  # noqa: ARG001
 ) -> Iterator[Callable[[], type[DSpacePlugin]]]:
     """Load plugin.py again after the test sets its variables, and restore it after."""
     yield lambda: importlib.reload(dspace_plugin).DSpacePlugin

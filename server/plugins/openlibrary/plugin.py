@@ -9,7 +9,6 @@
 
 from types import MappingProxyType
 
-# from pydantic import BaseModel
 from server.plugins.ome_plugin import EducationResource, OMEPlugin
 from server.plugins.openlibrary.openlibrary_authors_models import Model as AuthorsModel
 from server.plugins.openlibrary.openlibrary_work_models import Model as WorkModel
@@ -35,18 +34,10 @@ class OpenLibraryPlugin(OMEPlugin):
     )
 
     def make_metadata_card_from_url(self, url: str) -> EducationResource:
-        """
-        This method creates a metadata card from a given URL.
-        It currently does not implement any functionality.
-        """
         msg = "This method is not implemented yet."
         raise NotImplementedError(msg)
 
     def make_metadata_card_from_json(self, json_payload: str) -> EducationResource:
-        """
-        This method creates a metadata card from a given JSON payload.
-        It currently does not implement any functionality.
-        """
         openlibrary_item = WorkModel.model_validate_json(json_payload)
         return EducationResource(
             title=openlibrary_item.title,

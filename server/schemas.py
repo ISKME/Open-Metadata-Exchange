@@ -91,13 +91,6 @@ class Metadata(BaseModel):
         return spdx_license
 
 
-class Card(BaseModel):
-    number: int
-    headers: dict
-    subject: str
-    body: Metadata | str
-
-
 class NewsgroupPost(BaseModel):
     id: int
     channel: str
@@ -127,11 +120,8 @@ class CardRef(BaseModel):
     id: int
 
 
-#######
-
-
 class SaveResponse(SavedItem):
-    """200 of `POST /api/channel/{name}/save` (#227)."""
+    """200 of `POST /api/channel/{name}/save`."""
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -153,7 +143,7 @@ class ErrorResponse(BaseModel):
 
 
 class SubscriptionState(BaseModel):
-    """200 of subscribe and unsubscribe (#356): `since` is None when not subscribed."""
+    """200 of subscribe and unsubscribe: `since` is None when not subscribed."""
 
     channel: str
     subscribed: bool
@@ -166,7 +156,15 @@ class AlreadySavedResponse(BaseModel):
     detail: SavedItem
 
 
-#######
+SavedUrl = Annotated[
+    str | None,
+    Field(
+        description=(
+            "URL of the card's item in this library's CMS. Null when no librarian "
+            "saved the card, or when the node database did not answer."
+        ),
+    ),
+]
 
 
 class ResourceSummaryData(BaseModel):
@@ -211,13 +209,7 @@ class ResourceDetailData(BaseModel):
     collections: list[str]
     subjects: list[str] = []
     messageId: str
-    savedUrl: str | None = Field(
-        default=None,
-        description=(
-            "URL of the card's item in this library's CMS. Null when no librarian "
-            "saved the card, or when the node database did not answer."
-        ),
-    )
+    savedUrl: SavedUrl = None
 
 
 class ChannelSummaryData(BaseModel):
@@ -274,13 +266,7 @@ class ResourcePageData(BaseModel):
     downloads_count: int = 0
     history: list[str] = []
     messageId: str
-    savedUrl: str | None = Field(
-        default=None,
-        description=(
-            "URL of the card's item in this library's CMS. Null when no librarian "
-            "saved the card, or when the node database did not answer."
-        ),
-    )
+    savedUrl: SavedUrl = None
 
 
 class ResourcePageResponse(BaseModel):

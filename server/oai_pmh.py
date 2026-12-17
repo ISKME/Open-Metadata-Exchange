@@ -2,8 +2,7 @@
 A small, generic OAI-PMH client (https://www.openarchives.org/OAI/2.0/).
 
 It knows nothing about a specific repository: the base URL, identifier, set and
-metadata prefix are passed in, and the plugins map the metadata. DSpace uses it
-now; QUBES and OAPEN could use it later.
+metadata prefix are passed in, and the plugins map the metadata.
 """
 
 import xml.etree.ElementTree as ET

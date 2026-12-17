@@ -7,9 +7,8 @@ from pond import Pond, PooledObject, PooledObjectFactory
 
 class ClientFactory(PooledObjectFactory):
     def createInstance(self) -> PooledObject:  # noqa: N802
-        # Environment variable NNTP_SERVER is defined in docker-compose.yml file.
         # Not "localhost": on Windows that tries IPv6 first and every new
-        # connection to INN in Docker then takes 2 s (#451).
+        # connection to INN in Docker then waits for the IPv6 attempt to time out.
         inn_server_name = os.getenv("NNTP_SERVER", "127.0.0.1")
         inn_username = os.getenv("NNTP_USER", "")
         inn_password = os.getenv("NNTP_PASSWD", "")
@@ -23,7 +22,7 @@ class ClientFactory(PooledObjectFactory):
         return PooledObject(nntp_client)
 
     def destroy(self, pooled_object: PooledObject) -> None:
-        """Close the connection, so INN does not keep it open (#451).
+        """Close the connection, so INN does not keep it open.
 
         pond destroys a connection it does not keep: one returned to a full pool,
         or one borrowed for longer than `borrowed_timeout`.
@@ -35,19 +34,12 @@ class ClientFactory(PooledObjectFactory):
             nntp_client.close()  # out of sync or gone: just close the socket
 
     def reset(self, pooled_object: PooledObject, **_kwargs: Any) -> PooledObject:  # noqa: ANN401
-        # do whatever we need to do for resetting a connection.
-        # e.g. commit or abort a transaction, in the case of an RDBMS.
         return pooled_object
 
     def validate(self, pooled_object: PooledObject) -> bool:
-        # test the connection and validate it's working
         con = pooled_object.keeped_object
         try:
-            # TODO(@aa-iskme): is there a way to check the con.socket.fd
-            # to see if the connection is closed? This is good for now
-            # but would be nice if we didn't have to issue a command to
-            # the NNTP server to check if the connection is still
-            # active.
+            # pynntp cannot tell if its socket is closed, so a cheap command checks it.
             _dd = con.date()
         except NNTPError:
             # Connections isn't usable anymore.
@@ -72,8 +64,4 @@ class ClientContextManager:
         return self.pooled.use()
 
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:  # noqa: ANN001
-        if exc_type:
-            # Exception occurred. Check to see if it's a connection
-            # related exception. Then delete the connection.
-            pass
         pond.recycle(self.pooled, factory)

@@ -260,10 +260,10 @@ class DSpacePlugin(OMEPlugin):
         return self.make_metadata_card(DSpaceItem.model_validate_json(json_payload))
 
     def cms_item_from_url(self, url: str) -> SavedItem:
-        """The UUID and item page of the item a link points to (#228).
+        """The UUID and item page of the item a link points to.
 
         The CMS ID of a DSpace item is its UUID, not its handle: an item in a review
-        workflow has no handle yet (ADR 0011 §4). An ``/items/<uuid>`` link has
+        workflow has no handle yet. An ``/items/<uuid>`` link has
         the UUID already, a handle link is asked to the REST API. The item page is
         ``<website>/items/<uuid>``, like the items that `save_resource()` creates.
         """
@@ -305,7 +305,7 @@ class DSpacePlugin(OMEPlugin):
     def save_resource(self, resource: EducationResource, ome_id: str) -> SavedItem:
         """Deposit a card from the network as a new DSpace item, through SWORD v2.
 
-        Metadata only: the file stays behind the card's `source_url` (ADR 0011 §10).
+        Metadata only: the file stays behind the card's `source_url`.
         The item page is `<website>/items/<uuid>`, with the website that DSpace names
         as ``dspaceUI``, like the publish links. See `save_to_dspace()` in `save.py`
         for the settings and the errors.
