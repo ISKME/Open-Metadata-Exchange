@@ -1,12 +1,9 @@
+import type { Schemas } from '@/api';
 import { channelCount, type Channel } from '@/entities/channel';
 import type { SearchResult } from '@/entities/resource';
 import { searchPath } from '@/shared/config/routes';
 
-export interface Subscription {
-  slug: string;
-  name: string;
-  since: string;
-}
+export type Subscription = Schemas['SubscribedChannel'];
 
 export type SubscribedRow =
   | { kind: 'listed'; channel: Channel }

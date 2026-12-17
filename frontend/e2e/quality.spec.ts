@@ -143,7 +143,7 @@ const REBUILT_PAGES: RebuiltPage[] = [
   {
     name: 'Explore without channels',
     path: '/explore',
-    prepare: (page) => page.route(EXPLORE_API, (route) => route.fulfill({ json: { clientInfo: { name: 'Odisee', slug: 'ome.odisee' }, sections: [{ type: 'Microsites', name: 'By Channels', data: [] }] } })),
+    prepare: (page) => page.route(EXPLORE_API, (route) => route.fulfill({ json: { clientInfo: { name: 'Odisee', slug: 'ome.odisee' }, sections: [{ type: 'channels', name: 'By Channels', data: [] }] } })),
     ready: (page) => page.getByText('No channels yet'),
   },
   {
@@ -219,13 +219,11 @@ const REBUILT_PAGES: RebuiltPage[] = [
     path: '/my-library/subscribed',
     prepare: async (page) => {
       await page.routeFromHAR(desktopRecording('my-library-an-old-sub-page-moves-to-its-section'), { url: '**/api/**' });
-      await page.route('**/api/imls/v2/collections/subscribed**', (route) =>
+      await page.route('**/api/imls/v2/channels/subscribed**', (route) =>
         route.fulfill({
           json: {
-            collections: {
-              items: [{ micrositeSlug: 'ome.openstax', name: 'OpenStax', updatedOn: '2026-12-09T21:00:00Z' }],
-              pagination: { numPages: 1 },
-            },
+            items: [{ slug: 'ome.openstax', name: 'OpenStax', since: '2026-12-09T21:00:00Z' }],
+            pagination: { numPages: 1 },
           },
         }),
       );

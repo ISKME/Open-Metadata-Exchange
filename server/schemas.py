@@ -167,23 +167,6 @@ SavedUrl = Annotated[
 ]
 
 
-class ResourceSummaryData(BaseModel):
-    id: int
-    name: str
-    abstract: str
-    isShared: bool
-    educationLevels: list[str]
-    micrositeName: str
-    micrositeSlug: str
-    channel: str
-    numAlerts: int
-    numResources: int
-    numSubscribers: int
-    subscribed: bool
-    thumbnail: str
-    updatedOn: datetime
-
-
 class ResourceDetailData(BaseModel):
     id: int
     channel: str
@@ -206,7 +189,6 @@ class ResourceDetailData(BaseModel):
     license_types: list[str]
     license_bucket_title: str
     visits: int
-    collections: list[str]
     subjects: list[str] = []
     messageId: str
     savedUrl: SavedUrl = None
@@ -225,15 +207,15 @@ class ChannelSummaryData(BaseModel):
             "first: older cards are not read."
         ),
     )
-    numCollections: int
+    numResources: int
     lastModified: datetime
     subscribed: bool = False
 
 
 class ExploreSection(BaseModel):
-    type: str
+    type: Literal["channels"]
     name: str
-    data: list[ChannelSummaryData | ResourceSummaryData]
+    data: list[ChannelSummaryData]
 
 
 class ClientInfo(BaseModel):
@@ -253,7 +235,6 @@ class ResourcePageData(BaseModel):
     languages: list[str] = []
     materialTypes: list[str] = []
     mediaFormats: list[str] = []
-    collections_titles: list[str] = []
     createDate: datetime | None = None
     updateDate: datetime | None = None
     license_title: str = ""
@@ -279,13 +260,6 @@ class ResourcePageResponse(BaseModel):
 class ResponseCode(BaseModel):
     code: int
     message: str
-
-
-class ResponseCodeExtended(ResponseCode):
-    tenant: str
-    request_schema: str
-    all_tenants: bool
-    shared_only: bool
 
 
 class FilterItem(BaseModel):
@@ -322,15 +296,7 @@ class PaginationOptions(BaseModel):
     perPageOptions: list[int]
 
 
-class Collections(BaseModel):
-    items: list[ResourceSummaryData]
-    filters: list[Filter]
-    sortBy: str
-    sortByOptions: list[SortOption]
-    pagination: PaginationOptions
-
-
-class CollectionDetails(BaseModel):
+class ResourceList(BaseModel):
     items: list[ResourceDetailData]
     filters: list[Filter]
     sortBy: str
@@ -345,6 +311,19 @@ class CollectionDetails(BaseModel):
     )
 
 
+class SubscribedChannel(BaseModel):
+    slug: str
+    name: str
+    since: datetime
+
+
+class SubscribedChannels(BaseModel):
+    """The newest subscription first."""
+
+    items: list[SubscribedChannel]
+    pagination: PaginationOptions
+
+
 class ExploreSummary(BaseModel):
     sections: list[ExploreSection]
     response: ResponseCode
@@ -352,22 +331,8 @@ class ExploreSummary(BaseModel):
     clientInfo: ClientInfo
 
 
-class BrowseResponse(BaseModel):
-    collections: Collections
-    response: ResponseCodeExtended
-    userInfo: UserInfo
-    clientInfo: ClientInfo
-
-
-class ChannelSummaryResponse(BaseModel):
-    collection: ResourceSummaryData
-    response: ResponseCode
-    userInfo: UserInfo
-    clientInfo: ClientInfo
-
-
 class ChannelResourcesResponse(BaseModel):
-    resources: CollectionDetails
+    resources: ResourceList
     response: ResponseCode
     userInfo: UserInfo
     clientInfo: ClientInfo
@@ -384,12 +349,20 @@ NEWSGROUP_NAME_MAX_LENGTH = 497
 
 
 class SearchParams(BaseModel):
-    tenant: str | None = Field(
-        None, pattern=NEWSGROUP_NAME, max_length=NEWSGROUP_NAME_MAX_LENGTH
-    )
+    # An unknown parameter answers 422, so a filter this node does not have
+    # never quietly gives every card.
+    model_config = ConfigDict(extra="forbid")
+
     query: str = Field("", alias="f.search")
     channel: list[str] = []
     subject: list[str] = []
     per_page: int = Field(DEFAULT_PER_PAGE, ge=1, le=100)
     page: int = Field(1, ge=1)
     sort: SearchSort = "newest"
+
+
+class SubscribedChannelsParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    page: int = Field(1, ge=1)
+    per_page: int = Field(9, ge=1, le=100)

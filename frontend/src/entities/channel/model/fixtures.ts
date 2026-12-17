@@ -7,7 +7,7 @@ export const openstax: Channel = {
   subjects: ['Biology', 'Computer Science'],
   educationLevels: [],
   logo: 'https://node.example/api/imls/demo/openstax.svg',
-  numCollections: 2,
+  numResources: 2,
   lastModified: '2026-12-01T10:00:00Z',
   subscribed: false,
 };
@@ -19,5 +19,5 @@ export const oapen: Channel = {
   library: 'OAPEN',
   subjects: ['Mathematics'],
   logo: null,
-  numCollections: 0,
+  numResources: 0,
 };

@@ -79,7 +79,7 @@ describe('resourcePathFromDetailUrl', () => {
   test('no detailURL or another shape gives null', () => {
     expect(resourcePathFromDetailUrl(null)).toBeNull();
     expect(resourcePathFromDetailUrl(undefined)).toBeNull();
-    expect(resourcePathFromDetailUrl('/api/imls/v2/collections/ome.odisee/1')).toBeNull();
+    expect(resourcePathFromDetailUrl('/api/imls/v2/resources/ome.odisee/1')).toBeNull();
     expect(resourcePathFromDetailUrl('')).toBeNull();
   });
 });

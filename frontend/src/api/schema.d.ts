@@ -4,74 +4,6 @@
  */
 
 export interface paths {
-    "/channels": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Show Channels */
-        get: operations["show_channels_channels_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/channel/{channel_name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Show Channel Details */
-        get: operations["show_channel_details_channel__channel_name__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/list": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Main */
-        get: operations["main_api_list_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/channel/{name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Channel Synopsis */
-        get: operations["get_channel_synopsis_api_channel__name__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/publish_url": {
         parameters: {
             query?: never;
@@ -124,23 +56,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/imls/v2/collections/browse/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Browse */
-        get: operations["browse_api_imls_v2_collections_browse__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/imls/v2/explore-oer-exchange/": {
         parameters: {
             query?: never;
@@ -158,7 +73,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/imls/v2/collections/subscribed": {
+    "/api/imls/v2/channels/subscribed": {
         parameters: {
             query?: never;
             header?: never;
@@ -167,9 +82,11 @@ export interface paths {
         };
         /**
          * Subscribed
-         * @description The channels this library subscribes to, for "Subscribed Content".
+         * @description Paged, the newest subscription first.
+         *
+         *     A channel that is gone from INN still shows, so the librarian can unsubscribe.
          */
-        get: operations["subscribed_api_imls_v2_collections_subscribed_get"];
+        get: operations["subscribed_api_imls_v2_channels_subscribed_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -178,7 +95,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/imls/v2/collections/{channel}/{_id}/subscribe": {
+    "/api/imls/v2/channels/{channel}/subscribe": {
         parameters: {
             query?: never;
             header?: never;
@@ -191,16 +108,17 @@ export interface paths {
          * Subscribe
          * @description Subscribe this library to a channel of the network.
          *
-         *     `_id` is in the path because the frontend sends it; a channel is enough.
+         *     Only an `ome.*` group is a channel: the other groups of INN never show on
+         *     Explore, so they cannot be subscribed to either.
          */
-        post: operations["subscribe_api_imls_v2_collections__channel____id__subscribe_post"];
+        post: operations["subscribe_api_imls_v2_channels__channel__subscribe_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/imls/v2/collections/{channel}/{_id}/unsubscribe": {
+    "/api/imls/v2/channels/{channel}/unsubscribe": {
         parameters: {
             query?: never;
             header?: never;
@@ -214,41 +132,7 @@ export interface paths {
          * @description Stop the subscription to a channel. Also fine when there was none,
          *     so a second click or a channel that is gone from INN gives no error.
          */
-        post: operations["unsubscribe_api_imls_v2_collections__channel____id__unsubscribe_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/imls/v2/collections/{channel}/{_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Channel Summary */
-        get: operations["channel_summary_api_imls_v2_collections__channel____id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/imls/v2/collections/{channel}/{_id}/resources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Channel */
-        get: operations["get_channel_api_imls_v2_collections__channel____id__resources_get"];
-        put?: never;
-        post?: never;
+        post: operations["unsubscribe_api_imls_v2_channels__channel__unsubscribe_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -345,28 +229,14 @@ export interface components {
         AlreadySavedResponse: {
             detail: components["schemas"]["SavedItem"];
         };
-        /** BrowseResponse */
-        BrowseResponse: {
-            collections: components["schemas"]["Collections"];
-            response: components["schemas"]["ResponseCodeExtended"];
-            userInfo: components["schemas"]["UserInfo"];
-            clientInfo: components["schemas"]["ClientInfo"];
-        };
         /** CardRef */
         CardRef: {
             /** Id */
             id: number;
         };
-        /** Channel */
-        Channel: {
-            /** Name */
-            name: string;
-            /** Description */
-            description: string;
-        };
         /** ChannelResourcesResponse */
         ChannelResourcesResponse: {
-            resources: components["schemas"]["CollectionDetails"];
+            resources: components["schemas"]["ResourceList"];
             response: components["schemas"]["ResponseCode"];
             userInfo: components["schemas"]["UserInfo"];
             clientInfo: components["schemas"]["ClientInfo"];
@@ -389,8 +259,8 @@ export interface components {
              * @default []
              */
             subjects: string[];
-            /** Numcollections */
-            numCollections: number;
+            /** Numresources */
+            numResources: number;
             /**
              * Lastmodified
              * Format: date-time
@@ -402,49 +272,12 @@ export interface components {
              */
             subscribed: boolean;
         };
-        /** ChannelSummaryResponse */
-        ChannelSummaryResponse: {
-            collection: components["schemas"]["ResourceSummaryData"];
-            response: components["schemas"]["ResponseCode"];
-            userInfo: components["schemas"]["UserInfo"];
-            clientInfo: components["schemas"]["ClientInfo"];
-        };
         /** ClientInfo */
         ClientInfo: {
             /** Name */
             name: string;
             /** Slug */
             slug: string;
-        };
-        /** CollectionDetails */
-        CollectionDetails: {
-            /** Items */
-            items: components["schemas"]["ResourceDetailData"][];
-            /** Filters */
-            filters: components["schemas"]["Filter"][];
-            /** Sortby */
-            sortBy: string;
-            /** Sortbyoptions */
-            sortByOptions: components["schemas"]["SortOption"][];
-            pagination: components["schemas"]["PaginationOptions"];
-            /**
-             * Notonnode
-             * @description Saved cards that are no longer on this node. Their items are still in the CMS. Only the list of saved cards counts them.
-             * @default 0
-             */
-            notOnNode: number;
-        };
-        /** Collections */
-        Collections: {
-            /** Items */
-            items: components["schemas"]["ResourceSummaryData"][];
-            /** Filters */
-            filters: components["schemas"]["Filter"][];
-            /** Sortby */
-            sortBy: string;
-            /** Sortbyoptions */
-            sortByOptions: components["schemas"]["SortOption"][];
-            pagination: components["schemas"]["PaginationOptions"];
         };
         /** ErrorResponse */
         ErrorResponse: {
@@ -453,12 +286,15 @@ export interface components {
         };
         /** ExploreSection */
         ExploreSection: {
-            /** Type */
-            type: string;
+            /**
+             * Type
+             * @constant
+             */
+            type: "channels";
             /** Name */
             name: string;
             /** Data */
-            data: (components["schemas"]["ChannelSummaryData"] | components["schemas"]["ResourceSummaryData"])[];
+            data: components["schemas"]["ChannelSummaryData"][];
         };
         /** ExploreSummary */
         ExploreSummary: {
@@ -565,8 +401,6 @@ export interface components {
             license_bucket_title: string;
             /** Visits */
             visits: number;
-            /** Collections */
-            collections: string[];
             /**
              * Subjects
              * @default []
@@ -579,6 +413,24 @@ export interface components {
              * @description URL of the card's item in this library's CMS. Null when no librarian saved the card, or when the node database did not answer.
              */
             savedUrl?: string | null;
+        };
+        /** ResourceList */
+        ResourceList: {
+            /** Items */
+            items: components["schemas"]["ResourceDetailData"][];
+            /** Filters */
+            filters: components["schemas"]["Filter"][];
+            /** Sortby */
+            sortBy: string;
+            /** Sortbyoptions */
+            sortByOptions: components["schemas"]["SortOption"][];
+            pagination: components["schemas"]["PaginationOptions"];
+            /**
+             * Notonnode
+             * @description Saved cards that are no longer on this node. Their items are still in the CMS. Only the list of saved cards counts them.
+             * @default 0
+             */
+            notOnNode: number;
         };
         /** ResourcePageData */
         ResourcePageData: {
@@ -625,11 +477,6 @@ export interface components {
              * @default []
              */
             mediaFormats: string[];
-            /**
-             * Collections Titles
-             * @default []
-             */
-            collections_titles: string[];
             /** Createdate */
             createDate?: string | null;
             /** Updatedate */
@@ -695,61 +542,12 @@ export interface components {
             clientInfo: components["schemas"]["ClientInfo"];
             resource: components["schemas"]["ResourcePageData"];
         };
-        /** ResourceSummaryData */
-        ResourceSummaryData: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /** Abstract */
-            abstract: string;
-            /** Isshared */
-            isShared: boolean;
-            /** Educationlevels */
-            educationLevels: string[];
-            /** Micrositename */
-            micrositeName: string;
-            /** Micrositeslug */
-            micrositeSlug: string;
-            /** Channel */
-            channel: string;
-            /** Numalerts */
-            numAlerts: number;
-            /** Numresources */
-            numResources: number;
-            /** Numsubscribers */
-            numSubscribers: number;
-            /** Subscribed */
-            subscribed: boolean;
-            /** Thumbnail */
-            thumbnail: string;
-            /**
-             * Updatedon
-             * Format: date-time
-             */
-            updatedOn: string;
-        };
         /** ResponseCode */
         ResponseCode: {
             /** Code */
             code: number;
             /** Message */
             message: string;
-        };
-        /** ResponseCodeExtended */
-        ResponseCodeExtended: {
-            /** Code */
-            code: number;
-            /** Message */
-            message: string;
-            /** Tenant */
-            tenant: string;
-            /** Request Schema */
-            request_schema: string;
-            /** All Tenants */
-            all_tenants: boolean;
-            /** Shared Only */
-            shared_only: boolean;
         };
         /**
          * SaveResponse
@@ -788,6 +586,27 @@ export interface components {
             name: string;
             /** Slug */
             slug: string;
+        };
+        /** SubscribedChannel */
+        SubscribedChannel: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+        };
+        /**
+         * SubscribedChannels
+         * @description The newest subscription first.
+         */
+        SubscribedChannels: {
+            /** Items */
+            items: components["schemas"]["SubscribedChannel"][];
+            pagination: components["schemas"]["PaginationOptions"];
         };
         /**
          * SubscriptionState
@@ -832,122 +651,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    show_channels_channels_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": string;
-                };
-            };
-        };
-    };
-    show_channel_details_channel__channel_name__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                channel_name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    main_api_list_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Channel"][];
-                };
-            };
-        };
-    };
-    get_channel_synopsis_api_channel__name__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChannelSummaryResponse"];
-                };
-            };
-            /** @description No group with this name on INN */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "detail": "Channel ome.does-not-exist not found"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     create_post_api_publish_url_post: {
         parameters: {
             query?: never;
@@ -1080,38 +783,6 @@ export interface operations {
             };
         };
     };
-    browse_api_imls_v2_collections_browse__get: {
-        parameters: {
-            query?: {
-                sortby?: string;
-                per_page?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BrowseResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     explore_oer_exchange_api_imls_v2_explore_oer_exchange__get: {
         parameters: {
             query?: never;
@@ -1132,13 +803,11 @@ export interface operations {
             };
         };
     };
-    subscribed_api_imls_v2_collections_subscribed_get: {
+    subscribed_api_imls_v2_channels_subscribed_get: {
         parameters: {
             query?: {
                 page?: number;
                 per_page?: number;
-                "f.search"?: string;
-                tenant?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -1152,7 +821,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BrowseResponse"];
+                    "application/json": components["schemas"]["SubscribedChannels"];
                 };
             };
             /** @description Validation Error */
@@ -1164,15 +833,28 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description The node runs without a database (no DATABASE_URL) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "This node runs without a database"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
-    subscribe_api_imls_v2_collections__channel____id__subscribe_post: {
+    subscribe_api_imls_v2_channels__channel__subscribe_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 channel: string;
-                _id: number;
             };
             cookie?: never;
         };
@@ -1187,7 +869,7 @@ export interface operations {
                     "application/json": components["schemas"]["SubscriptionState"];
                 };
             };
-            /** @description No group with this name on INN */
+            /** @description No ome.* group with this name on INN */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1226,13 +908,12 @@ export interface operations {
             };
         };
     };
-    unsubscribe_api_imls_v2_collections__channel____id__unsubscribe_post: {
+    unsubscribe_api_imls_v2_channels__channel__unsubscribe_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 channel: string;
-                _id: number;
             };
             cookie?: never;
         };
@@ -1268,98 +949,6 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    channel_summary_api_imls_v2_collections__channel____id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                channel: string;
-                _id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChannelSummaryResponse"];
-                };
-            };
-            /** @description No group with this name on INN */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "detail": "Channel ome.does-not-exist not found"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_channel_api_imls_v2_collections__channel____id__resources_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                channel: string;
-                _id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChannelResourcesResponse"];
-                };
-            };
-            /** @description No group with this name on INN */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "detail": "Channel ome.does-not-exist not found"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1367,7 +956,6 @@ export interface operations {
     get_resources_api_imls_v2_resources__get: {
         parameters: {
             query?: {
-                tenant?: string | null;
                 "f.search"?: string;
                 channel?: string[];
                 subject?: string[];
@@ -1388,20 +976,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChannelResourcesResponse"];
-                };
-            };
-            /** @description No group with this name on INN */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "detail": "Channel ome.does-not-exist not found"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Validation Error */

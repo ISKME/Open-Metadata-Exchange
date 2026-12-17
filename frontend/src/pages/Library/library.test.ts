@@ -1,7 +1,7 @@
 import { oapen, openstax } from '@/entities/channel/model/fixtures';
 import { findLibrary, isNodeLibrary, libraryMeta, type Library } from './library';
 
-const oapenBooks = { ...oapen, slug: 'ome.oapen_more', name: 'Another OAPEN channel', numCollections: 4 };
+const oapenBooks = { ...oapen, slug: 'ome.oapen_more', name: 'Another OAPEN channel', numResources: 4 };
 const channels = [oapenBooks, openstax, oapen];
 
 describe('findLibrary', () => {
@@ -46,7 +46,7 @@ describe('findLibrary', () => {
 
 test('libraryMeta counts the channels and their resources', () => {
   expect(libraryMeta({ name: 'OAPEN', channels: [oapenBooks, oapen] })).toBe(
-    `2 channels · ${oapenBooks.numCollections + oapen.numCollections} resources`,
+    `2 channels · ${oapenBooks.numResources + oapen.numResources} resources`,
   );
 });
 

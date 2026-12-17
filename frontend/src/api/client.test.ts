@@ -2,7 +2,7 @@ import axios, { AxiosError, AxiosHeaders, CanceledError, type InternalAxiosReque
 import { ApiError, createApiClient, imagesFromNode, setOldPagesApiUrl, toApiError } from './client';
 import { shouldRetry } from './queryClient';
 
-const config: InternalAxiosRequestConfig = { headers: new AxiosHeaders(), method: 'get', url: '/api/list' };
+const config: InternalAxiosRequestConfig = { headers: new AxiosHeaders(), method: 'get', url: '/api/example' };
 
 function answered(status: number, data: unknown = null): AxiosError {
   return new AxiosError('failed', AxiosError.ERR_BAD_RESPONSE, config, null, {
@@ -19,7 +19,7 @@ describe('toApiError', () => {
     const error = toApiError(answered(422, { detail: 'tenant' }));
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ kind: 'http', status: 422, body: { detail: 'tenant' } });
-    expect(error.message).toBe('GET /api/list: the server answered 422');
+    expect(error.message).toBe('GET /api/example: the server answered 422');
   });
 
   test('an answer that is not JSON is a bad response', () => {
@@ -69,31 +69,31 @@ describe('createApiClient', () => {
   }
 
   test('rejects an HTML page answered with 200, such as the page of a CMS', async () => {
-    await expect(answering('text/html', '<html></html>').get('/api/list')).rejects.toMatchObject({
+    await expect(answering('text/html', '<html></html>').get('/api/example')).rejects.toMatchObject({
       kind: 'bad-response',
     });
   });
 
   test('rejects broken JSON instead of handing over the raw text', async () => {
-    await expect(answering('application/json', '{"a":').get('/api/list')).rejects.toMatchObject({
+    await expect(answering('application/json', '{"a":').get('/api/example')).rejects.toMatchObject({
       kind: 'bad-response',
     });
   });
 
   test('passes JSON on', async () => {
-    const { data } = await answering('application/json', '{"a":1}').get('/api/list');
+    const { data } = await answering('application/json', '{"a":1}').get('/api/example');
     expect(data).toEqual({ a: 1 });
   });
 
   test('puts the node in front of an image path, also for a node on another origin', async () => {
     const client = answering('application/json', '{"logo":"/api/imls/demo/odisee.svg"}', 'https://node.example/ome');
-    const { data } = await client.get('/api/list');
+    const { data } = await client.get('/api/example');
     expect(data).toEqual({ logo: 'https://node.example/ome/api/imls/demo/odisee.svg' });
   });
 
   test('puts the node in front of an image path for the app served by the node under /imls', async () => {
     const client = answering('application/json', '{"logo":"/api/imls/demo/odisee.svg"}', '/imls');
-    const { data } = await client.get('/api/list');
+    const { data } = await client.get('/api/example');
     expect(data).toEqual({ logo: `${window.location.origin}/imls/api/imls/demo/odisee.svg` });
   });
 });
@@ -166,7 +166,7 @@ describe('setOldPagesApiUrl', () => {
       headers: {},
       config,
     }));
-    const { data } = await axios.get('/api/list', { adapter });
+    const { data } = await axios.get('/api/example', { adapter });
     expect(data).toEqual({ logo: 'https://second.example/api/a.svg' });
     setOldPagesApiUrl('/');
   });
@@ -180,7 +180,7 @@ describe('setOldPagesApiUrl', () => {
       headers: {},
       config,
     }));
-    const { data } = await axios.get('/api/list', { adapter });
+    const { data } = await axios.get('/api/example', { adapter });
     expect(data).toEqual({ logo: 'https://host.example/ome/api/a.svg' });
     setOldPagesApiUrl('/');
   });

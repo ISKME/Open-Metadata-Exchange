@@ -47,15 +47,6 @@ async def unsubscribe(conn: AsyncConnection, channel: str) -> bool:
     return cursor.rowcount > 0
 
 
-async def find(conn: AsyncConnection, channel: str) -> Subscription | None:
-    """The subscription to a channel, or None."""
-    async with conn.cursor(row_factory=class_row(Subscription)) as cursor:
-        await cursor.execute(
-            "SELECT channel, since FROM subscriptions WHERE channel = %s", [channel]
-        )
-        return await cursor.fetchone()
-
-
 async def all_subscriptions(conn: AsyncConnection) -> list[Subscription]:
     """Every subscription, the newest first."""
     async with conn.cursor(row_factory=class_row(Subscription)) as cursor:

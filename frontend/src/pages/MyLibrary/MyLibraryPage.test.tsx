@@ -249,7 +249,7 @@ describe('MyLibraryPage', () => {
       10,
     );
     const shared = within(screen.getByRole('region', { name: 'Shared by Odisee' }));
-    expect(shared.getByText(`${resourceCount(openstax.numCollections)} shared in OpenStax`)).toBeTruthy();
+    expect(shared.getByText(`${resourceCount(openstax.numResources)} shared in OpenStax`)).toBeTruthy();
     expect(shared.getByRole('heading', { level: 3, name: 'Biology 2e' })).toBeTruthy();
     expect(shared.queryByRole('button', { name: /^Save/ })).toBeNull();
     expect(shared.getByRole('link', { name: 'See every resource in OpenStax' }).getAttribute('href')).toBe(

@@ -18,7 +18,7 @@ vi.mock('@/api', async (importOriginal) => ({
 
 const clientInfo = { name: 'Odisee', slug: 'ome.odisee' };
 const explore = (subscribed: boolean) => ({
-  data: { clientInfo, sections: [{ type: 'Microsites', data: [{ ...openstax, subscribed }, oapen] }] },
+  data: { clientInfo, sections: [{ type: 'channels', data: [{ ...openstax, subscribed }, oapen] }] },
 });
 
 function withCache() {
@@ -46,7 +46,7 @@ test('subscribing posts to the channel and marks it subscribed everywhere', asyn
   act(() => result.current.subscribe.setSubscribed(true));
 
   await waitFor(() => expect(result.current.subscribe.state).toEqual({ kind: 'done', subscribed: true }));
-  expect(post).toHaveBeenCalledWith('/api/imls/v2/collections/ome.openstax/0/subscribe');
+  expect(post).toHaveBeenCalledWith('/api/imls/v2/channels/ome.openstax/subscribe');
   expect(result.current.channels.data?.map(({ slug, subscribed }) => [slug, subscribed])).toEqual([
     [openstax.slug, true],
     [oapen.slug, false],
@@ -64,16 +64,14 @@ test('a failed unsubscribe says what failed and keeps the channel subscribed', a
   await waitFor(() =>
     expect(result.current.subscribe.state).toEqual({ kind: 'failed', message: 'Unsubscribing failed. Try again.' }),
   );
-  expect(post).toHaveBeenCalledWith('/api/imls/v2/collections/ome.openstax/0/unsubscribe');
+  expect(post).toHaveBeenCalledWith('/api/imls/v2/channels/ome.openstax/unsubscribe');
 });
 
 test('the subscriptions are read page after page', async () => {
   const page = (slug: string, numPages: number) => ({
     data: {
-      collections: {
-        items: [{ micrositeSlug: slug, name: slug, updatedOn: '2026-12-09T21:00:00Z' }],
-        pagination: { numPages },
-      },
+      items: [{ slug, name: slug, since: '2026-12-09T21:00:00Z' }],
+      pagination: { numPages },
     },
   });
   get.mockResolvedValueOnce(page('ome.a', 2)).mockResolvedValueOnce(page('ome.b', 2));
@@ -82,13 +80,11 @@ test('the subscriptions are read page after page', async () => {
   expect(get).toHaveBeenCalledTimes(2);
 });
 
-const SUBSCRIBED_URL = '/api/imls/v2/collections/subscribed';
+const SUBSCRIBED_URL = '/api/imls/v2/channels/subscribed';
 const listOf = (...slugs: string[]) => ({
   data: {
-    collections: {
-      items: slugs.map((slug) => ({ micrositeSlug: slug, name: slug, updatedOn: '2026-12-09T21:00:00Z' })),
-      pagination: { numPages: 1 },
-    },
+    items: slugs.map((slug) => ({ slug, name: slug, since: '2026-12-09T21:00:00Z' })),
+    pagination: { numPages: 1 },
   },
 });
 const noResources = {
@@ -155,17 +151,49 @@ test('the button is done as soon as the node answers, without waiting for Explor
   expect(result.current.channels.data?.[0]?.subscribed).toBe(true);
 });
 
+const channelGone = new ApiError('gone', {
+  kind: 'http',
+  status: 404,
+  body: { detail: `Channel ${openstax.slug} not found` },
+});
+
 test('a channel that is gone when subscribing loads the channels again', async () => {
   get.mockResolvedValue(explore(false));
-  post.mockRejectedValue(new ApiError('gone', { kind: 'http', status: 404, body: null }));
+  post.mockRejectedValue(channelGone);
   const { result } = renderHook(useSubscribeAndChannels, { wrapper: withCache() });
   await waitFor(() => expect(result.current.channels.data).toBeDefined());
   const reads = get.mock.calls.length;
 
   act(() => result.current.subscribe.setSubscribed(true));
 
-  await waitFor(() => expect(result.current.subscribe.state.kind).toBe('failed'));
+  await waitFor(() =>
+    expect(result.current.subscribe.state).toEqual({
+      kind: 'failed',
+      message: 'This channel is no longer on this node.',
+    }),
+  );
   await waitFor(() => expect(get.mock.calls.length).toBe(reads + 1));
+});
+
+test.each([
+  [
+    'another 404 on subscribe',
+    true,
+    new ApiError('moved', { kind: 'http', status: 404, body: { detail: 'Not Found' } }),
+  ],
+  ['the channel_not_found answer on unsubscribe', false, channelGone],
+])('%s does not load the channels again', async (_name, subscribe, error) => {
+  get.mockResolvedValue(explore(!subscribe));
+  post.mockRejectedValue(error);
+  const { result } = renderHook(useSubscribeAndChannels, { wrapper: withCache() });
+  await waitFor(() => expect(result.current.channels.data).toBeDefined());
+  const reads = get.mock.calls.length;
+
+  act(() => result.current.subscribe.setSubscribed(subscribe));
+
+  const general = subscribe ? 'Subscribing failed. Try again.' : 'Unsubscribing failed. Try again.';
+  await waitFor(() => expect(result.current.subscribe.state).toEqual({ kind: 'failed', message: general }));
+  expect(get.mock.calls.length).toBe(reads);
 });
 
 test('a node without a database is asked once, not again and again', async () => {

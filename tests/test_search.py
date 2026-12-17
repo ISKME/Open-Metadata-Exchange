@@ -7,10 +7,10 @@ from types import TracebackType
 import pytest
 from fastapi.testclient import TestClient
 
-from server import main, ome_node, utils
+from server import ome_node, utils
 from server.main import app
 from server.plugins.ome_plugin import EducationResource
-from server.schemas import Attachment, ChannelSummary, Post, SearchParams
+from server.schemas import Attachment, ChannelSummary, Post
 
 client = TestClient(app)
 SEARCH = "/api/imls/v2/resources/"
@@ -56,6 +56,11 @@ def a_post(channel: str, number: int, card: tuple[str, str, int]) -> Post:
     )
 
 
+def channel_cards(slug: str, num: int) -> list[Post]:
+    posts = [a_post(slug, i + 1, card) for i, card in enumerate(CARDS[slug])]
+    return sorted(posts, key=lambda post: post.date, reverse=True)[:num]
+
+
 @pytest.fixture(autouse=True)
 def three_channels(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     _slug, _description, plugin = next(iter(utils.get_channels()))
@@ -67,8 +72,7 @@ def three_channels(monkeypatch: pytest.MonkeyPatch) -> list[int]:
 
     def last_posts(slug: str, num: int = 3) -> list[Post]:
         reads.append(num)
-        posts = [a_post(slug, i + 1, card) for i, card in enumerate(CARDS[slug])]
-        return sorted(posts, key=lambda post: post.date, reverse=True)[:num]
+        return channel_cards(slug, num)
 
     def summary(slug: str) -> ChannelSummary:
         total = len(CARDS[slug])
@@ -221,18 +225,10 @@ def test_a_query_of_only_spaces_is_no_query() -> None:
     assert search({"f.search": "   "}) == search({})
 
 
-def test_tenant_gives_the_cards_of_that_channel(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    asked: list[str] = []
-
-    def channel_resources(slug: str) -> object:
-        asked.append(slug)
-        return utils.search_resources(SearchParams())
-
-    monkeypatch.setattr(main, "get_channel_resources", channel_resources)
-    search({"tenant": "ome.openstax", "f.search": "python"})
-    assert asked == ["ome.openstax"]
+@pytest.mark.parametrize("param", ["tenant", "query", "channels"])
+def test_an_unknown_parameter_is_refused(param: str) -> None:
+    response = client.get(SEARCH, params={param: "ome.openstax"})
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 
 
 def test_without_a_query_the_channel_counts_hold_every_card_that_was_read() -> None:
@@ -251,6 +247,7 @@ def test_without_a_query_the_channel_counts_hold_every_card_that_was_read() -> N
 def test_every_search_reads_every_card_of_every_channel(
     three_channels: list[int], params: dict[str, str]
 ) -> None:
+    three_channels.clear()  # CI repeats the body with the same fixture
     search(params)
     assert three_channels == [sys.maxsize] * len(CARDS)
 
@@ -354,10 +351,10 @@ def test_each_card_carries_its_subjects() -> None:
 
 
 def with_extra_card(monkeypatch: pytest.MonkeyPatch, extra: Post) -> None:
-    last_posts = utils.get_last_n_posts
-
+    # Not a wrapper of the current get_last_n_posts: CI repeats the body with the
+    # same monkeypatch, so a wrapper would wrap itself and add the card twice.
     def with_extra(slug: str, num: int = 3) -> list[Post]:
-        posts = list(last_posts(slug, num))
+        posts = channel_cards(slug, num)
         return [extra, *posts] if slug == "ome.empty" else posts
 
     monkeypatch.setattr(utils, "get_last_n_posts", with_extra)

@@ -2,7 +2,7 @@ import pytest
 
 from server import utils
 from server.plugins.ome_plugin import OMEPlugin
-from server.schemas import ClientInfo, UserInfo
+from server.schemas import ClientInfo, SearchParams, UserInfo
 
 
 def test_a_plugin_without_channels_has_no_own_channel() -> None:
@@ -40,13 +40,12 @@ def test_explore_works_on_a_node_whose_plugin_has_no_channels(
 
 
 @pytest.mark.thread_unsafe(reason="replaces the site plugin and INN for every thread")
-def test_browse_names_the_own_channel_as_tenant(
+def test_a_resource_list_names_the_library_of_this_node(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     slug, _description, plugin = next(iter(utils.get_channels()))
     monkeypatch.setattr(utils, "site_plugin", plugin)
     monkeypatch.setattr(utils, "channels_on_inn", lambda: iter([]))
-    answer = utils.browse_results()
-    assert answer.response.tenant == answer.response.request_schema == slug
+    answer = utils.search_resources(SearchParams())
     assert answer.clientInfo == ClientInfo(name=plugin.site_name, slug=slug)
     assert answer.userInfo.name == ""
