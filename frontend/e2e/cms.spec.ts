@@ -2,6 +2,8 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 const OME_PAGE = '/library/ome';
+const LOADER_BUDGET_BYTES = 10_000;
+const FAILURE_TEXT = 'OME could not load. Reload the page.';
 
 function ome(page: Page) {
   return page.getByRole('region', { name: 'OME', exact: true });
@@ -105,7 +107,11 @@ test.describe(() => {
 test.describe(() => {
   test.use({ playRecordedApi: false });
 
-  test('a container without its page path says why OME did not start', async ({ page }) => {
+  test('a container without its page path says OME could not load and logs why', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
     await page.route('**/api/**', () => {});
     await page.goto(OME_PAGE);
     await expect(ome(page)).toBeVisible();
@@ -115,14 +121,32 @@ test.describe(() => {
       container.id = 'broken';
       document.body.append(container);
     });
-    await expect(page.locator('#broken')).toHaveText(
-      'OME could not start: the container needs data-base-path, the path of its page',
-    );
+    await expect(page.locator('#broken')).toHaveText(FAILURE_TEXT);
+    expect(errors.join('\n')).toContain('the container needs data-base-path, the path of its page');
+  });
+
+  test('a page without a container of OME loads only the small loader of OME', async ({ page }) => {
+    const scripts: Promise<{ path: string; bytes: number }>[] = [];
+    page.on('response', (response) => {
+      if (response.request().resourceType() !== 'script') return;
+      const path = new URL(response.url()).pathname;
+      scripts.push(response.body().then((body) => ({ path, bytes: body.length })));
+    });
+    await page.addInitScript(() => {
+      const takeOmeOut = () => document.getElementById('ome')?.removeAttribute('data-ome');
+      new MutationObserver(takeOmeOut).observe(document, { childList: true, subtree: true });
+    });
+    await page.goto(OME_PAGE, { waitUntil: 'networkidle' });
+    await expect(page.locator('#ome')).toContainText('Loading OME');
+    const loaded = await Promise.all(scripts);
+    expect(loaded.map(({ path }) => path)).toContain('/static/ome.js');
+    expect(loaded.filter(({ path }) => !/^\/static\/(ome|assets\/preload-helper-[\w-]+)\.js$/.test(path))).toEqual([]);
+    expect(loaded.reduce((total, { bytes }) => total + bytes, 0)).toBeLessThan(LOADER_BUDGET_BYTES);
   });
 
   test('a part of OME that does not load is shown in the page', async ({ page }) => {
     await page.route('**/static/assets/app-*.js', (route) => route.abort());
     await page.goto(OME_PAGE);
-    await expect(page.locator('#ome')).toContainText('OME could not start:');
+    await expect(page.locator('#ome')).toHaveText(FAILURE_TEXT);
   });
 });

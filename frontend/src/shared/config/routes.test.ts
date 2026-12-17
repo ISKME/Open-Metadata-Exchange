@@ -6,7 +6,6 @@ import {
   oldRoutes,
   newPathForOldRoute,
   oldRoutePaths,
-  resourcePathFromDetailUrl,
   searchPath,
   searchStateOf,
   channelSearchStateOf,
@@ -58,30 +57,6 @@ describe('newPathForOldRoute', () => {
       expect(newPathForOldRoute(path)).toBeNull();
     },
   );
-});
-
-describe('resourcePathFromDetailUrl', () => {
-  test('turns the detailURL of the API into the page of the resource', () => {
-    expect(resourcePathFromDetailUrl('http://node/api/imls/v2/resources/ome.openstax/materials/1')).toBe(
-      '/channels/ome.openstax/resources/1',
-    );
-    expect(resourcePathFromDetailUrl('/api/imls/v2/resources/ome.odisee/materials/12/')).toBe(
-      '/channels/ome.odisee/resources/12',
-    );
-  });
-
-  test('ignores a query or a hash', () => {
-    expect(resourcePathFromDetailUrl('/api/imls/v2/resources/ome.odisee/materials/12?x=1')).toBe(
-      '/channels/ome.odisee/resources/12',
-    );
-  });
-
-  test('no detailURL or another shape gives null', () => {
-    expect(resourcePathFromDetailUrl(null)).toBeNull();
-    expect(resourcePathFromDetailUrl(undefined)).toBeNull();
-    expect(resourcePathFromDetailUrl('/api/imls/v2/resources/ome.odisee/1')).toBeNull();
-    expect(resourcePathFromDetailUrl('')).toBeNull();
-  });
 });
 
 describe('oldRoutePaths', () => {

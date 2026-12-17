@@ -78,17 +78,17 @@ test('stops OME when its element goes, also when another stop throws', async () 
   expect(stops[1]).toHaveBeenCalledOnce();
 });
 
-test('a failed start shows its reason in the element', async () => {
+test('a failed start shows a plain text in the element and logs its reason', async () => {
+  const failure = new Error('mountOme: apiUrl must start with / or be a full http(s) URL, got "node"');
   mountOme.mockImplementation(() => {
-    throw new Error('mountOme: apiUrl must start with / or be a full http(s) URL, got "node"');
+    throw failure;
   });
-  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const logError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const element = container();
   document.body.append(element);
   await watch();
   finishImport();
   await settle();
-  expect(element.textContent).toBe(
-    'OME could not start: mountOme: apiUrl must start with / or be a full http(s) URL, got "node"',
-  );
+  expect(element.textContent).toBe('OME could not load. Reload the page.');
+  expect(logError).toHaveBeenCalledWith(failure);
 });

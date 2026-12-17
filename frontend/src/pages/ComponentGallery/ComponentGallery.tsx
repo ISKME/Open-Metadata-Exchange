@@ -9,15 +9,14 @@ import { tokens } from '@/shared/theme';
 import {
   AppLink,
   Button,
-  Card,
   EmptyState,
   ErrorState,
   FilterPanel,
-  LoadingState,
   PageHeader,
   SearchField,
   SelectField,
   TabLinks,
+  panelSx,
 } from '@/shared/ui';
 
 const swatches = Object.entries(tokens.color);
@@ -82,9 +81,9 @@ function MotionSection() {
           Filters on a phone and the main menu below a tablet: slide open (make the window narrow)
         </Typography>
         <FilterPanel activeCount={1}>
-          <Card sx={{ padding: 4 }}>
+          <Box sx={panelSx}>
             <Typography variant="body2">The filters of the page.</Typography>
-          </Card>
+          </Box>
         </FilterPanel>
       </Stack>
     </Section>
@@ -117,7 +116,7 @@ export function ComponentGallery() {
           }}
         >
           {swatches.map(([name, value]) => (
-            <Card key={name} component="li" sx={{ padding: 3 }}>
+            <Box key={name} component="li" sx={{ ...panelSx, padding: 3 }}>
               <Box
                 sx={{
                   blockSize: SWATCH_HEIGHT,
@@ -130,7 +129,7 @@ export function ComponentGallery() {
               <Typography variant="body2" sx={{ marginBlockStart: 2 }}>
                 {name}
               </Typography>
-            </Card>
+            </Box>
           ))}
         </Box>
       </Section>
@@ -172,19 +171,16 @@ export function ComponentGallery() {
 
       <Section title="States">
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={4}>
-          <Card sx={{ flex: 1 }}>
-            <LoadingState />
-          </Card>
-          <Card sx={{ flex: 1 }}>
+          <Box sx={{ flex: 1 }}>
             <EmptyState
               title="No resources yet"
               message="This channel has no resources."
               action={<Button variant="secondary">Explore channels</Button>}
             />
-          </Card>
-          <Card sx={{ flex: 1 }}>
+          </Box>
+          <Box sx={{ flex: 1 }}>
             <ErrorState message="The node could not be reached." onRetry={() => setLastSearch('')} />
-          </Card>
+          </Box>
         </Stack>
       </Section>
     </Stack>

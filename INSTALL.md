@@ -117,8 +117,9 @@ script, the page only needs an element and a script tag:
 <script type="module" src="https://node.example.org/imls/ome.js"></script>
 ```
 
-- OME replaces the text in the element when it starts, or shows why it could not start. The
-  text only stays when `ome.js` itself did not load.
+- OME replaces the text in the element when it starts, or says that it could not load. The
+  reason is then in the console of the browser. The text only stays when `ome.js` itself did
+  not load.
 - `data-base-path` is the path of that page. Every path under it must show the same page,
   so links and deep links into OME work (a rewrite rule, or a route like `/ome/**`).
 - Add a link to that page in the menu of the CMS, as for any other page. OME does not change

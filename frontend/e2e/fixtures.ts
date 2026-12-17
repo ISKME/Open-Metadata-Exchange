@@ -7,12 +7,12 @@ import path from 'node:path';
 const RECORD = Boolean(process.env.E2E_API_URL);
 
 export function desktopRecording(name: string): string {
-  return path.join(__dirname, 'har', 'desktop', `${name}.har`);
+  return path.join(import.meta.dirname, 'har', 'desktop', `${name}.har`);
 }
 
 function harFile(testInfo: TestInfo): string {
   const name = testInfo.titlePath.slice(1).join(' ').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  return path.join(__dirname, 'har', testInfo.project.name, `${name}.har`);
+  return path.join(import.meta.dirname, 'har', testInfo.project.name, `${name}.har`);
 }
 
 function isLocal(url: URL): boolean {

@@ -16,10 +16,10 @@ export const color = {
   borderStrong: '#6b7280',
   danger: '#b42318',
   dangerTint: '#fdecea',
-  infoTint: '#e8effd',
 } as const;
 
-// Background and text of the channel tiles. The channel pages will pick one per channel.
+// Background and text of the channel tiles. tileOf picks one by the slug of a channel, so adding,
+// removing or reordering an entry changes the colour of existing channels.
 export const tile = [
   { bg: '#e8f3ec', fg: '#175236' },
   { bg: '#e8effd', fg: '#1e3a8a' },
@@ -29,8 +29,7 @@ export const tile = [
   { bg: '#e3f5f3', fg: '#115e59' },
 ] as const;
 
-// The system font of the device: no font files from other sites (proposal, "Styling and UI").
-// Figma uses Inter as a stand-in.
+// The system font of the device, so the app loads no font files from another site.
 export const fontFamily = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 export const rootFontSize = 16;
@@ -44,7 +43,7 @@ export interface TypeStyle {
   compactSize?: number;
 }
 
-// Sizes in px as in Figma, the theme turns them into rem.
+// Sizes in px, the theme turns them into rem.
 export const type = {
   pageTitle: { size: 28, compactSize: 24, weight: 700, lineHeight: 1.25, letterSpacing: -0.2 },
   sectionTitle: { size: 20, compactSize: 18, weight: 600, lineHeight: 1.3, letterSpacing: 0 },
@@ -74,7 +73,7 @@ export const contentMaxWidth = 1200;
 // The smallest touch target (WCAG 2.5.8 asks for 24, we use 44).
 export const targetSize = 44;
 
-export const iconSize = { md: 24, lg: 32 } as const;
+export const iconSize = { lg: 32 } as const;
 
 export const pillHeight = { tag: 28, filter: 32 } as const;
 
@@ -83,8 +82,6 @@ export const brandEdgeAlpha = 0.35;
 export const tileSize = { sm: 40, lg: 64 } as const;
 
 export const filterWidth = 320;
-
-export const textMeasure = 640;
 
 export const motion = {
   fast: 120,

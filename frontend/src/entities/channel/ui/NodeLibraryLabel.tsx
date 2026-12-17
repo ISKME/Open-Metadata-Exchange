@@ -1,7 +1,6 @@
 import HomeOutlined from '@mui/icons-material/HomeOutlined';
-import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { visuallyHidden } from '@mui/utils';
+import { VisuallyHidden } from '@/shared/ui';
 
 export function NodeLibraryLabel() {
   return (
@@ -13,9 +12,7 @@ export function NodeLibraryLabel() {
     >
       <HomeOutlined aria-hidden fontSize="small" />
       Your library
-      <Box component="span" sx={visuallyHidden}>
-        , shared by the library of this node
-      </Box>
+      <VisuallyHidden>, shared by the library of this node</VisuallyHidden>
     </Typography>
   );
 }

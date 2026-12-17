@@ -14,12 +14,12 @@ import {
   ErrorState,
   FilterGroup,
   FilterPanel,
-  LoadingState,
   PageHeader,
   Pagination,
   SearchField,
   SelectField,
   TabLinks,
+  VisuallyHidden,
   withValue,
 } from '.';
 
@@ -39,6 +39,12 @@ describe('SearchField', () => {
   test('is a search landmark', () => {
     renderWithTheme(<SearchField label="Search resources" onSearch={vi.fn()} />);
     expect(screen.getByRole('search')).toBeTruthy();
+  });
+
+  test('names the field with a real label', () => {
+    renderWithTheme(<SearchField label="Search resources" onSearch={vi.fn()} />);
+    const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search resources' });
+    expect([...(input.labels ?? [])].map((label) => label.textContent)).toEqual(['Search resources']);
   });
 
   test('a new query replaces the text and keeps the focus in the field', () => {
@@ -83,11 +89,6 @@ describe('PageHeader', () => {
 });
 
 describe('States', () => {
-  test('loading is announced as a status', () => {
-    renderWithTheme(<LoadingState />);
-    expect(screen.getByRole('status').textContent).toContain('Loading');
-  });
-
   test('empty shows why and what to do', () => {
     renderWithTheme(<EmptyState title="No resources yet" action={<Button>Explore</Button>} />);
     expect(screen.getByText('No resources yet')).toBeTruthy();
@@ -358,5 +359,18 @@ describe('TabLinks', () => {
     if (!home) throw new Error('Expected a link to Home');
     await userEvent.click(home);
     expect(button().getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
+describe('VisuallyHidden', () => {
+  test('keeps its text and role for a screen reader', () => {
+    renderWithTheme(
+      <>
+        <VisuallyHidden component="h2">Saved resources</VisuallyHidden>
+        <VisuallyHidden role="status">Subscribed</VisuallyHidden>
+      </>,
+    );
+    expect(screen.getByRole('heading', { level: 2, name: 'Saved resources' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Subscribed');
   });
 });

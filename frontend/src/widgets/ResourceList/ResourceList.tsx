@@ -2,11 +2,11 @@ import { ChannelLogo, displayName } from '@/entities/channel';
 import { ResourceRow, type Resource, type SearchResult } from '@/entities/resource';
 import { SaveButton } from '@/features/SaveResource';
 import type { FromSearch } from '@/shared/config/routes';
-import { RowList, type CardHeading } from '@/shared/ui';
+import { RowList, type RowHeading } from '@/shared/ui';
 
 export interface ResourceListProps {
   result: SearchResult;
-  titleAs?: CardHeading;
+  titleAs?: RowHeading;
   withChannel?: boolean;
   withSave?: boolean;
   linkState?: FromSearch;

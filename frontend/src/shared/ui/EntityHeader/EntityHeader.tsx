@@ -2,9 +2,9 @@ import Box from '@mui/material/Box';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { visuallyHidden } from '@mui/utils';
 import type { ReactNode } from 'react';
 import { panelSx } from '../panelSx';
+import { VisuallyHidden } from '../VisuallyHidden/VisuallyHidden';
 
 const SKELETON_HEIGHT = 128;
 
@@ -47,9 +47,7 @@ export function EntityHeader({ kind, title, meta, tile, action }: EntityHeaderPr
 export function EntityHeaderSkeleton({ kind }: { kind: string }) {
   return (
     <div>
-      <Typography variant="h1" sx={visuallyHidden}>
-        {kind}
-      </Typography>
+      <VisuallyHidden component="h1">{kind}</VisuallyHidden>
       <Skeleton variant="rounded" height={SKELETON_HEIGHT} aria-hidden />
     </div>
   );

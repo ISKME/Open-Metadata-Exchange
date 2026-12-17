@@ -1,6 +1,5 @@
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { visuallyHidden } from '@mui/utils';
 import { useEffect, useId } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { loadErrorMessage } from '@/api';
@@ -22,7 +21,7 @@ import {
   myLibraryPath,
   type LibrarySection,
 } from '@/shared/config/routes';
-import { AppLink, EmptyState, ErrorState, LoadingRows, PageHeader, TabLinks } from '@/shared/ui';
+import { AppLink, EmptyState, ErrorState, LoadingRows, PageHeader, TabLinks, VisuallyHidden } from '@/shared/ui';
 import { ResourceList } from '@/widgets/ResourceList';
 import { librarySectionOf, sectionLabel } from './librarySections';
 import { SavedSection } from './SavedSection';
@@ -141,9 +140,9 @@ function MyLibrarySection({ section }: { section: LibrarySection }) {
       />
       <TabLinks label="My Library" links={links} active={section} />
       <Stack component="section" aria-labelledby={panelId} spacing={4}>
-        <Typography variant="h2" id={panelId} sx={visuallyHidden}>
+        <VisuallyHidden component="h2" id={panelId}>
           {sectionLabel(section, library?.name)}
-        </Typography>
+        </VisuallyHidden>
         <SectionContent section={section} />
       </Stack>
     </Stack>

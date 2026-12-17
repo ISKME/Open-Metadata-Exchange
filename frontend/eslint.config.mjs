@@ -16,6 +16,10 @@ const NO_STYLE_PROP = {
   selector: "JSXAttribute[name.name='style']",
   message: 'Style with the sx prop and the theme, not with style.',
 };
+const NETWORK_GLOBALS = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'].map((name) => ({
+  name,
+  message: 'Use the query hooks of a feature, only src/api talks to the network.',
+}));
 const NO_COLOUR = {
   selector: 'Literal[value=/^#[0-9a-fA-F]{3,8}$|^rgba?\\(/]',
   message: 'Colours come from src/shared/theme/tokens.ts.',
@@ -58,7 +62,6 @@ export default defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          paths: [{ name: 'axios', message: 'Use the query hooks of a feature, axios lives in src/api.' }],
           patterns: [
             {
               group: ['app/*', 'shared/*', 'pages/*', 'widgets/*', 'features/*', 'entities/*'],
@@ -67,6 +70,7 @@ export default defineConfig([
           ],
         },
       ],
+      'no-restricted-globals': ['error', ...NETWORK_GLOBALS],
       'no-restricted-syntax': ['error', NO_STYLE_PROP, NO_COLOUR],
     },
   },
@@ -81,7 +85,7 @@ export default defineConfig([
   },
   {
     files: ['src/api/**'],
-    rules: { 'no-restricted-imports': 'off' },
+    rules: { 'no-restricted-globals': 'off' },
   },
   { ...prettier, files: NEW_CODE },
 
