@@ -16,10 +16,12 @@ export function subjectOptions(result: SearchResult | undefined): FilterOption[]
   return (result?.subjects ?? []).map(({ name, count }) => ({ value: name, label: capitalized(name), count }));
 }
 
+export type FilterChange = Partial<Pick<SearchState, 'channels' | 'subjects'>>;
+
 export interface ActiveFilterItem {
   key: string;
   label: string;
-  without: SearchState;
+  without: FilterChange;
 }
 
 export function activeFilterCount(search: SearchState): number {
@@ -31,16 +33,19 @@ export function activeFilters(search: SearchState, result: SearchResult | undefi
   const channels = search.channels.map((slug) => ({
     key: `channel:${slug}`,
     label: names.get(slug) ?? slug,
-    without: { ...search, page: 1, channels: search.channels.filter((other) => other !== slug) },
+    without: { channels: search.channels.filter((other) => other !== slug) },
   }));
   const subjects = search.subjects.map((subject) => ({
     key: `subject:${subject}`,
     label: capitalized(subject),
-    without: { ...search, page: 1, subjects: search.subjects.filter((other) => other !== subject) },
+    without: { subjects: search.subjects.filter((other) => other !== subject) },
   }));
   return [...channels, ...subjects];
 }
 
-export function withoutFilters(search: SearchState): SearchState {
-  return { ...search, channels: [], subjects: [], page: 1 };
+export function noResultsHint(filtered: boolean): string {
+  if (filtered) return 'Try other words, or search without the filters.';
+  return 'Try other words, or explore the channels.';
 }
+
+export const NO_FILTERS: FilterChange = { channels: [], subjects: [] };

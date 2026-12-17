@@ -21,6 +21,11 @@ export function librarySectionOf(segment: string): LibrarySection | null {
   return OLD_SECTIONS.get(segment) ?? null;
 }
 
+export function libraryDescription(libraryName: string | undefined): string {
+  const owner = libraryName ?? 'your library';
+  return `What ${owner} saved from OME, the channels it follows and what it shares.`;
+}
+
 export function sectionLabel(section: LibrarySection, libraryName: string | undefined): string {
   switch (section) {
     case 'saved':

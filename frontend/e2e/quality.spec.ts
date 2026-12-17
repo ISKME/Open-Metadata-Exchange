@@ -1,25 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import { desktopRecording, expect, expectNoHorizontalScroll, test } from './fixtures';
+import { answerApi, answerSave, EXPLORE_API, NO_RESOURCES, neverAnswerApi, playRecording, RESOURCES_API } from './support/api';
+import { expect, expectNoHorizontalScroll, test } from './support/fixtures';
 
 const WIDTHS = [320, 768, 1024];
-const EXPLORE_API = '**/api/imls/v2/explore-oer-exchange/';
-const RESOURCES_API = '**/api/imls/v2/resources/?*';
-const NO_RESOURCES = {
-  resources: {
-    items: [],
-    filters: [
-      { name: 'Channel', keyword: 'channel', items: [] },
-      { name: 'Subject', keyword: 'subject', items: [] },
-    ],
-    pagination: { count: 0, numPages: 1, page: 1, perPage: 30, perPageOptions: [30] },
-  },
-};
-
 async function sharedAnswering(page: Page, channelItems: unknown[]): Promise<void> {
-  await page.routeFromHAR(desktopRecording('my-library-opens-on-shared-which-lists-the-resources-of-the-channel-of-this-library'), {
-    url: '**/api/**',
-  });
+  await playRecording(page, 'my-library-opens-on-shared-which-lists-the-resources-of-the-channel-of-this-library');
   const filters = [
     { name: 'Channel', keyword: 'channel', items: channelItems },
     { name: 'Subject', keyword: 'subject', items: [] },
@@ -30,8 +16,8 @@ async function sharedAnswering(page: Page, channelItems: unknown[]): Promise<voi
 }
 
 async function searchThenSave(page: Page, answer: { status: number; json: unknown }): Promise<void> {
-  await page.routeFromHAR(desktopRecording('search-shows-the-results-for-the-query-of-the-url'), { url: RESOURCES_API });
-  await page.route('**/api/channel/*/save', (route) => route.fulfill(answer));
+  await playRecording(page, 'search-shows-the-results-for-the-query-of-the-url', RESOURCES_API);
+  await answerSave(page, { answer });
 }
 
 async function pressSave(page: Page): Promise<void> {
@@ -57,26 +43,26 @@ const REBUILT_PAGES: RebuiltPage[] = [
   {
     name: 'Home with resources and channels',
     path: '/',
-    prepare: (page) => page.routeFromHAR(desktopRecording('home-shows-the-newest-resources-and-the-channels'), { url: '**/api/**' }),
+    prepare: (page) => playRecording(page, 'home-shows-the-newest-resources-and-the-channels'),
     ready: (page) => page.getByRole('region', { name: 'Channels' }).getByRole('article').first(),
   },
   { name: 'Home while loading', path: '/', ready: (page) => page.getByText('Loading the newest resources…') },
   {
     name: 'Home when the node fails',
     path: '/',
-    prepare: (page) => page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} })),
+    prepare: (page) => answerApi(page, { status: 404, json: {} }),
     ready: (page) => page.getByRole('alert').filter({ hasText: 'The newest resources could not be loaded' }),
   },
   {
     name: 'Search with results',
     path: '/search?q=biology',
-    prepare: (page) => page.routeFromHAR(desktopRecording('search-shows-the-results-for-the-query-of-the-url'), { url: RESOURCES_API }),
+    prepare: (page) => playRecording(page, 'search-shows-the-results-for-the-query-of-the-url', RESOURCES_API),
     ready: (page) => page.getByRole('main').getByRole('article').first(),
   },
   {
     name: 'Search with the sort menu open, on the chosen option',
     path: '/search?q=biology&sort=oldest',
-    prepare: (page) => page.routeFromHAR(desktopRecording('search-shows-the-results-for-the-query-of-the-url'), { url: RESOURCES_API }),
+    prepare: (page) => playRecording(page, 'search-shows-the-results-for-the-query-of-the-url', RESOURCES_API),
     act: (page) => openMenu(page, 'Sort'),
     ready: (page) => page.getByRole('option', { name: 'Oldest first', selected: true }),
   },
@@ -115,27 +101,27 @@ const REBUILT_PAGES: RebuiltPage[] = [
   {
     name: 'Search without results',
     path: '/search?q=nothing',
-    prepare: (page) => page.route(RESOURCES_API, (route) => route.fulfill({ json: NO_RESOURCES })),
+    prepare: (page) => answerApi(page, { json: NO_RESOURCES }, RESOURCES_API),
     ready: (page) => page.getByText('No resources found'),
   },
   {
     name: 'Search when the node fails',
     path: '/search?q=biology',
-    prepare: (page) => page.route(RESOURCES_API, (route) => route.fulfill({ status: 404, json: {} })),
+    prepare: (page) => answerApi(page, { status: 404, json: {} }, RESOURCES_API),
     ready: (page) => page.getByRole('alert').filter({ hasText: 'The search could not be done' }),
   },
   {
     name: 'Explore with channels',
     path: '/explore',
     prepare: (page) =>
-      page.routeFromHAR(desktopRecording('explore-lists-every-channel-of-the-node-with-subscribe-on-all-but-its-own'), { url: EXPLORE_API }),
+      playRecording(page, 'explore-lists-every-channel-of-the-node-with-subscribe-on-all-but-its-own', EXPLORE_API),
     ready: (page) => page.getByRole('main').getByRole('listitem').getByRole('link').first(),
   },
   {
     name: 'Explore with the library menu open',
     path: '/explore',
     prepare: (page) =>
-      page.routeFromHAR(desktopRecording('explore-lists-every-channel-of-the-node-with-subscribe-on-all-but-its-own'), { url: EXPLORE_API }),
+      playRecording(page, 'explore-lists-every-channel-of-the-node-with-subscribe-on-all-but-its-own', EXPLORE_API),
     act: (page) => openMenu(page, 'Library'),
     ready: (page) => page.getByRole('option', { name: 'All libraries', selected: true }),
   },
@@ -143,20 +129,20 @@ const REBUILT_PAGES: RebuiltPage[] = [
   {
     name: 'Explore without channels',
     path: '/explore',
-    prepare: (page) => page.route(EXPLORE_API, (route) => route.fulfill({ json: { clientInfo: { name: 'Odisee', slug: 'ome.odisee' }, sections: [{ type: 'channels', name: 'By Channels', data: [] }] } })),
+    prepare: (page) => answerApi(page, { json: { clientInfo: { name: 'Odisee', slug: 'ome.odisee' }, sections: [{ type: 'channels', name: 'By Channels', data: [] }] } }, EXPLORE_API),
     ready: (page) => page.getByText('No channels yet'),
   },
   {
     name: 'Explore when the node fails',
     path: '/explore',
     // A 404, because the app retries a 5xx
-    prepare: (page) => page.route(EXPLORE_API, (route) => route.fulfill({ status: 404, json: {} })),
+    prepare: (page) => answerApi(page, { status: 404, json: {} }, EXPLORE_API),
     ready: (page) => page.getByRole('alert').filter({ hasText: 'The channels could not be loaded' }),
   },
   {
     name: 'Channel with resources',
     path: '/channels/ome.openstax',
-    prepare: (page) => page.routeFromHAR(desktopRecording('channel-lists-the-resources-of-the-channel'), { url: '**/api/**' }),
+    prepare: (page) => playRecording(page, 'channel-lists-the-resources-of-the-channel'),
     ready: (page) => page.getByRole('region', { name: 'Resources' }).getByRole('article').first(),
   },
   { name: 'Channel while loading', path: '/channels/ome.openstax', ready: (page) => page.getByText('Loading the resources…') },
@@ -164,61 +150,59 @@ const REBUILT_PAGES: RebuiltPage[] = [
     name: 'Channel that is not on the node',
     path: '/channels/ome.unknown',
     prepare: (page) =>
-      page.routeFromHAR(desktopRecording('channel-lists-the-resources-of-the-channel'), { url: EXPLORE_API }),
+      playRecording(page, 'channel-lists-the-resources-of-the-channel', EXPLORE_API),
     ready: (page) => page.getByText('This channel is not on this node'),
   },
   {
     name: 'Channel when the node fails',
     path: '/channels/ome.openstax',
-    prepare: (page) => page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} })),
+    prepare: (page) => answerApi(page, { status: 404, json: {} }),
     ready: (page) => page.getByRole('alert').filter({ hasText: 'The channel could not be loaded' }),
   },
   {
     name: 'Resource',
     path: '/channels/ome.openstax/resources/biology-2e-1',
-    prepare: (page) => page.routeFromHAR(desktopRecording('resource-shows-the-resource'), { url: '**/api/**' }),
+    prepare: (page) => playRecording(page, 'resource-shows-the-resource'),
     ready: (page) => page.getByRole('region', { name: 'About this resource' }),
   },
   { name: 'Resource while loading', path: '/channels/ome.openstax/resources/biology-2e-1', ready: (page) => page.locator('.MuiSkeleton-root') },
   {
     name: 'Resource that is not on the node',
     path: '/channels/ome.openstax/resources/99',
-    prepare: (page) => page.route('**/api/imls/v2/resources/**', (route) => route.fulfill({ status: 404, json: {} })),
+    prepare: (page) => answerApi(page, { status: 404, json: {} }, '**/api/imls/v2/resources/**'),
     ready: (page) => page.getByRole('heading', { level: 1, name: 'This resource is not on this node' }),
   },
   {
     name: 'Resource when the node fails',
     path: '/channels/ome.openstax/resources/biology-2e-1',
-    prepare: (page) => page.route('**/api/**', (route) => route.fulfill({ status: 403, json: {} })),
+    prepare: (page) => answerApi(page, { status: 403, json: {} }),
     ready: (page) => page.getByRole('heading', { level: 1, name: 'The resource could not be loaded' }),
   },
   {
     name: 'My Library, Saved',
     path: '/my-library/saved',
     prepare: (page) =>
-      page.routeFromHAR(desktopRecording('my-library-saved-without-saved-resources-leads-to-search'), {
-        url: '**/api/**',
-      }),
+      playRecording(page, 'my-library-saved-without-saved-resources-leads-to-search'),
     ready: (page) => page.getByText('Nothing saved yet'),
   },
   {
     name: 'My Library, Saved when the node fails',
     path: '/my-library/saved',
-    prepare: (page) => page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} })),
+    prepare: (page) => answerApi(page, { status: 404, json: {} }),
     ready: (page) => page.getByRole('alert').filter({ hasText: 'Your saved resources could not be loaded' }),
   },
   {
     name: 'My Library, Subscribed',
     path: '/my-library/subscribed',
     prepare: (page) =>
-      page.routeFromHAR(desktopRecording('my-library-an-old-sub-page-moves-to-its-section'), { url: '**/api/**' }),
+      playRecording(page, 'my-library-an-old-sub-page-moves-to-its-section'),
     ready: (page) => page.getByText('No subscriptions yet'),
   },
   {
     name: 'My Library, Subscribed to a channel',
     path: '/my-library/subscribed',
     prepare: async (page) => {
-      await page.routeFromHAR(desktopRecording('my-library-an-old-sub-page-moves-to-its-section'), { url: '**/api/**' });
+      await playRecording(page, 'my-library-an-old-sub-page-moves-to-its-section');
       await page.route('**/api/imls/v2/channels/subscribed**', (route) =>
         route.fulfill({
           json: {
@@ -233,22 +217,20 @@ const REBUILT_PAGES: RebuiltPage[] = [
   {
     name: 'My Library, Subscribed when the node fails',
     path: '/my-library/subscribed',
-    prepare: (page) => page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} })),
+    prepare: (page) => answerApi(page, { status: 404, json: {} }),
     ready: (page) => page.getByRole('alert').filter({ hasText: 'Your subscriptions could not be loaded' }),
   },
   {
     name: 'My Library, Shared',
     path: '/my-library/shared',
     prepare: (page) =>
-      page.routeFromHAR(desktopRecording('my-library-opens-on-shared-which-lists-the-resources-of-the-channel-of-this-library'), {
-        url: '**/api/**',
-      }),
+      playRecording(page, 'my-library-opens-on-shared-which-lists-the-resources-of-the-channel-of-this-library'),
     ready: (page) => page.getByRole('main').getByRole('article').first(),
   },
   {
     name: 'My Library, Shared when the node fails',
     path: '/my-library/shared',
-    prepare: (page) => page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} })),
+    prepare: (page) => answerApi(page, { status: 404, json: {} }),
     ready: (page) => page.getByRole('alert').filter({ hasText: 'What your library shares could not be loaded' }),
   },
   {
@@ -273,7 +255,7 @@ const REBUILT_PAGES: RebuiltPage[] = [
     name: 'Library page',
     path: '/libraries/OpenStax',
     prepare: (page) =>
-      page.routeFromHAR(desktopRecording('library-page-lists-the-channels-of-the-library'), { url: EXPLORE_API }),
+      playRecording(page, 'library-page-lists-the-channels-of-the-library', EXPLORE_API),
     ready: (page) => page.getByRole('region', { name: 'Channels of this library' }).getByRole('article').first(),
   },
   { name: 'Library page while loading', path: '/libraries/OpenStax', ready: (page) => page.locator('.MuiSkeleton-root') },
@@ -281,13 +263,13 @@ const REBUILT_PAGES: RebuiltPage[] = [
     name: 'Library page of an unknown library',
     path: '/libraries/Nobody',
     prepare: (page) =>
-      page.routeFromHAR(desktopRecording('library-page-lists-the-channels-of-the-library'), { url: EXPLORE_API }),
+      playRecording(page, 'library-page-lists-the-channels-of-the-library', EXPLORE_API),
     ready: (page) => page.getByRole('heading', { level: 1, name: 'This library is not on this node' }),
   },
   {
     name: 'Library page when the node fails',
     path: '/libraries/OpenStax',
-    prepare: (page) => page.route(EXPLORE_API, (route) => route.fulfill({ status: 404, json: {} })),
+    prepare: (page) => answerApi(page, { status: 404, json: {} }, EXPLORE_API),
     ready: (page) => page.getByRole('heading', { level: 1, name: 'The library could not be loaded' }),
   },
   {
@@ -329,7 +311,7 @@ async function expectListsHoldOnlyItems(page: Page): Promise<void> {
 test.use({ playRecordedApi: false });
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/**', () => {});
+  await neverAnswerApi(page);
 });
 
 for (const width of WIDTHS) {

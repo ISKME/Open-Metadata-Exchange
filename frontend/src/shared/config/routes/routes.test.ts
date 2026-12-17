@@ -8,11 +8,12 @@ import {
   oldRoutePaths,
   searchPath,
   searchStateOf,
+  channelSearchOf,
   channelSearchStateOf,
   libraryPath,
   myLibraryPath,
   type SearchState,
-} from './routes';
+} from '.';
 
 describe('newPathForOldRoute', () => {
   test.each([
@@ -151,24 +152,37 @@ describe('browseRedirectPath', () => {
 
 test('channelPath links to the channel page with the search inside it', () => {
   expect(channelPath('ome.openstax')).toBe('/channels/ome.openstax');
-  expect(channelPath('ome.openstax', { query: 'cells', subjects: ['Biology'], sort: 'title', page: 2 })).toBe(
+  expect(channelPath('ome.openstax', { query: 'cells', subject: 'Biology', sort: 'title', page: 2 })).toBe(
     '/channels/ome.openstax?q=cells&subject=Biology&sort=title&page=2',
   );
 });
 
 test('channelSearchStateOf keeps one subject, as the channel page can show only one', () => {
-  expect(channelSearchStateOf('?subject=Biology&subject=Algebra').subjects).toEqual(['Biology']);
+  expect(channelSearchStateOf('?subject=Biology&subject=Algebra').subject).toBe('Biology');
+  expect(channelSearchStateOf('').subject).toBeNull();
 });
 
-test('channelPath leaves out channels, also from a whole search state', () => {
-  const search: SearchState = { query: '', channels: ['ome.other'], subjects: [], sort: 'newest', page: 1 };
-  expect(channelPath('ome.openstax', search)).toBe('/channels/ome.openstax');
+test('channelPath and channelSearchStateOf turn a channel search into its URL and back', () => {
+  const state = { query: 'cells', subject: 'Biology', sort: 'title', page: 2 } as const;
+  expect(channelSearchStateOf(new URL(channelPath('ome.openstax', state), 'http://ome').search)).toEqual(state);
+  expect(channelPath('ome.openstax', { subject: null })).toBe('/channels/ome.openstax');
+});
+
+test('channelSearchOf is the search of one channel, with its subject when there is one', () => {
+  expect(channelSearchOf('ome.openstax', { query: 'cells', subject: 'Biology' })).toEqual({
+    query: 'cells',
+    channels: ['ome.openstax'],
+    subjects: ['Biology'],
+    sort: 'newest',
+    page: 1,
+  });
+  expect(channelSearchOf('ome.openstax').subjects).toEqual([]);
 });
 
 test('channelSearchStateOf reads a search without channels: the channel is in the path', () => {
   expect(channelSearchStateOf('?q=cells&channel=ome.other&subject=Biology&page=2')).toEqual({
     query: 'cells',
-    subjects: ['Biology'],
+    subject: 'Biology',
     sort: 'newest',
     page: 2,
   });

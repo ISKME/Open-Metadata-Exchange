@@ -1,111 +1,13 @@
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
-import { useEffect, useId } from 'react';
+import { useId } from 'react';
 import { Navigate, useParams } from 'react-router';
-import { loadErrorMessage } from '@/api';
-import {
-  displayName,
-  hasLibrary,
-  resourceCount,
-  useChannels,
-  useNodeLibrary,
-  type Channel,
-  type NodeLibrary,
-} from '@/entities/channel';
-import { useResources } from '@/entities/resource';
-import {
-  channelPath,
-  libraryPath,
-  LIBRARY_SECTIONS,
-  MY_LIBRARY_START,
-  myLibraryPath,
-  type LibrarySection,
-} from '@/shared/config/routes';
-import { AppLink, EmptyState, ErrorState, LoadingRows, PageHeader, TabLinks, VisuallyHidden } from '@/shared/ui';
-import { ResourceList } from '@/widgets/ResourceList';
-import { librarySectionOf, sectionLabel } from './librarySections';
+import { useNodeLibrary } from '@/entities/channel';
+import { LIBRARY_SECTIONS, MY_LIBRARY_START, myLibraryPath, type LibrarySection } from '@/shared/config/routes';
+import { AppLink, EmptyState, PageHeader, TabLinks, VisuallyHidden } from '@/shared/ui';
+import { libraryDescription, librarySectionOf, sectionLabel } from './librarySections';
 import { SavedSection } from './SavedSection';
+import { SharedSection } from './SharedSection';
 import { SubscribedSection } from './SubscribedSection';
-
-const SHARED_ROWS = 10;
-const LOADING_ROWS = 3;
-
-function SharedSection({ library }: { library: NodeLibrary }) {
-  const {
-    data: result,
-    isPending,
-    error,
-    refetch,
-  } = useResources({ query: '', channels: [library.channel], subjects: [], sort: 'newest', page: 1 }, SHARED_ROWS);
-  const { data: channels } = useChannels();
-
-  if (isPending) return <SharedLoading />;
-  if (!result) return <SharedError error={error} onRetry={() => void refetch()} />;
-  const searched = result.channels.find(({ slug }) => slug === library.channel);
-  if (!searched) return <MissingChannel library={library} />;
-  const channelName = displayName(searched);
-  const nodeChannel = channels?.find(({ slug }) => slug === library.channel);
-  if (result.resources.length === 0) {
-    return (
-      <EmptyState
-        title="Your library shares nothing yet"
-        message={`What ${library.name} publishes in ${channelName} shows here.`}
-        action={libraryPageLink(nodeChannel)}
-      />
-    );
-  }
-  const total = nodeChannel?.numResources;
-  return (
-    <Stack spacing={4}>
-      {total !== undefined && (
-        <Typography variant="body2" color="text.secondary">
-          {resourceCount(total)} shared in {channelName}
-        </Typography>
-      )}
-      <ResourceList result={result} titleAs="h3" withChannel={false} withSave={false} />
-      <AppLink to={channelPath(library.channel)}>See every resource in {channelName}</AppLink>
-      {libraryPageLink(nodeChannel)}
-    </Stack>
-  );
-}
-
-function libraryPageLink(channel: Channel | undefined) {
-  if (!channel || !hasLibrary(channel)) return undefined;
-  return <AppLink to={libraryPath(channel.library)}>See the library page of {channel.library}</AppLink>;
-}
-
-function MissingChannel({ library }: { library: NodeLibrary }) {
-  useEffect(() => {
-    console.error(`The channel of ${library.name}, ${library.channel}, is not on this node`);
-  }, [library]);
-  return (
-    <ErrorState
-      title="The channel of your library is not on this node"
-      message={`${library.name} shares in ${library.channel}, which this node does not have. Ask the administrator of the node to create it.`}
-    />
-  );
-}
-
-function SharedLoading() {
-  return <LoadingRows title="Loading what your library shares…" rows={LOADING_ROWS} lines={2} />;
-}
-
-function SharedError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  return (
-    <ErrorState
-      title="What your library shares could not be loaded"
-      message={loadErrorMessage(error)}
-      onRetry={onRetry}
-    />
-  );
-}
-
-function SharedSectionLoader() {
-  const { data: library, isPending, error, refetch } = useNodeLibrary();
-  if (isPending) return <SharedLoading />;
-  if (!library) return <SharedError error={error} onRetry={() => void refetch()} />;
-  return <SharedSection library={library} />;
-}
 
 function SectionContent({ section }: { section: LibrarySection }) {
   switch (section) {
@@ -114,7 +16,7 @@ function SectionContent({ section }: { section: LibrarySection }) {
     case 'subscribed':
       return <SubscribedSection />;
     case 'shared':
-      return <SharedSectionLoader />;
+      return <SharedSection />;
     default: {
       const unhandled: never = section;
       return unhandled;
@@ -130,14 +32,10 @@ function MyLibrarySection({ section }: { section: LibrarySection }) {
     label: sectionLabel(key, library?.name),
     to: myLibraryPath(key),
   }));
-  const owner = library?.name ?? 'your library';
 
   return (
     <Stack spacing={5}>
-      <PageHeader
-        title="My Library"
-        description={`What ${owner} saved from OME, the channels it follows and what it shares.`}
-      />
+      <PageHeader title="My Library" description={libraryDescription(library?.name)} />
       <TabLinks label="My Library" links={links} active={section} />
       <Stack component="section" aria-labelledby={panelId} spacing={4}>
         <VisuallyHidden component="h2" id={panelId}>

@@ -1,5 +1,5 @@
 export { useSubscribedResources, useSubscriptions } from './api/subscriptions';
-export { isNewSince } from './model/newSince';
+export { newResourcesSince } from './model/newSince';
 export { NO_DATABASE_MESSAGE } from './model/subscribeState';
 export {
   allResourcesPath,

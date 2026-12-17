@@ -1,7 +1,6 @@
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useEffect, useRef } from 'react';
-import { isNoDatabase, loadErrorMessage } from '@/api';
 import { ChannelLogo, ChannelRow, displayName, useChannels } from '@/entities/channel';
 import {
   NO_DATABASE_MESSAGE,
@@ -12,7 +11,8 @@ import {
   type SubscribedRow,
 } from '@/features/SubscribeChannel';
 import { routes } from '@/shared/config/routes';
-import { AppLink, EmptyState, ErrorState, ListRow, LoadingRows, RowList, visuallyHiddenSx } from '@/shared/ui';
+import { AppLink, EmptyState, ListRow, LoadingRows, QueryStates, RowList, StatusLine } from '@/shared/ui';
+import { subscribedQuery, type Subscribed } from './subscribedQuery';
 
 const LOADING_ROWS = 3;
 
@@ -20,7 +20,7 @@ const LOADING_ROWS = 3;
 // gives the new count, so it does not fall back to the start of the page and a screen reader
 // says what changed.
 function useFocusWhenFewer(count: number | undefined) {
-  const statusRef = useRef<HTMLElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const previousRef = useRef(count);
   useEffect(() => {
     if (count !== undefined && previousRef.current !== undefined && count < previousRef.current) {
@@ -62,43 +62,12 @@ export function SubscribedSection() {
     void channels.refetch();
   };
 
-  if (subscriptions.isPending || (channels.isPending && !channels.isError)) {
-    return <LoadingRows title="Loading your subscriptions…" rows={LOADING_ROWS} lines={1} />;
-  }
-  if (!subscriptions.data) {
-    if (isNoDatabase(subscriptions.error)) {
-      return <EmptyState title="Subscriptions are off on this node" message={NO_DATABASE_MESSAGE} />;
-    }
-    return (
-      <ErrorState
-        title="Your subscriptions could not be loaded"
-        message={loadErrorMessage(subscriptions.error)}
-        onRetry={retry}
-      />
-    );
-  }
-
-  const count = subscriptions.data.length;
-  return (
-    <Stack spacing={4}>
-      {(subscriptions.isError || channels.isError) && (
-        <ErrorState
-          title="The list could not be refreshed"
-          message={loadErrorMessage(subscriptions.error ?? channels.error)}
-          onRetry={retry}
-        />
-      )}
-      <Typography
-        ref={statusRef}
-        role="status"
-        tabIndex={-1}
-        variant="body2"
-        color="text.secondary"
-        sx={count === 0 ? visuallyHiddenSx : undefined}
-      >
-        {subscribedSummary(count)}
-      </Typography>
-      {count === 0 ? (
+  const subscribedList = ({ subscriptions: subscribed, channels: onNode }: Subscribed) => (
+    <>
+      <StatusLine ref={statusRef} visuallyHidden={subscribed.length === 0}>
+        {subscribedSummary(subscribed.length)}
+      </StatusLine>
+      {subscribed.length === 0 ? (
         <EmptyState
           title="No subscriptions yet"
           message="Subscribe to a channel to see its newest resources on your home page. Nothing goes into your library until you save it."
@@ -106,13 +75,27 @@ export function SubscribedSection() {
         />
       ) : (
         <RowList>
-          {subscribedRows(subscriptions.data, channels.data).map((row) => (
+          {subscribedRows(subscribed, onNode).map((row) => (
             <li key={row.kind === 'listed' ? row.channel.slug : row.subscription.slug}>
               <SubscriptionRow row={row} />
             </li>
           ))}
         </RowList>
       )}
+    </>
+  );
+
+  return (
+    <Stack spacing={4}>
+      <QueryStates
+        query={subscribedQuery(subscriptions, channels)}
+        onRetry={retry}
+        loading={<LoadingRows title="Loading your subscriptions…" rows={LOADING_ROWS} lines={1} />}
+        failedTitle="Your subscriptions could not be loaded"
+        noDatabase={{ title: 'Subscriptions are off on this node', message: NO_DATABASE_MESSAGE }}
+      >
+        {subscribedList}
+      </QueryStates>
     </Stack>
   );
 }

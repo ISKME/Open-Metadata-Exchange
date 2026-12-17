@@ -1,44 +1,17 @@
-import type { Schemas } from '@/api';
 import type { SearchState } from '@/shared/config/routes';
-import { resultOf } from './fixtures';
+import { biology, biologyItem, channelFilter, resourcesAnswer as answer, resultOf, subjectFilter } from './fixtures';
 import {
   resourceIdOf,
+  resourceListOf,
+  resourceOf,
   resourcePath,
   resultSummary,
   searchRequest,
   searchResultOf,
   searchStatus,
-  type Resource,
 } from './resource';
 
 const NEW_SEARCH: SearchState = { query: '', channels: [], subjects: [], sort: 'newest', page: 1 };
-
-function answer(filters: Schemas['Filter'][], items: Resource[] = [], count = items.length) {
-  return {
-    resources: {
-      items,
-      filters,
-      sortBy: 'newest',
-      sortByOptions: [],
-      pagination: { count, numPages: 2, page: 2, perPage: 30, perPageOptions: [30] },
-    },
-  } as unknown as Schemas['ChannelResourcesResponse'];
-}
-
-const channelFilter: Schemas['Filter'] = {
-  name: 'Channel',
-  keyword: 'channel',
-  items: [
-    { name: 'OpenStax', slug: 'ome.openstax', isSelected: true, numResources: 2, level: 0, icons: [] },
-    { name: 'Odisee', slug: 'ome.odisee', isSelected: false, numResources: 0, level: 0, icons: [] },
-  ],
-};
-
-const subjectFilter: Schemas['Filter'] = {
-  name: 'Subject',
-  keyword: 'subject',
-  items: [{ name: 'Biology', slug: 'Biology', isSelected: false, numResources: 3, level: 0, icons: [] }],
-};
 
 describe('searchRequest', () => {
   test('sends the query, every channel and subject, the sort, the page and the page size', () => {
@@ -60,6 +33,30 @@ describe('searchRequest', () => {
 
   test('sends an empty query as an empty f.search', () => {
     expect(searchRequest(NEW_SEARCH).params.toString()).toBe('f.search=&sort=newest&page=1');
+  });
+});
+
+describe('resourceOf', () => {
+  test('keeps only what a row of a resource shows, with the thumbnail as the logo of its channel', () => {
+    expect(resourceOf(biologyItem)).toEqual(biology);
+  });
+
+  test('keeps the address of a saved card, and gives null without one', () => {
+    const saved = resourceOf({ ...biologyItem, savedUrl: 'https://repo.example.org/items/1' });
+    expect(saved.savedUrl).toBe('https://repo.example.org/items/1');
+    expect(resourceOf({ ...biologyItem, savedUrl: null }).savedUrl).toBeNull();
+  });
+});
+
+describe('resourceListOf', () => {
+  test('reads the result and how many saved cards are no longer on this node', () => {
+    const list = resourceListOf(answer([channelFilter, subjectFilter], [], 4, 2));
+    expect(list.result.total).toBe(4);
+    expect(list.notOnNode).toBe(2);
+  });
+
+  test('counts no missing cards when the answer leaves them out', () => {
+    expect(resourceListOf(answer([channelFilter, subjectFilter])).notOnNode).toBe(0);
   });
 });
 

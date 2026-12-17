@@ -7,8 +7,10 @@ export {
   isChannelNotFound,
   isHttpError,
   isNoDatabase,
+  type ApiClient,
   type ApiErrorKind,
   type HttpApiError,
+  type RequestOptions,
 } from './client';
 export { loadErrorMessage } from './loadErrorMessage';
 export { queryKeys } from './queryKeys';

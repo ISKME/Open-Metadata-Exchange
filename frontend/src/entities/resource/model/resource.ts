@@ -3,7 +3,15 @@ import type { paths, Schemas } from '@/api';
 import { routes, SEARCH_SORTS, type SearchSort, type SearchState } from '@/shared/config/routes';
 import { counted, pageSuffix, slugOf } from '@/shared/lib';
 
-export type Resource = Schemas['ResourceDetailData'];
+export interface Resource {
+  id: number;
+  channel: string;
+  title: string;
+  timestamp: string;
+  subjects: string[];
+  channelLogo: string | null;
+  savedUrl: string | null;
+}
 
 export interface ChannelOption {
   slug: string;
@@ -66,10 +74,22 @@ function filterOf(filters: ApiFilter[], keyword: string): ApiFilter {
   return found;
 }
 
+export function resourceOf(item: Schemas['ResourceDetailData']): Resource {
+  return {
+    id: item.id,
+    channel: item.channel,
+    title: item.title,
+    timestamp: item.timestamp,
+    subjects: item.subjects,
+    channelLogo: item.thumbnail,
+    savedUrl: item.savedUrl ?? null,
+  };
+}
+
 export function searchResultOf(answer: Schemas['ChannelResourcesResponse']): SearchResult {
   const { items, filters, pagination } = answer.resources;
   return {
-    resources: items,
+    resources: items.map(resourceOf),
     total: pagination.count,
     page: pagination.page,
     pageCount: pagination.numPages,
@@ -80,6 +100,15 @@ export function searchResultOf(answer: Schemas['ChannelResourcesResponse']): Sea
     })),
     subjects: filterOf(filters, SUBJECT_FILTER).items.map(({ name, numResources }) => ({ name, count: numResources })),
   };
+}
+
+export interface FetchedResources {
+  result: SearchResult;
+  notOnNode: number;
+}
+
+export function resourceListOf(answer: Schemas['ChannelResourcesResponse']): FetchedResources {
+  return { result: searchResultOf(answer), notOnNode: answer.resources.notOnNode ?? 0 };
 }
 
 // The title is only there for a reader: the number at the end finds the resource, so a link keeps

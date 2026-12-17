@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { ApiError } from '@/api';
 import { biology, python, resultOf } from '@/entities/resource/model/fixtures';
@@ -7,7 +7,8 @@ import type * as SubscribeModule from '@/features/SubscribeChannel';
 import { useSubscribedResources, useSubscriptions } from '@/features/SubscribeChannel';
 import type * as LibModule from '@/shared/lib';
 import { usePreviousVisit } from '@/shared/lib';
-import { AppWrapper } from '@/shared/testing/AppWrapper';
+import { mockQuery } from '@/shared/testing/mockQuery';
+import { renderRoutes } from '@/shared/testing/renderRoutes';
 import { SubscribedResources } from './SubscribedResources';
 
 vi.mock('@/features/SubscribeChannel', async (importOriginal) => ({
@@ -21,7 +22,6 @@ vi.mock('@/shared/lib', async (importOriginal) => ({
 }));
 vi.mock('@/entities/channel/api/useChannels', () => ({ useNodeLibrary: () => ({ data: undefined }) }));
 
-const loaded = { isPending: false, isError: false, error: null, refetch: vi.fn() };
 const subscribedOn9th = [
   { slug: 'ome.openstax', name: 'OpenStax', since: '2026-12-01T00:00:00Z' },
   { slug: 'ome.oapen_books', name: 'OAPEN', since: '2026-12-09T21:00:00Z' },
@@ -31,15 +31,12 @@ function answering(
   subscriptions: Partial<ReturnType<typeof useSubscriptions>>,
   resources: Partial<ReturnType<typeof useSubscribedResources>> = { data: resultOf([]) },
 ) {
-  vi.mocked(useSubscriptions).mockReturnValue({ ...loaded, ...subscriptions } as ReturnType<typeof useSubscriptions>);
-  vi.mocked(useSubscribedResources).mockReturnValue({ ...loaded, ...resources } as ReturnType<
-    typeof useSubscribedResources
-  >);
+  mockQuery(useSubscriptions, { ...subscriptions });
+  mockQuery(useSubscribedResources, { ...resources });
 }
 
 function renderSection() {
-  const router = createMemoryRouter([{ path: '/', element: <SubscribedResources rows={3} /> }]);
-  render(<RouterProvider router={router} />, { wrapper: AppWrapper });
+  renderRoutes([{ path: '/', element: <SubscribedResources rows={3} /> }]);
 }
 
 beforeEach(() => {
@@ -71,14 +68,18 @@ test('subscriptions without resources get their own message', () => {
   expect(screen.getByText('Your subscriptions have no resources yet')).toBeTruthy();
 });
 
-test('a failure can be retried', () => {
+test('a failure can be retried, and Try again asks for the subscriptions and their resources again', async () => {
+  const subscriptionsRefetch = vi.fn();
+  const resourcesRefetch = vi.fn();
   answering(
-    { data: undefined, isError: true, error: new ApiError('down', { kind: 'network' }) },
-    { data: resultOf([]) },
+    { data: undefined, isError: true, error: new ApiError('down', { kind: 'network' }), refetch: subscriptionsRefetch },
+    { data: resultOf([]), refetch: resourcesRefetch },
   );
   renderSection();
   expect(screen.getByText('The resources of your subscriptions could not be loaded')).toBeTruthy();
-  expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: /Try again/ }));
+  expect(subscriptionsRefetch).toHaveBeenCalled();
+  expect(resourcesRefetch).toHaveBeenCalled();
 });
 
 test('a node without a database says subscriptions are off, with no retry', () => {

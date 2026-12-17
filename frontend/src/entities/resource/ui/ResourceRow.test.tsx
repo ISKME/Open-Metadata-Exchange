@@ -19,10 +19,9 @@ function renderRow(isNew?: boolean) {
 }
 
 describe('ResourceRow', () => {
-  test('leaves the abstract to the page of the resource', () => {
+  test('links its title to the page of the resource', () => {
     renderRow();
     expect(screen.getByRole('link', { name: 'Biology 2e' })).toBeTruthy();
-    expect(screen.queryByText(biology.abstract)).toBeNull();
   });
 
   test('starts each subject with a capital', () => {

@@ -1,31 +1,11 @@
 import type { Page } from '@playwright/test';
-import { attachScreenshot, expect, test } from './fixtures';
-import { expectNoPageNotFound } from './expectations';
-import { chooseOption, mainNavigation } from './actions';
+import { answerApi, answerSave, neverAnswerApi, SAVED } from './support/api';
+import { attachScreenshot, expect, test } from './support/fixtures';
+import { chooseOption, expectNoPageNotFound, mainNavigation } from './support/page';
 
 // Ids from the cards of seed_cards.py.
 const OPENSTAX_CHANNEL = '/channels/ome.openstax';
 const BIOLOGY_RESOURCE = '/channels/ome.openstax/resources/biology-2e-1';
-
-// FastAPI's own example of a successful save (SaveResponse in server/schemas.py).
-const SAVED = {
-  status: 'saved',
-  cms_id: '6bb452d9-d7e5-4f34-a534-630dbb6d4d31',
-  cms_url: 'https://repo.example.org/items/6bb452d9-d7e5-4f34-a534-630dbb6d4d31',
-};
-
-async function saveAnswering(
-  page: Page,
-  channel: string,
-  answer: { status: number; json: unknown } = { status: 200, json: SAVED },
-): Promise<() => unknown> {
-  let body: unknown;
-  await page.route(`**/api/channel/${channel}/save`, async (route) => {
-    body = route.request().postDataJSON();
-    await route.fulfill(answer);
-  });
-  return () => body;
-}
 
 test.describe('Navigation', () => {
   test('the menu leads to Home, Explore and My Library', async ({ page }) => {
@@ -162,6 +142,13 @@ test.describe('Explore', () => {
 });
 
 test.describe('Old Browse URLs', () => {
+  // Only the redirect is pinned: the page it opens stays loading, so no request races the end of the test
+  test.use({ playRecordedApi: false });
+
+  test.beforeEach(async ({ page }) => {
+    await neverAnswerApi(page);
+  });
+
   test('/channels opens Explore', async ({ page }) => {
     await page.goto('/channels');
     await expect(page).toHaveURL(/\/explore$/);
@@ -171,6 +158,8 @@ test.describe('Old Browse URLs', () => {
   test('/channels with a query opens Search', async ({ page }) => {
     await page.goto('/channels?f.search=biology');
     await expect(page).toHaveURL('/search?q=biology');
+    await expect(page.getByRole('heading', { level: 1, name: 'Search' })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Search resources on OME' })).toHaveValue('biology');
   });
 });
 
@@ -192,7 +181,7 @@ test.describe('Channel', () => {
   });
 
   test('Save sends the card to the save route and shows it is saved', async ({ page }) => {
-    const savedBody = await saveAnswering(page, 'ome.openstax');
+    const savedBody = await answerSave(page, { channel: 'ome.openstax' });
     await page.goto(OPENSTAX_CHANNEL);
     await page.getByRole('button', { name: 'Save to My Library: Biology 2e' }).click();
     await expect(page.getByRole('link', { name: /^Saved/ })).toHaveAttribute('href', SAVED.cms_url);
@@ -237,7 +226,7 @@ test.describe('Resource', () => {
   });
 
   test('Save sends the card to the save route and shows it is saved', async ({ page }) => {
-    const savedBody = await saveAnswering(page, 'ome.openstax');
+    const savedBody = await answerSave(page, { channel: 'ome.openstax' });
     await page.goto(BIOLOGY_RESOURCE);
     await page.getByRole('button', { name: 'Save to My Library: Biology 2e' }).click();
     const saved = page.getByRole('link', { name: /^Saved/ });
@@ -272,7 +261,7 @@ test.describe('Search', () => {
     test.use({ allowServerErrors: true });
 
     test('a library that does not answer says so and offers Try again', async ({ page }) => {
-      await saveAnswering(page, 'ome.openstax', { status: 502, json: { detail: 'The CMS is unreachable' } });
+      await answerSave(page, { channel: 'ome.openstax', answer: { status: 502, json: { detail: 'The CMS is unreachable' } } });
       await page.goto('/search?q=biology');
       await page.getByRole('button', { name: 'Save to My Library: Biology 2e' }).click();
       await expect(page.getByRole('alert')).toHaveText('Your library did not answer. Try again later.');
@@ -289,7 +278,7 @@ test.describe('Search', () => {
   });
 
   test('Save sends the card to the node and moves focus to the link to the saved item', async ({ page }) => {
-    const savedBody = await saveAnswering(page, 'ome.openstax');
+    const savedBody = await answerSave(page, { channel: 'ome.openstax' });
     await page.goto('/search?q=biology');
     await page.getByRole('button', { name: 'Save to My Library: Biology 2e' }).click();
     const saved = page.getByRole('link', { name: /^Saved/ });
@@ -299,7 +288,7 @@ test.describe('Search', () => {
   });
 
   test('a resource the library has already counts as saved', async ({ page }) => {
-    await saveAnswering(page, 'ome.openstax', { status: 409, json: { detail: SAVED } });
+    await answerSave(page, { channel: 'ome.openstax', answer: { status: 409, json: { detail: SAVED } } });
     await page.goto('/search?q=biology');
     await page.getByRole('button', { name: 'Save to My Library: Biology 2e' }).click();
     await expect(page.getByRole('link', { name: /^Saved/ })).toHaveAttribute('href', SAVED.cms_url);
@@ -433,7 +422,7 @@ test.describe('Old links', () => {
 
   Object.entries(moves).forEach(([oldPath, newPath]) => {
     test(`${oldPath} moves to ${newPath}`, async ({ page }) => {
-      await page.route('**/api/**', (route) => route.fulfill({ json: {} }));
+      await answerApi(page, { json: {} });
       await page.goto(oldPath);
       await expect(page).toHaveURL(newPath);
       await expectNoPageNotFound(page);
@@ -469,7 +458,7 @@ test.describe('Layout', () => {
   test.use({ allowPageErrors: true, playRecordedApi: false });
 
   test.beforeEach(async ({ page }) => {
-    await page.route('**/api/**', (route) => route.fulfill({ json: {} }));
+    await answerApi(page, { json: {} });
   });
 
   test('the skip link is the first stop and leads to the content', async ({ page }) => {

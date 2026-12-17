@@ -1,34 +1,26 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { ApiError } from '@/api';
 import { useChannels, useNodeLibrary } from '@/entities/channel/api/useChannels';
 import { oapen, openstax } from '@/entities/channel/model/fixtures';
 import { libraryPath } from '@/shared/config/routes';
-import { AppWrapper } from '@/shared/testing/AppWrapper';
+import { mockQuery } from '@/shared/testing/mockQuery';
+import { renderRoutes } from '@/shared/testing/renderRoutes';
 import { LibraryPage } from './LibraryPage';
 
 vi.mock('@/entities/channel/api/useChannels', () => ({ useChannels: vi.fn(), useNodeLibrary: vi.fn() }));
-
-const loaded = { isPending: false, isFetching: false, isError: false, dataUpdatedAt: Infinity, refetch: vi.fn() };
 
 function answering(
   query: Partial<ReturnType<typeof useChannels>>,
   nodeLibrary = { name: 'Odisee', channel: 'ome.odisee' },
 ) {
-  vi.mocked(useChannels).mockReturnValue({ ...loaded, ...query } as ReturnType<typeof useChannels>);
-  vi.mocked(useNodeLibrary).mockReturnValue({ isPending: false, isError: false, data: nodeLibrary } as ReturnType<
-    typeof useNodeLibrary
-  >);
+  mockQuery(useChannels, { ...query });
+  mockQuery(useNodeLibrary, { data: nodeLibrary });
 }
 
 function renderLibrary(url: string) {
-  const router = createMemoryRouter([{ path: '/libraries/:name', element: <LibraryPage /> }], {
-    initialEntries: [url],
-  });
-  render(<RouterProvider router={router} />, { wrapper: AppWrapper });
-  return router;
+  return renderRoutes([{ path: '/libraries/:name', element: <LibraryPage /> }], url);
 }
 
 describe('LibraryPage', () => {

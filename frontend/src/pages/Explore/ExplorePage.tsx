@@ -1,10 +1,8 @@
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router';
 import { channelCount, useChannels, type Channel } from '@/entities/channel';
-import { pageSuffix } from '@/shared/lib';
+import { pageSuffix, useUrlState } from '@/shared/lib';
 import {
   Button,
   EmptyState,
@@ -13,6 +11,7 @@ import {
   PageHeader,
   Pagination,
   SelectField,
+  StatusLine,
   withValue,
 } from '@/shared/ui';
 import { ChannelRows, ChannelsLoader } from '@/widgets/ChannelList';
@@ -22,6 +21,7 @@ import {
   CHANNELS_PER_PAGE,
   explorePath,
   exploreStateOf,
+  hasFilters,
   libraryOptions,
   onPage,
   pageCountOf,
@@ -79,15 +79,14 @@ function ExploreChannels({ channels, state, onChange }: ExploreProps) {
   const shown = shownChannels(channels, state);
   const { items, page } = onPage(shown, state.page);
   const pageCount = pageCountOf(shown.length);
-  const filtered = Boolean(state.text || state.library || state.subject);
-  const statusRef = useRef<HTMLElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
 
   return (
     <Stack spacing={4}>
-      <Typography ref={statusRef} role="status" variant="body2" color="text.secondary" tabIndex={-1}>
+      <StatusLine ref={statusRef}>
         {channelCount(shown.length)}
         {pageSuffix(page, pageCount)}
-      </Typography>
+      </StatusLine>
       {items.length > 0 ? (
         <ChannelRows channels={items} withLibrary />
       ) : (
@@ -95,7 +94,7 @@ function ExploreChannels({ channels, state, onChange }: ExploreProps) {
           title="No channels match these filters"
           message="Try other words, or clear the filters."
           action={
-            filtered && (
+            hasFilters(state) && (
               <Button variant="secondary" onClick={() => onChange({ text: '', library: ALL, subject: ALL })}>
                 Clear filters
               </Button>
@@ -115,12 +114,8 @@ function ExploreChannels({ channels, state, onChange }: ExploreProps) {
 }
 
 export function ExplorePage() {
-  const navigate = useNavigate();
-  const { search } = useLocation();
-  const state = exploreStateOf(search);
+  const { state, update: onChange } = useUrlState(exploreStateOf, explorePath);
   const { data: channels = [] } = useChannels();
-  const onChange: ExploreProps['onChange'] = (change, options) =>
-    navigate(explorePath({ ...state, page: 1, ...change }), options);
 
   return (
     <Stack spacing={6}>

@@ -6,9 +6,12 @@ import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescrip
 import importX from 'eslint-plugin-import-x';
 import jsxA11y from 'eslint-plugin-jsx-a11y-x';
 import reactHooks from 'eslint-plugin-react-hooks';
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+const SRC = path.join(import.meta.dirname, 'src');
 const NEW_CODE = ['src/**/*.{ts,tsx}'];
 const NODE_CODE = ['vite.config.ts', 'playwright.config.ts', 'e2e/**/*.ts'];
 
@@ -20,6 +23,29 @@ const NETWORK_GLOBALS = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'].
   name,
   message: 'Use the query hooks of a feature, only src/api talks to the network.',
 }));
+const IMPORT_WITH_ALIAS = {
+  group: ['app/*', 'shared/*', 'pages/*', 'widgets/*', 'features/*', 'entities/*'],
+  message: 'Import with @/.',
+};
+// Ordered from the top layer down because layerZones relies on it (see Layers in STYLEGUIDE.md)
+const LAYERS = ['app', 'pages', 'widgets', 'features', 'entities', 'shared', 'api'];
+const SLICED_LAYERS = ['pages', 'widgets', 'features', 'entities'];
+const sliceDirectories = (layer) =>
+  readdirSync(path.join(SRC, layer), { withFileTypes: true }).filter((entry) => entry.isDirectory());
+
+const layerZones = LAYERS.slice(1).map((layer, index) => ({
+  target: `./src/${layer}`,
+  from: LAYERS.slice(0, index + 1).map((above) => `./src/${above}`),
+  message: `A module in ${layer} only imports from the layers below it.`,
+}));
+const sliceZones = SLICED_LAYERS.flatMap((layer) =>
+  sliceDirectories(layer).map(({ name }) => ({
+    target: `./src/${layer}/${name}`,
+    from: `./src/${layer}`,
+    except: [`./${name}`],
+    message: `A slice of ${layer} does not import another slice of ${layer}.`,
+  })),
+);
 const NO_COLOUR = {
   selector: 'Literal[value=/^#[0-9a-fA-F]{3,8}$|^rgba?\\(/]',
   message: 'Colours come from src/shared/theme/tokens.ts.',
@@ -59,19 +85,19 @@ export default defineConfig([
           alphabetize: { order: 'asc', caseInsensitive: true },
         },
       ],
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['app/*', 'shared/*', 'pages/*', 'widgets/*', 'features/*', 'entities/*'],
-              message: 'Import with @/.',
-            },
-          ],
-        },
-      ],
+      'no-restricted-imports': ['error', { patterns: [IMPORT_WITH_ALIAS] }],
       'no-restricted-globals': ['error', ...NETWORK_GLOBALS],
       'no-restricted-syntax': ['error', NO_STYLE_PROP, NO_COLOUR],
+    },
+  },
+  {
+    files: NEW_CODE,
+    ignores: ['src/**/*.test.{ts,tsx}'],
+    rules: {
+      'import-x/no-restricted-paths': [
+        'error',
+        { basePath: import.meta.dirname, zones: [...layerZones, ...sliceZones] },
+      ],
     },
   },
   {

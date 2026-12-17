@@ -1,13 +1,14 @@
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
-import { expectNoPageNotFound } from './expectations';
-import { expect, test } from './fixtures';
+import { answerApi } from './support/api';
+import { expect, test } from './support/fixtures';
+import { expectNoPageNotFound } from './support/page';
 
 // Only the routes are pinned: the API answers every call with an empty object.
 test.use({ allowPageErrors: true, playRecordedApi: false });
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/**', (route) => route.fulfill({ json: {} }));
+  await answerApi(page, { json: {} });
 });
 
 test('a deep link loads the pages and their styles', async ({ page }) => {

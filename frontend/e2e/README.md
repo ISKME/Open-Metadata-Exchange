@@ -41,6 +41,11 @@ error tests of `cms.spec.ts` and `node.spec.ts`) answer the API themselves and n
 
 Layout checks the skip link, the page titles and where focus goes.
 
+The specs share what is in `support/`: `fixtures.ts` (the `test` that plays the recordings and
+fails on unrecorded calls, server errors and page errors), `api.ts` (the API routes, mocked
+answers and recordings to play), `page.ts` (actions and checks on a page) and `recordings.ts`
+(where the HAR files are).
+
 ## Run
 
 ```sh

@@ -2,13 +2,13 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useId, useRef } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { loadErrorMessage } from '@/api';
 import {
   ChannelLogo,
   ChannelMeta,
   displayName,
-  libraryCrumb,
+  channelParents,
   NodeLibraryNote,
   useChannelLookup,
   useIsNodeChannel,
@@ -16,8 +16,14 @@ import {
 } from '@/entities/channel';
 import { searchStatus, sortOptions, useResources } from '@/entities/resource';
 import { SubscribeButton } from '@/features/SubscribeChannel';
-import { channelPath, channelSearchStateOf, routes, type ChannelSearchState } from '@/shared/config/routes';
-import { useDebouncedValue, capitalized } from '@/shared/lib';
+import {
+  channelPath,
+  channelSearchOf,
+  channelSearchStateOf,
+  routes,
+  type ChannelSearchState,
+} from '@/shared/config/routes';
+import { useDebouncedValue, useUrlState } from '@/shared/lib';
 import {
   AppLink,
   Breadcrumbs,
@@ -28,13 +34,12 @@ import {
   FilterField,
   FilterPanel,
   LoadingRows,
-  Pagination,
   SelectField,
-  withValue,
+  StatusLine,
 } from '@/shared/ui';
-import { NoResources, ResourceList } from '@/widgets/ResourceList';
+import { ResourceResults } from '@/widgets/ResourceList';
+import { ALL_SUBJECTS, isFiltering, noResultsOf, subjectOptionsOf } from './channelFilters';
 
-const ALL_SUBJECTS = '';
 const LOADING_ROWS = 3;
 // Each search reads the newest cards of every channel on the node, even with one channel
 // selected, so the filter waits for the typing to stop
@@ -49,64 +54,12 @@ interface ChannelResourcesProps {
 function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
   const nodeChannel = useIsNodeChannel(slug);
   const headingId = useId();
-  const statusRef = useRef<HTMLElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const query = useDebouncedValue(search.query, FILTER_DELAY_MS);
   const pathOf = (page: number) => channelPath(slug, { ...search, page });
-  const {
-    data: result,
-    isPending,
-    isPlaceholderData,
-    isError,
-    error,
-    refetch,
-  } = useResources({
-    ...search,
-    query,
-    channels: [slug],
-  });
-  const retry = () => void refetch();
-  const filtering = Boolean(query) || search.subjects.length > 0;
-  const subject = search.subjects[0] ?? ALL_SUBJECTS;
-  const subjectOptions = withValue(
-    [
-      { value: ALL_SUBJECTS, label: 'All subjects' },
-      ...(result?.subjects ?? []).map(({ name }) => ({ value: name, label: capitalized(name) })),
-    ],
-    subject,
-  );
-
-  function content() {
-    if (isPending) return <LoadingRows title="Loading the resources…" rows={LOADING_ROWS} lines={3} />;
-    if (!result) {
-      return <ErrorState title="The resources could not be loaded" message={loadErrorMessage(error)} onRetry={retry} />;
-    }
-    return (
-      <>
-        {isError && (
-          <ErrorState title="The list could not be refreshed" message={loadErrorMessage(error)} onRetry={retry} />
-        )}
-        {result.resources.length === 0 ? (
-          <NoResources
-            page={search.page}
-            pageCount={result.pageCount}
-            pathOf={pathOf}
-            {...(filtering
-              ? { hint: 'Try other words, or another subject.' }
-              : { title: 'This channel has no resources yet' })}
-          />
-        ) : (
-          <ResourceList result={result} titleAs="h3" withChannel={false} withSave={!nodeChannel} />
-        )}
-        <Pagination
-          label="Pages of resources"
-          page={search.page}
-          pageCount={result.pageCount}
-          pathOf={pathOf}
-          onNavigate={() => statusRef.current?.focus()}
-        />
-      </>
-    );
-  }
+  const resources = useResources({ ...channelSearchOf(slug, search), query });
+  const { data: result, isPending, isPlaceholderData } = resources;
+  const subject = search.subject ?? ALL_SUBJECTS;
 
   return (
     <Stack spacing={5}>
@@ -124,13 +77,13 @@ function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
           value={search.query}
           onChange={(query) => onChange({ query }, { replace: true })}
         />
-        <FilterPanel activeCount={search.subjects.length}>
+        <FilterPanel activeCount={search.subject === null ? 0 : 1}>
           <Box sx={{ display: 'grid', gap: 4, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' } }}>
             <SelectField
               label="Subject"
               value={subject}
-              options={subjectOptions}
-              onChange={(value) => onChange({ subjects: value ? [value] : [] })}
+              options={subjectOptionsOf(result, subject)}
+              onChange={(value) => onChange({ subject: value === ALL_SUBJECTS ? null : value })}
             />
             <SelectField
               label="Sort"
@@ -145,10 +98,21 @@ function ChannelResources({ slug, search, onChange }: ChannelResourcesProps) {
         <Typography variant="h2" id={headingId}>
           Resources
         </Typography>
-        <Typography ref={statusRef} role="status" variant="body2" color="text.secondary" tabIndex={-1}>
+        <StatusLine ref={statusRef}>
           {searchStatus({ query, result, searching: isPending || isPlaceholderData })}
-        </Typography>
-        {content()}
+        </StatusLine>
+        <ResourceResults
+          query={resources}
+          onRetry={() => void resources.refetch()}
+          loading={<LoadingRows title="Loading the resources…" rows={LOADING_ROWS} lines={3} />}
+          failedTitle="The resources could not be loaded"
+          page={search.page}
+          pathOf={pathOf}
+          pagesLabel="Pages of resources"
+          onNavigate={() => statusRef.current?.focus()}
+          noResults={noResultsOf(isFiltering(query, search.subject))}
+          list={{ titleAs: 'h3', withChannel: false, withSave: !nodeChannel }}
+        />
       </Stack>
     </Stack>
   );
@@ -170,21 +134,11 @@ function ChannelHeader({ channel }: { channel: Channel }) {
   );
 }
 
-function channelParents(channel: Channel | undefined) {
-  const explore = { label: 'Explore', to: routes.explore };
-  const library = libraryCrumb(channel);
-  return library ? [explore, library] : [explore];
-}
-
 export function ChannelPage() {
   const { channel: slug = '' } = useParams();
-  const { search } = useLocation();
-  const navigate = useNavigate();
-  const state = channelSearchStateOf(search);
+  const { state, update } = useUrlState(channelSearchStateOf, (next) => channelPath(slug, next));
   const { lookup, refetch } = useChannelLookup((channels) => channels.find((known) => known.slug === slug) ?? null);
   const channel = lookup.kind === 'found' ? lookup.found : undefined;
-  const onChange: ChannelResourcesProps['onChange'] = (change, options) =>
-    navigate(channelPath(slug, { ...state, page: 1, ...change }), options);
 
   if (lookup.kind === 'missing') {
     return (
@@ -210,7 +164,7 @@ export function ChannelPage() {
           onRetry={() => void refetch()}
         />
       )}
-      <ChannelResources slug={slug} search={state} onChange={onChange} />
+      <ChannelResources slug={slug} search={state} onChange={update} />
     </Stack>
   );
 }

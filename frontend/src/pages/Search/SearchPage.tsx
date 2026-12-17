@@ -1,33 +1,37 @@
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { useRef, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router';
-import { loadErrorMessage } from '@/api';
 import { searchStatus, sortOptions, useResources, type SearchResult } from '@/entities/resource';
 import { fromSearchState, routes, searchPath, searchStateOf, type SearchState } from '@/shared/config/routes';
+import { useUrlState } from '@/shared/lib';
 import { filterWidth, iconSize, targetSize } from '@/shared/theme/tokens';
 import {
   ActiveFilter,
   AppLink,
   Button,
-  ErrorState,
   FilterGroup,
   FilterPanel,
   PageHeader,
-  Pagination,
   SearchField,
   SelectField,
+  StatusLine,
   panelSx,
 } from '@/shared/ui';
-import { NoResources, ResourceList } from '@/widgets/ResourceList';
-import { activeFilterCount, activeFilters, channelOptions, subjectOptions, withoutFilters } from './searchFilters';
+import { ResourceResults } from '@/widgets/ResourceList';
+import {
+  activeFilterCount,
+  activeFilters,
+  channelOptions,
+  NO_FILTERS,
+  noResultsHint,
+  subjectOptions,
+} from './searchFilters';
 
 interface SearchControlsProps {
   search: SearchState;
   result: SearchResult | undefined;
-  onChange: (next: SearchState) => void;
+  onChange: (change: Partial<SearchState>) => void;
 }
 
 const SORT_WIDTH = 240;
@@ -43,7 +47,7 @@ function SortSelect({
       labelBeside={labelBeside}
       value={search.sort}
       options={sortOptions}
-      onChange={(sort) => onChange({ ...search, sort, page: 1 })}
+      onChange={(sort) => onChange({ sort })}
     />
   );
 }
@@ -59,16 +63,29 @@ function Filters({ search, result, onChange }: SearchControlsProps) {
           legend="Channel"
           options={channelOptions(result)}
           selected={search.channels}
-          onChange={(channels) => onChange({ ...search, channels, page: 1 })}
+          onChange={(channels) => onChange({ channels })}
         />
         <FilterGroup
           legend="Subject area"
           options={subjectOptions(result)}
           selected={search.subjects}
-          onChange={(subjects) => onChange({ ...search, subjects, page: 1 })}
+          onChange={(subjects) => onChange({ subjects })}
         />
       </Stack>
     </FilterPanel>
+  );
+}
+
+function NoResultsActions({ filtered, onClearFilters }: { filtered: boolean; onClearFilters: () => void }) {
+  return (
+    <>
+      {filtered && (
+        <Button variant="secondary" onClick={onClearFilters}>
+          Search without filters
+        </Button>
+      )}
+      <AppLink to={routes.explore}>Explore channels</AppLink>
+    </>
   );
 }
 
@@ -77,71 +94,16 @@ function SearchResults({
   onChange,
   searchField,
 }: Omit<SearchControlsProps, 'result'> & { searchField: ReactNode }) {
-  const { data: result, isPending, isPlaceholderData, isError, error, refetch } = useResources(search);
-  const retry = () => void refetch();
+  const resources = useResources(search);
+  const { data: result, isPending, isPlaceholderData } = resources;
   const searching = isPending || isPlaceholderData;
   const statusRef = useRef<HTMLParagraphElement>(null);
   const active = activeFilters(search, result);
+  const filtered = activeFilterCount(search) > 0;
 
-  const focusStatus = () => statusRef.current?.focus();
-
-  function change(next: SearchState) {
+  function change(next: Partial<SearchState>) {
     onChange(next);
-    focusStatus();
-  }
-
-  function noResultsHelp() {
-    const filtered = activeFilterCount(search) > 0;
-    return {
-      hint: filtered ? 'Try other words, or search without the filters.' : 'Try other words, or explore the channels.',
-      action: (
-        <>
-          {filtered && (
-            <Button variant="secondary" onClick={() => change(withoutFilters(search))}>
-              Search without filters
-            </Button>
-          )}
-          <AppLink to={routes.explore}>Explore channels</AppLink>
-        </>
-      ),
-    };
-  }
-
-  function content() {
-    if (isPending) {
-      return (
-        <Box sx={{ display: 'flex', justifyContent: 'center', paddingBlock: 7 }}>
-          <CircularProgress size={iconSize.lg} aria-hidden />
-        </Box>
-      );
-    }
-    if (!result) {
-      return <ErrorState title="The search could not be done" message={loadErrorMessage(error)} onRetry={retry} />;
-    }
-    return (
-      <>
-        {isError && (
-          <ErrorState title="The results could not be refreshed" message={loadErrorMessage(error)} onRetry={retry} />
-        )}
-        {result.resources.length === 0 ? (
-          <NoResources
-            page={search.page}
-            pageCount={result.pageCount}
-            pathOf={(page) => searchPath({ ...search, page })}
-            {...noResultsHelp()}
-          />
-        ) : (
-          <ResourceList result={result} linkState={fromSearchState(search)} />
-        )}
-        <Pagination
-          label="Pages of results"
-          page={search.page}
-          pageCount={result.pageCount}
-          pathOf={(page) => searchPath({ ...search, page })}
-          onNavigate={focusStatus}
-        />
-      </>
-    );
+    statusRef.current?.focus();
   }
 
   return (
@@ -166,9 +128,9 @@ function SearchResults({
           spacing={4}
           sx={{ justifyContent: 'space-between', alignItems: 'center', minBlockSize: targetSize }}
         >
-          <Typography ref={statusRef} role="status" variant="subtitle1" component="p" tabIndex={-1}>
+          <StatusLine ref={statusRef} look="prominent">
             {searchStatus({ query: search.query, result, searching })}
-          </Typography>
+          </StatusLine>
           <Box sx={{ display: { xs: 'none', md: 'block' }, flexShrink: 0, minInlineSize: SORT_WIDTH }}>
             <SortSelect search={search} onChange={onChange} labelBeside />
           </Box>
@@ -178,35 +140,47 @@ function SearchResults({
             {active.map((filter) => (
               <ActiveFilter key={filter.key} label={filter.label} onRemove={() => change(filter.without)} />
             ))}
-            <Button variant="ghost" onClick={() => change(withoutFilters(search))}>
+            <Button variant="ghost" onClick={() => change(NO_FILTERS)}>
               Clear filters
             </Button>
           </Stack>
         )}
-        {content()}
+        <ResourceResults
+          query={resources}
+          onRetry={() => void resources.refetch()}
+          loading={
+            <Box sx={{ display: 'flex', justifyContent: 'center', paddingBlock: 7 }}>
+              <CircularProgress size={iconSize.lg} aria-hidden />
+            </Box>
+          }
+          failedTitle="The search could not be done"
+          refreshFailedTitle="The results could not be refreshed"
+          page={search.page}
+          pathOf={(page) => searchPath({ ...search, page })}
+          pagesLabel="Pages of results"
+          onNavigate={() => statusRef.current?.focus()}
+          noResults={{
+            hint: noResultsHint(filtered),
+            action: <NoResultsActions filtered={filtered} onClearFilters={() => change(NO_FILTERS)} />,
+          }}
+          list={{ linkState: fromSearchState(search) }}
+        />
       </Stack>
     </Box>
   );
 }
 
 export function SearchPage() {
-  const { search } = useLocation();
-  const navigate = useNavigate();
-  const state = searchStateOf(search);
-  const go = (next: SearchState) => navigate(searchPath(next));
+  const { state, update } = useUrlState(searchStateOf, searchPath);
 
   return (
     <Stack spacing={6}>
       <PageHeader title="Search" description="Resources from every channel on the exchange." />
       <SearchResults
         search={state}
-        onChange={go}
+        onChange={update}
         searchField={
-          <SearchField
-            label="Search resources on OME"
-            query={state.query}
-            onSearch={(query) => go({ ...state, query, page: 1 })}
-          />
+          <SearchField label="Search resources on OME" query={state.query} onSearch={(query) => update({ query })} />
         }
       />
     </Stack>

@@ -6,6 +6,8 @@ export {
   displayName,
   hasLibrary,
   isNodeChannel,
+  channelParents,
+  exploreCrumb,
   libraryCrumb,
   resourceCount,
   type Channel,

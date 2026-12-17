@@ -1,6 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, parsePath, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { ApiError } from '@/api';
 import type * as ChannelModule from '@/entities/channel';
@@ -11,7 +10,8 @@ import { useResourceDetail } from '@/entities/resource';
 import { biologyPage } from '@/entities/resource/model/fixtures';
 import { resourceDetailOf } from '@/entities/resource/model/resourceDetail';
 import { webAddressOf } from '@/shared/lib';
-import { AppWrapper } from '@/shared/testing/AppWrapper';
+import { mockQuery } from '@/shared/testing/mockQuery';
+import { renderRoutes } from '@/shared/testing/renderRoutes';
 import { ResourcePage } from './ResourcePage';
 
 vi.mock('@/entities/channel', async (importOriginal) => ({
@@ -25,19 +25,14 @@ vi.mock('@/entities/resource', async (importOriginal) => ({
 }));
 
 const biology = resourceDetailOf(biologyPage);
-const loaded = { isPending: false, isError: false, refetch: vi.fn() };
 
 function answering(resource: Partial<ReturnType<typeof useResourceDetail>>, channels = [openstax]) {
-  vi.mocked(useChannels).mockReturnValue({ ...loaded, data: channels } as unknown as ReturnType<typeof useChannels>);
-  vi.mocked(useResourceDetail).mockReturnValue({ ...loaded, ...resource } as ReturnType<typeof useResourceDetail>);
+  mockQuery(useChannels, { data: channels });
+  mockQuery(useResourceDetail, { ...resource });
 }
 
 function renderResource(url = '/channels/ome.openstax/resources/biology-2e-1', state?: unknown) {
-  const router = createMemoryRouter([{ path: '/channels/:channel/resources/:id', element: <ResourcePage /> }], {
-    initialEntries: [{ ...parsePath(url), state }],
-  });
-  render(<RouterProvider router={router} />, { wrapper: AppWrapper });
-  return router;
+  return renderRoutes([{ path: '/channels/:channel/resources/:id', element: <ResourcePage /> }], url, state);
 }
 
 describe('ResourcePage', () => {
@@ -200,26 +195,18 @@ describe('ResourcePage', () => {
   });
 
   test('without the channel list it names no slug as the channel', () => {
-    vi.mocked(useChannels).mockReturnValue({ ...loaded, data: undefined, isError: true } as unknown as ReturnType<
-      typeof useChannels
-    >);
-    vi.mocked(useResourceDetail).mockReturnValue({
-      ...loaded,
+    mockQuery(useChannels, { data: undefined, isError: true });
+    mockQuery(useResourceDetail, {
       isError: true,
       error: new ApiError('gone', { kind: 'http', status: 404, body: null }),
-    } as unknown as ReturnType<typeof useResourceDetail>);
+    });
     renderResource();
     expect(screen.getByRole('link', { name: 'See the other resources of this channel' })).toBeTruthy();
   });
 
   test('without the channel list a loaded resource names no slug, and shows the logo of the answer', () => {
-    vi.mocked(useChannels).mockReturnValue({ ...loaded, data: undefined, isError: true } as unknown as ReturnType<
-      typeof useChannels
-    >);
-    vi.mocked(useResourceDetail).mockReturnValue({
-      ...loaded,
-      data: { ...biology, channelLogo: webAddressOf('https://openstax.org/logo.svg') },
-    } as unknown as ReturnType<typeof useResourceDetail>);
+    mockQuery(useChannels, { data: undefined, isError: true });
+    mockQuery(useResourceDetail, { data: { ...biology, channelLogo: webAddressOf('https://openstax.org/logo.svg') } });
     renderResource();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Biology 2e' })).toBeTruthy();
