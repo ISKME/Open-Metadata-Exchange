@@ -57,6 +57,8 @@ updates:
         versions: [">=0.23"]
       - dependency-name: eslint
         versions: [">=10"]
+      - dependency-name: typescript
+        versions: [">=6.1"]
     schedule:
       interval: weekly
     cooldown:

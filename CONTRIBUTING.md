@@ -63,8 +63,9 @@ when the reason is gone:
 TypeScript 7 has no compiler API yet, and `typescript-eslint`, `ts-loader` and `ts-node` need
 one. In `frontend/package.json`, `typescript` is therefore an npm alias of
 `@typescript/typescript6`, which gives these tools the API of TypeScript 6, and
-`@typescript/native` is TypeScript 7, whose `tsc` runs `npm run typecheck`. Remove the alias
-when these three tools support TypeScript 7.
+`@typescript/native` is TypeScript 7, whose `tsc` is the one `npm run typecheck` uses.
+Dependabot skips `typescript` 6.1 and later, so that it does not replace the alias. Remove the
+alias and that entry when these three tools support TypeScript 7.
 
 ## Starting from scratch
 
