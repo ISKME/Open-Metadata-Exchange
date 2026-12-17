@@ -55,7 +55,7 @@ to restart the containers, not rebuild them. The contents of the file should loo
 | `peers[i].dns_name`           | Hostname of the peer            |                                                                              |
 | `peers[i].incoming_ip`        | IP address[^1]                  | The IP address of the peer you want to allow to connect.                     |
 | `local_newsgroups`            | List of strings                 | Newsgroups to create locally when the NNTP server starts. For example, `["ome.odisee"]`. |
-| `dspace.newsgroup`            | Newsgroup name                  | Optional. The channel of the DSpace plugin (#222). Also created when the NNTP server starts. |
+| `dspace.newsgroup`            | Newsgroup name                  | Optional. The channel of the DSpace plugin. Also created when the NNTP server starts. |
 | `nntp_user`                   |                                 | The username/password that the FastAPI backend uses to connect to NNTP.      |
 | `nntp_user.username`          | Username                        |                                                                              |
 | `nntp_user.password`          | Password                        |                                                                              |
@@ -69,8 +69,8 @@ to restart the containers, not rebuild them. The contents of the file should loo
 ## The node database
 
 Every node has its own PostgreSQL (`ome-db`) for state that never goes over
-NNTP: which cards were saved under which CMS ID, and later the subscribed
-channels. FastAPI opens it at start and applies the SQL files in
+NNTP: which cards were saved or published under which CMS ID, and which
+channels the library subscribes to. FastAPI opens it at start and applies the SQL files in
 `server/migrations/` that are new. Without `OME_DATABASE_URL` FastAPI starts
 without it.
 
@@ -84,9 +84,13 @@ openssl rand -base64 24 > ome_db_password
 ```sh
 docker compose up -d ome-db                                   # start
 docker compose exec ome-db psql -U ome -d ome                 # inspect, \dt lists the tables
-docker compose down && docker compose up -d                   # the data stays
-docker compose rm -sf ome-db && docker volume rm "$(docker volume ls -q | grep '_ome_pgdata$')"   # reset: empty database
+docker compose down && docker compose up -d                   # the database stays
+docker compose rm -sf ome-db \
+  && docker volume rm "$(docker compose config | sed -n 's/^name: //p')_ome_pgdata"   # reset: empty database
 ```
+
+The reset only removes the volume `ome_pgdata` of this compose project, named after the
+project (`docker compose config` shows the name on its first line).
 
 `ome-db` publishes no port. FastAPI reaches it over the compose network, and
 `psql` runs inside the container. The tests use a throwaway database of their
@@ -105,7 +109,16 @@ Without `OME_DATABASE_URL` those tests are skipped.
 
 ### Plugin
 
+`cms_plugin` in `config.json` chooses the plugin of the node: the class that reads the
+metadata of your library system and, for DSpace, saves cards into it. The backend gets it as
+`CMS_PLUGIN`. Without it the node runs the generic plugin and has no channel of its own. See
+[the OME plugins](server/plugins/README.md), and [the DSpace plugin](#the-dspace-plugin) for a
+DSpace repository.
+
 ## Frontend
+
+The node serves the OME app on `/imls/`, and `/imls/ome.js` for a page of your own CMS. See
+[frontend/README.md](frontend/README.md).
 
 ### Integration into your platform
 
@@ -148,16 +161,22 @@ with a page `/ome`, a link "OME" in its menu, and loads `ome.js` through its the
 
 ## DSpace test repository (development only)
 
-A local DSpace 10.1 to test OME against (ADR 0010). It only starts with the profile `dev`.
+A local DSpace to test OME against. It only starts with the profile `dev`. Its version is
+`DSPACE_VER`, by default `dspace-10.1` (`docker-compose.yml` and `.env.example`): OME is tested
+against DSpace 10.1.
 It needs about 2 GB of free Docker memory and port 8080. Put the DSpace variables from
 `.env.example` in `.env` before the first start.
 
 ```sh
 docker compose --profile dev up -d     # start OME and DSpace
 docker compose --profile dev --profile dspace-ui up -d   # also the DSpace UI
-docker compose --profile "*" down      # stop everything, the data stays
-docker compose --profile "*" down -v   # stop and delete all DSpace data
+docker compose --profile "*" down      # stop everything, the volumes stay
+docker compose --profile "*" down -v   # stop and delete all volumes
 ```
+
+`down -v` deletes every volume of the project: the DSpace data and also the node database
+(`ome_pgdata`). The INN articles have no volume: they are gone after every `down`, with or
+without `-v`.
 
 ### Admin, collection and deposit account
 

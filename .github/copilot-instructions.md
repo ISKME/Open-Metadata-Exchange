@@ -19,23 +19,26 @@ information" problem where each OER platform stores data in its own silo.
 ```mermaid
 sequenceDiagram
     participant Browser
-    participant FE2-on-NodeServer
+    participant Frontend-nginx
     participant FastAPI-Server
     participant InterNetNews
+    participant PostgreSQL
 
-    Browser->>FE2-on-NodeServer: GET localhost:4000/imls
-    FE2-on-NodeServer->>Browser: index.html from React app
-    Browser->>FE2-on-NodeServer: API calls (proxied in DEV mode)
-    FE2-on-NodeServer->>FastAPI-Server: Forwarded API calls
-    FastAPI-Server->>InterNetNews: Query as appropriate
+    Browser->>Frontend-nginx: GET localhost:4000/imls/
+    Frontend-nginx->>Browser: index.html and the code of the React app
+    Browser->>Frontend-nginx: API calls to /api/
+    Frontend-nginx->>FastAPI-Server: Passes the API calls on
+    FastAPI-Server->>InterNetNews: Reads and posts the metadata cards
     InterNetNews->>FastAPI-Server: Metadata response
-    FastAPI-Server->>FE2-on-NodeServer: API Data response
-    FE2-on-NodeServer->>Browser: API Data response
+    FastAPI-Server->>PostgreSQL: Subscribed channels and saved cards
+    FastAPI-Server->>Frontend-nginx: API Data response
+    Frontend-nginx->>Browser: API Data response
 ```
 
 - **InterNetNews (INN)**: Backend storage for metadata articles (NNTP newsgroups).
 - **FastAPI Server** (`server/`): Python 3.13+ middleware connecting INN to the frontend.
-- **Frontend** (`frontend/`): React user interface served by a Node server on port 4000.
+- **Node database** (`ome-db`): PostgreSQL for the subscribed channels and the saved cards.
+- **Frontend** (`frontend/`): React user interface. nginx serves it on port 4000 under `/imls/`. See `frontend/README.md`.
 
 ## Code Quality — Always Run pre-commit
 
@@ -68,10 +71,7 @@ in `.github/workflows/ci.yml` runs the same check on every pull request.
 ### Setup
 
 ```bash
-uv venv --python 3.13
-source .venv/bin/activate
-uv pip install --upgrade pip
-pip install --editable .
+uv sync --group dev
 uv tool install pre-commit
 pre-commit install
 cd frontend && npm ci  # for the eslint hook
@@ -115,8 +115,10 @@ Key files:
 ```bash
 docker compose build
 docker compose up
-open http://localhost:5001
+open http://localhost:4000/imls/
 ```
+
+The API is on <http://localhost:5001/docs>. See `CONTRIBUTING.md` for the Python tests.
 
 ## Documentation
 

@@ -105,10 +105,18 @@ copyright = "2024, ISKME and contributors"
 autoapi_dirs = [ "server", "src" ]
 exclude_patterns = [
   ".*/*",
-  "fe",
-  "fe2/node_modules",
+  "docs/_build",
+  "frontend/.lighthouseci",
+  "frontend/build",
+  "frontend/coverage",
+  "frontend/e2e/results",
+  "frontend/lighthouse",
+  "frontend/node_modules",
+  "frontend/playwright-report",
+  "static/robots.txt",
   # "LICENSE.rst",
   "src/Open_Metadata_Exchange.egg-info",
+  "tests/not_a_json_file.txt",
   "Thumbs.db",
 ]
 extensions = [
@@ -118,6 +126,7 @@ extensions = [
 ]
 html_static_path = [ "_static" ]
 html_theme = "alabaster"
+myst_heading_anchors = 3
 myst_enable_extensions = [
   "amsmath",
   "attrs_inline",

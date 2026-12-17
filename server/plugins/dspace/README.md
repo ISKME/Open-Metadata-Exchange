@@ -13,9 +13,9 @@ This plugin defines one or more:
 
 The plugin is composed of at least three code files.
 
-* `plugin.py`: Defines `mimetypes`, `newsgroups`, and a `make_metadata_card()` function that translates a DSpace item into an OME EducationalResource. The SPDX license comes from the license table in `oapen_books/oapen_models.py`. `make_metadata_card_from_url()` reads one item by its link (see [Which links can be published](#which-links-can-be-published)). `cms_item_from_url()` gives the item's UUID and its page `<website>/items/<uuid>`, which the node keeps next to the Message-ID of the article (#228): the UUID is in an `/items/` link already, for a handle the plugin asks `<server>/api/pid/find?id=hdl:<handle>`. `summarize()` writes the body of the INN article.
+* `plugin.py`: Defines `mimetypes`, `newsgroups`, and a `make_metadata_card()` function that translates a DSpace item into an OME EducationalResource. The SPDX license comes from the license table in `oapen_books/oapen_models.py`. `make_metadata_card_from_url()` reads one item by its link (see [Which links can be published](#which-links-can-be-published)). `cms_item_from_url()` gives the item's UUID and its page `<website>/items/<uuid>`, which the node keeps next to the Message-ID of the article: the UUID is in an `/items/` link already, for a handle the plugin asks `<server>/api/pid/find?id=hdl:<handle>`. `summarize()` writes the body of the INN article.
 * `dspace_models.py`: Pydantic models for one DSpace item (the OAI-PMH header and its `dim` fields), generated with `datamodel-codegen` from `dspace_item.json` and extended with helpers to read the fields and the OAI-PMH XML.
-* `save.py`: Saves a card from another library as a new item in the DSpace collection (`save_resource()` on the plugin). It maps the card to Dublin Core terms, checks on the card's `source_url` that the item is not there yet (an item whose `dc.relation` or `dc.identifier.uri` is exactly that URL), and deposits it through SWORD v2. The OME Message-ID goes in `dc.source`, so the export can skip items that came from OME. The saved item's `cms_id` is its UUID, from the edit IRI of the deposit receipt, and its `cms_url` is `<website>/items/<uuid>` (ADR 0011 §4). That also works for a collection with a review workflow, where the item only gets a handle after approval.
+* `save.py`: Saves a card from another library as a new item in the DSpace collection (`save_resource()` on the plugin). It maps the card to Dublin Core terms, checks on the card's `source_url` that the item is not there yet (an item whose `dc.relation` or `dc.identifier.uri` is exactly that URL), and deposits it through SWORD v2. The OME Message-ID goes in `dc.source`, so the export can skip items that came from OME. The saved item's `cms_id` is its UUID, from the edit IRI of the deposit receipt, and its `cms_url` is `<website>/items/<uuid>`. That also works for a collection with a review workflow, where the item only gets a handle after approval.
 * `bulk_import.py`: Utilities to read a whole DSpace collection (`verb=ListRecords&metadataPrefix=dim&set=col_<handle>`, following the resumption token, with `from` to read only what changed) and convert its items into OME EducationalResources.
 * `publish_collection.py`: Publishes every new item of the collection to the node with `POST /api/publish_url`, once. See [Publish the whole collection](#publish-the-whole-collection).
 
@@ -64,8 +64,8 @@ DSPACE_SERVER_URL=http://localhost:8080/server DSPACE_COLLECTION_HANDLE=12345678
 
 `publish_collection.py` calls `POST /api/publish_url` with the `dc.identifier.uri` of every item, so the node needs the DSpace plugin as `cms_plugin` (see `INSTALL.md`). It skips:
 
-* items it published before. Their handles are kept in a local file, `dspace_published.json` by default (`--state`), until the node keeps this mapping itself (#228);
-* items saved from OME: their `dc.source` holds the OME Message-ID (#221);
+* items it published before. Their handles are kept in a local file, `dspace_published.json` by default (`--state`).
+* items saved from OME: their `dc.source` holds the OME Message-ID.
 * items without `dc.identifier.uri`.
 
 A second run therefore posts only the items that are new since the first one. When the node refuses an item, the script goes on with the next one and exits with status 1 at the end; the refused item is not remembered, so the next run tries it again. New items only show up in OAI-PMH after `dspace oai import`, so run that first:
@@ -98,7 +98,8 @@ server/plugins/dspace
 ├── dspace_models.py
 ├── dspace_ome_item.json
 ├── plugin.py
-└── publish_collection.py
+├── publish_collection.py
+└── save.py
 
-1 directory, 9 files
+1 directory, 10 files
 ```
