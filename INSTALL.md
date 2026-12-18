@@ -310,6 +310,9 @@ block still starts.
   when your OAI-PMH endpoint is somewhere else.
 - `collection_handle` is the collection that is read and saved into. Use the handle that the
   bootstrap printed.
+- `collection_uuid` is optional: the UUID of that same collection. Without it, Save refuses a
+  card when any item in the whole DSpace already has its link. With it, only items in this
+  collection count. Set it when several libraries share one DSpace.
 - `newsgroup`, `site_name`, `logo` and `librarian_contact` are your library's own: the values
   above are placeholders. `newsgroup` is required on a node whose `cms_plugin` is the DSpace
   plugin: the Explore page takes the first newsgroup of the node's own plugin. The news

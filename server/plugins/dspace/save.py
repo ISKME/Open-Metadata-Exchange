@@ -64,6 +64,10 @@ class DepositSettings:
     public_server_url: str = ""
     # The DSpace website (dspaceUI), e.g. http://localhost:4001, for the item pages.
     ui_url: str = ""
+    # The UUID of the collection of `collection_handle`. When it is set, only items in
+    # that collection count as "already saved". Needed when several libraries share one
+    # DSpace, because otherwise the item that another library published blocks the save.
+    collection_uuid: str = ""
 
     @classmethod
     def from_env(cls) -> "DepositSettings":
@@ -73,6 +77,7 @@ class DepositSettings:
             username=os.getenv("DSPACE_DEPOSIT_EMAIL", ""),
             password=os.getenv("DSPACE_DEPOSIT_PASSWORD", ""),
             public_server_url=os.getenv("DSPACE_PUBLIC_SERVER_URL", "").rstrip("/"),
+            collection_uuid=os.getenv("DSPACE_COLLECTION_UUID", ""),
         )
         required = ("server_url", "collection_handle", "username", "password")
         if missing := [name for name in required if not getattr(settings, name)]:
@@ -153,15 +158,18 @@ def find_existing(
     An item that already holds this card, found by its `source_url`.
 
     Either an item saved from OME before (`dc.relation`), or the library's own item
-    that the card was made from (`dc.identifier.uri`). Uses the public search of the
-    REST API, so it needs no login. The search matches the words of the URL, so a hit
-    only counts when one of those two fields is exactly `source_url`.
+    that the card was made from (`dc.identifier.uri`), in the whole DSpace or only in
+    `collection_uuid`. Uses the public search of the REST API, so it needs no login.
+    The search matches the words of the URL, so a hit only counts when one of those
+    two fields is exactly `source_url`.
     """
     if not (source_url := source_url.strip()):
         return None
     quoted = source_url.replace('"', '\\"')
     query = f'dc.relation:"{quoted}" OR dc.identifier.uri:"{quoted}"'
     params = {"query": query, "dsoType": "ITEM", "size": str(SEARCH_SIZE)}
+    if settings.collection_uuid:
+        params["scope"] = settings.collection_uuid
     try:
         with httpx2.Client(transport=transport, timeout=30) as client:
             response = client.get(
