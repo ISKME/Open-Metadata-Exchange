@@ -17,6 +17,8 @@ frontend/STYLEGUIDE.md
 frontend/e2e/README.md
 server/plugins/README.md
 tests/peering/README.md
+deploy/kubernetes/README.md
+tests/kubernetes/README.md
 demo/README.md
 CONTRIBUTING.md
 CODE_OF_CONDUCT.md
