@@ -1,4 +1,4 @@
-"""Regression guards for the `ty` pre-commit hook — ISKME#237.
+"""Regression guards for the `ty` pre-commit hook.
 
 These tests pin the shape of the `ty` entry in `.pre-commit-config.yaml`
 and the ignore rules in `pyproject.toml [tool.ty.rules]` so that accidental

@@ -9,7 +9,6 @@
 
 from types import MappingProxyType
 
-# from pydantic import BaseModel
 from server.plugins.ome_plugin import EducationResource, OMEPlugin
 from server.plugins.whg.whg_models import Feature
 
@@ -31,10 +30,6 @@ class WHGPlugin(OMEPlugin):
     )
 
     def make_metadata_card_from_url(self, url: str) -> EducationResource:
-        """
-        This method creates a metadata card from a given URL.
-        It currently does not implement any functionality.
-        """
         msg = "This method is not implemented yet."
         raise NotImplementedError(msg)
 

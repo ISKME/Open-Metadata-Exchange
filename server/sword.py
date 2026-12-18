@@ -3,9 +3,9 @@ A small, generic SWORD v2 writer (https://sword.cottagelabs.com/previous-version
 
 It knows nothing about a specific repository: the collection URL, the login and the
 Dublin Core terms are passed in, and the plugins map their card to those terms. Only a
-metadata deposit (an Atom entry) is built: OME carries metadata only (ADR 0011 §10).
-DSpace uses it now; EPrints, Dataverse and Hyku also take SWORD v2 deposits and could
-use it later with their own mapping.
+metadata deposit (an Atom entry) is built, because OME carries metadata only. Other
+repositories that take SWORD v2 deposits, like EPrints, Dataverse and Hyku, can use it
+with their own mapping.
 """
 
 import xml.etree.ElementTree as ET

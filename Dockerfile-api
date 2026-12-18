@@ -1,16 +1,6 @@
-# Build and run the server in background mode and follow the logs.
 # https://docs.astral.sh/uv/guides/integration/docker/
 # https://docs.astral.sh/uv/guides/integration/fastapi/
 
-# FastAPI listens on port 8000 in the container; 5001 is the port on the host.
-# docker build --file=Dockerfile-api --tag=fastapi-server --no-cache --progress=plain . \
-# && docker run --detach --publish=5001:8000 \
-#      --volume="$PWD/config.json:/run/secrets/ome_config:ro" fastapi-server \
-# && docker logs -f $(docker ps -lq)
-
-# To kill the background container, run `docker kill $(docker ps -lq)`
-
-# Use Astral's uv Debian Trixie Slim Python 3.13 base image
 FROM ghcr.io/astral-sh/uv:python3.13-trixie-slim
 
 RUN uv venv && uv pip install "fastapi[standard]" httpx2 jinja2 jsonschema pydantic pynntp beautifulsoup4 dateparser pondpond "psycopg[binary,pool]" && mkdir -p /app/server
@@ -20,21 +10,18 @@ RUN uv venv && uv pip install "fastapi[standard]" httpx2 jinja2 jsonschema pydan
 COPY ./tools/docker_tools/j2_related/render_config.py ./tools/docker_tools/j2_related/check_config.py ./config.schema.json /usr/local/lib/ome/
 COPY ./server_config/api_server/docker-entrypoint.sh /docker-entrypoint.sh
 
-# Create a directory for the FastAPI app
 WORKDIR /app
 
 COPY env.j2 /app/.env.j2
 
 # The application, so the image runs on its own (for example from deploy/compose.yaml).
-# docker-compose.yml mounts ./server, ./static and ./templates over it for live development.
+# docker-compose.yml mounts ./server and ./static over it for live development.
 COPY ./server /app/server
 COPY ./static /app/static
-COPY ./templates /app/templates
 
-# Expose port 8000
 EXPOSE 8000
 
 ENTRYPOINT ["/docker-entrypoint.sh"]
 
-# Command to run the FastAPI server on its default port, 8000
+# `fastapi dev` reloads when a file in the mounted server/ changes.
 CMD ["uv", "run", "--env-file=.env", "fastapi", "dev", "--host=0.0.0.0", "server/main.py"]

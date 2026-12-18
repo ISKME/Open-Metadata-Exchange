@@ -115,8 +115,8 @@ an empty folder is filled at the first start.
 ## The node database
 
 Every node has its own PostgreSQL (`ome-db`) for state that never goes over
-NNTP: which cards were saved under which CMS ID, and later the subscribed
-channels. FastAPI opens it at start and applies the SQL files in
+NNTP: which cards were saved or published under which CMS ID, and which
+channels the library subscribes to. FastAPI opens it at start and applies the SQL files in
 `server/migrations/` that are new. Without `OME_DATABASE_URL` FastAPI starts
 without it.
 
@@ -130,9 +130,13 @@ openssl rand -base64 24 > ome_db_password
 ```sh
 docker compose up -d ome-db                                   # start
 docker compose exec ome-db psql -U ome -d ome                 # inspect, \dt lists the tables
-docker compose down && docker compose up -d                   # the data stays
-docker compose rm -sf ome-db && docker volume rm "$(docker volume ls -q | grep '_ome_pgdata$')"   # reset: empty database
+docker compose down && docker compose up -d                   # the database stays
+docker compose rm -sf ome-db \
+  && docker volume rm "$(docker compose config | sed -n 's/^name: //p')_ome_pgdata"   # reset: empty database
 ```
+
+The reset only removes the volume `ome_pgdata` of this compose project, named after the
+project (`docker compose config` shows the name on its first line).
 
 `ome-db` publishes no port. FastAPI reaches it over the compose network, and
 `psql` runs inside the container. The tests use a throwaway database of their
@@ -151,22 +155,74 @@ Without `OME_DATABASE_URL` those tests are skipped.
 
 ### Plugin
 
+`cms_plugin` in `config.json` chooses the plugin of the node: the class that reads the
+metadata of your library system and, for DSpace, saves cards into it. The backend gets it as
+`CMS_PLUGIN`. Without it the node runs the generic plugin and has no channel of its own. See
+[the OME plugins](server/plugins/README.md), and [the DSpace plugin](#the-dspace-plugin) for a
+DSpace repository.
+
 ## Frontend
+
+The node serves the OME app on `/imls/`, and `/imls/ome.js` for a page of your own CMS. See
+[frontend/README.md](frontend/README.md).
 
 ### Integration into your platform
 
+A library shows OME inside a page of its own CMS or library system. The node serves the
+script, the page only needs an element and a script tag:
+
+```html
+<div data-ome data-base-path="/ome">Loading OME. If this stays, the OME node could not be reached.</div>
+<script type="module" src="https://node.example.org/imls/ome.js"></script>
+```
+
+- OME replaces the text in the element when it starts, or says that it could not load. The
+  reason is then in the console of the browser. The text only stays when `ome.js` itself did
+  not load.
+- `data-base-path` is the path of that page. Every path under it must show the same page,
+  so links and deep links into OME work (a rewrite rule, or a route like `/ome/**`).
+- Add a link to that page in the menu of the CMS, as for any other page. OME does not change
+  the menu of the page around it.
+- OME calls the API of the node that served `ome.js`. Set `data-api-url` only for another node.
+- OME leaves the page around it alone: no header or footer of its own, and its styles only apply
+  inside the element (its `<style>` tags go to `<head>`, its popups to `<body>`). It loads its
+  code, styles and icons only from the node.
+- With a Content Security Policy, allow the node in `script-src`, `style-src`, `connect-src`
+  and `img-src`, plus `data:` in `img-src`. Thumbnails of other libraries can be on any site,
+  so add `https:` to `img-src` to show them. OME adds `<style>` tags, so either allow `'unsafe-inline'` in `style-src` or
+  give the element `data-nonce` with the nonce of the page.
+- A page that adds the element later, such as a single-page app, works too: OME starts when the
+  element appears and stops when it goes.
+- OME has an accessibility statement and a privacy statement under its own path, such as
+  `/ome/accessibility` and `/ome/privacy`. Inside a CMS they have no link of their own, because the
+  footer belongs to the CMS. Link to them from the accessibility statement and the privacy policy
+  of the library website, or from its footer next to them.
+- The app on a node (`/imls/`) has `noindex` and the node has a `robots.txt` that keeps out
+  `/api/` and the API docs. On a CMS page the library decides if search engines index OME, as for
+  any other page.
+
+DSpace does not allow a script in a page, so it needs a route. `cms/dspace` builds the DSpace UI
+with a page `/ome`, a link "OME" in its menu, and loads `ome.js` through its theme config. See
+[the DSpace UI with OME](#the-dspace-ui-with-ome).
+
 ## DSpace test repository (development only)
 
-A local DSpace 10.1 to test OME against. It only starts with the profile `dev`.
+A local DSpace to test OME against. It only starts with the profile `dev`. Its version is
+`DSPACE_VER`, by default `dspace-10.1` (`docker-compose.yml` and `.env.example`): OME is tested
+against DSpace 10.1.
 It needs about 2 GB of free Docker memory and port 8080. Put the DSpace variables from
 `.env.example` in `.env` before the first start.
 
 ```sh
 docker compose --profile dev up -d     # start OME and DSpace
 docker compose --profile dev --profile dspace-ui up -d   # also the DSpace UI
-docker compose --profile "*" down      # stop everything, the data stays
-docker compose --profile "*" down -v   # stop and delete all DSpace data
+docker compose --profile "*" down      # stop everything, the volumes stay
+docker compose --profile "*" down -v   # stop and delete all volumes
 ```
+
+`down -v` deletes every volume of the project: the DSpace data and also the node database
+(`ome_pgdata`). The INN articles have no volume: they are gone after every `down`, with or
+without `-v`.
 
 ### Admin, collection and deposit account
 
@@ -203,10 +259,21 @@ seed. Every item stores the link to its page, and other nodes open it, so items 
 - REST API: `http://localhost:8080/server/api`
 - OAI-PMH, where OME reads: `http://localhost:8080/server/oai/request?verb=Identify`
 - SWORD v2, where OME saves: `http://localhost:8080/server/swordv2/servicedocument`
-- DSpace UI, only with the profile `dspace-ui`: `http://localhost:4001`
+- DSpace UI, only with the profile `dspace-ui`: `http://localhost:4001`, with OME at
+  `http://localhost:4001/ome`
 
 New items only show up in OAI-PMH after
 `docker compose --profile dev exec dspace /dspace/bin/dspace oai import`.
+
+### The DSpace UI with OME
+
+The profile `dspace-ui` builds the DSpace UI from its source with one extra page, `/ome`,
+and a link to it in the menu (`cms/dspace`). The first build takes about 15 minutes and 4 GB of Docker memory.
+`cms/dspace/config.prod.yml` loads `ome.js` from the node on `http://localhost:4000` (the
+frontend container, not `npm run start`). For another node, set
+`DSPACE_THEMES_0_HEADTAGS_0_ATTRIBUTES_SRC` to its `ome.js` in the `environment` of the
+`dspace-ui` service. After a change
+in `cms/dspace`, start with `--build`.
 
 ### The DSpace plugin
 

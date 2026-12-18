@@ -1,15 +1,18 @@
 """The resource page of a card and its route."""
 
+import asyncio
+import logging
 from datetime import UTC, datetime
 from http import HTTPStatus
 
 import nntp
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from server import ome_node, utils
-from server.main import app
+from server.main import app, read_post
 from server.plugins.ome_plugin import EducationResource
 from server.schemas import Attachment, NewsgroupPost, Post
 
@@ -56,7 +59,6 @@ def test_the_page_reads_the_card_in_metadata_json() -> None:
     assert resource.authors == ["Doe, Jane"]
     assert resource.micrositeResourceURL == CARD.source_url
     assert resource.license_title == "CC-BY-4.0"
-    assert resource.collections_titles == [CHANNEL]
 
 
 def test_a_post_without_a_card_uses_its_subject_and_body() -> None:
@@ -92,10 +94,8 @@ def test_a_card_without_a_date_gets_the_date_of_the_post() -> None:
     assert resource.createDate == datetime(2026, 11, 21, tzinfo=UTC)
 
 
-def test_summary_and_details_carry_the_channel() -> None:
-    post = a_post(metadata_json(CARD))
-    assert utils.post_to_summary(post).channel == CHANNEL
-    details = utils.post_to_details(post)
+def test_details_carry_the_channel() -> None:
+    details = utils.post_to_details(a_post(metadata_json(CARD)))
     assert details.channel == CHANNEL
     assert details.detailURL == PAGE_URL
 
@@ -105,6 +105,15 @@ def test_the_cards_of_a_channel_carry_update_date_for_the_frontend() -> None:
     details = utils.post_to_details(a_post(metadata_json(CARD))).model_dump(mode="json")
     assert details["updateDate"] == "2026-11-21T00:00:00Z"
     assert "updatedDate" not in details
+
+
+def test_the_cards_carry_their_channel_once_without_oerx_collections() -> None:
+    post = a_post(metadata_json(CARD))
+    details = utils.post_to_details(post).model_dump()
+    page = utils.post_to_page(post).resource.model_dump()
+    assert "collections" not in details
+    assert "collections_titles" not in page
+    assert details["channel"] == page["channel"] == CHANNEL
 
 
 @pytest.fixture
@@ -162,3 +171,53 @@ def test_an_article_this_node_cannot_read_gives_422() -> None:
 def test_an_unknown_channel_gives_404_from_inn() -> None:
     response = client.get("/api/imls/v2/resources/ome.does-not-exist/materials/1")
     assert response.status_code == HTTPStatus.NOT_FOUND
+
+
+@pytest.mark.thread_unsafe(reason="replaces ome_node.get_post for every thread")
+def test_a_failing_news_server_is_no_missing_card(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def failing(_channel: str, _article: int) -> Post:
+        raise nntp.NNTPTemporaryError(400, "Service temporarily unavailable")
+
+    monkeypatch.setattr(ome_node, "get_post", failing)
+    response = TestClient(app, raise_server_exceptions=False).get(PAGE_URL)
+    assert response.status_code == HTTPStatus.INTERNAL_SERVER_ERROR
+
+
+@pytest.mark.parametrize("code", [ome_node.NO_SUCH_GROUP, ome_node.NO_SUCH_ARTICLE])
+@pytest.mark.thread_unsafe(reason="replaces ome_node.get_post for every thread")
+def test_read_post_turns_a_missing_group_or_article_into_404(
+    monkeypatch: pytest.MonkeyPatch, code: int
+) -> None:
+    def missing(_channel: str, _article: int) -> Post:
+        raise nntp.NNTPTemporaryError(code, "Missing")
+
+    monkeypatch.setattr(ome_node, "get_post", missing)
+    with pytest.raises(HTTPException) as raised:
+        asyncio.run(read_post(CHANNEL, 7))
+    assert raised.value.status_code == HTTPStatus.NOT_FOUND
+    assert raised.value.detail == f"Card 7 not found in {CHANNEL}"
+
+
+@pytest.mark.usefixtures("unreadable_article")
+@pytest.mark.thread_unsafe(reason="replaces ome_node.get_post for every thread")
+def test_read_post_turns_an_unreadable_article_into_422(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with pytest.raises(HTTPException) as raised, caplog.at_level(logging.WARNING):
+        asyncio.run(read_post(CHANNEL, 7))
+    assert raised.value.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert f"Card {CHANNEL}/7 cannot be read" in caplog.text
+
+
+@pytest.mark.thread_unsafe(reason="replaces ome_node.get_post for every thread")
+def test_read_post_lets_other_news_server_errors_through(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def failing(_channel: str, _article: int) -> Post:
+        raise nntp.NNTPTemporaryError(400, "Service temporarily unavailable")
+
+    monkeypatch.setattr(ome_node, "get_post", failing)
+    with pytest.raises(nntp.NNTPTemporaryError):
+        asyncio.run(read_post(CHANNEL, 7))

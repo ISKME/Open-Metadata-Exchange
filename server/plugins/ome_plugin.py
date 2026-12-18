@@ -32,8 +32,6 @@ class EducationResource(BaseModel):
         # TBD: usage: Description of usage
     """
 
-    # from .pedigree_record import PedigreeRecord
-
     title: str = ""
     description: str = ""
     authors: list[str] = []
@@ -76,10 +74,7 @@ class ItemNotFoundError(LookupError):
 
 
 class OMEPlugin:
-    """
-    This class is a placeholder for the OMEPlugin functionality.
-    It is currently empty and does not implement any specific methods or properties.
-    """
+    """The base of a CMS plugin: a node without a CMS_PLUGIN runs with it as is."""
 
     mimetypes: tuple[str, ...] = ()
     # newsgroups is a dict but make it immutable for safety reasons. `ruff rule RUF012`
@@ -99,22 +94,12 @@ class OMEPlugin:
         raise NotImplementedError(msg)
 
     def make_metadata_card_from_url(self, url: str) -> EducationResource:
-        """
-        This method is a placeholder for creating a metadata card.
-        It currently does not implement any functionality.
-        """
         msg = "This method is not implemented yet."
         raise NotImplementedError(msg)
 
     def make_metadata_card_from_json(self, json_payload: str) -> EducationResource:
-        """
-        This method is a placeholder for creating a metadata card from JSON.
-        It currently does not implement any functionality.
-        """
         msg = "This method is not implemented yet."
         raise NotImplementedError(msg)
-
-    # def make_nntp_article(self, file_path: str) -> EducationResource:
 
     def save_resource(self, resource: EducationResource, ome_id: str) -> SavedItem:
         """Save a card from the network as an item in this library's CMS.

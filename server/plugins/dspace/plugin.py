@@ -305,7 +305,7 @@ class DSpacePlugin(OMEPlugin):
     def save_resource(self, resource: EducationResource, ome_id: str) -> SavedItem:
         """Deposit a card from the network as a new DSpace item, through SWORD v2.
 
-        Metadata only: the file stays behind the card's `source_url` (ADR 0011 §10).
+        Metadata only: the file stays behind the card's `source_url`.
         The item page is `<website>/items/<uuid>`, with the website that DSpace names
         as ``dspaceUI``, like the publish links. See `save_to_dspace()` in `save.py`
         for the settings and the errors.

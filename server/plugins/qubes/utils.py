@@ -40,7 +40,6 @@ def license_url_to_spdx_id(url: str) -> str:
 
 def extract_from_url(url: str) -> EducationResource:
     api_url = "https://qubeshub.org/oaipmh/"
-    # api_url = "http://ddev-qubeshub-web:80/oaipmh/"
     response = httpx2.get(
         api_url,
         params={"verb": "GetRecord", "metadataPrefix": "qdc", "identifier": url},

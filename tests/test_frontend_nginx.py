@@ -8,6 +8,7 @@ Host header it received.
 Skipped when Docker is not installed.
 """
 
+import gzip
 import json
 import re
 import shutil
@@ -28,12 +29,17 @@ NGINX_IMAGE = "nginx:latest"  # The same base image as Dockerfile-fe
 API_IMAGE = "python:3.13-alpine"
 DOCKER = shutil.which("docker")
 
-# Stand-in for FastAPI: answers every GET with the path and the Host header it received.
-FAKE_API = """
+# Stand-in for FastAPI: answers every GET with the path and the Host header it received,
+# except BROKEN_API_PATH, where it closes the connection without an answer.
+BROKEN_API_PATH = "/api/broken"
+FAKE_API = f"""
 import http.server, json
 class Echo(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        body = json.dumps({"path": self.path, "host": self.headers["Host"]}).encode()
+        if self.path == "{BROKEN_API_PATH}":
+            self.close_connection = True
+            return
+        body = json.dumps({{"path": self.path, "host": self.headers["Host"]}}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -41,16 +47,15 @@ class Echo(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 http.server.ThreadingHTTPServer(("", 8000), Echo).serve_forever()
 """
+APP_BUNDLE = "export const app = 'OME';\n" * 20
 PING_API = "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/')"
 
 # Paths that FastAPI serves, and that the website must pass on to it.
 FASTAPI_PATHS = [
-    "/api/list",
+    "/api/imls/v2/explore-oer-exchange/",
     "/docs",
     "/redoc",
     "/openapi.json",
-    "/channels",
-    "/channel/ome.test",
 ]
 
 pytestmark = [
@@ -86,6 +91,8 @@ def site(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     root = tmp_path_factory.mktemp("html")
     (root / "imls").mkdir()
     (root / "imls" / "index.html").write_text("<html>OME frontend</html>\n")
+    (root / "imls" / "assets").mkdir()
+    (root / "imls" / "assets" / "app.js").write_text(APP_BUNDLE)
     shutil.copy(START_PAGE, root / "index.html")
     # pytest makes its folders for the owner only; nginx workers run as another user.
     for path in (
@@ -93,6 +100,8 @@ def site(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
         root / "imls",
         root / "index.html",
         root / "imls" / "index.html",
+        root / "imls" / "assets",
+        root / "imls" / "assets" / "app.js",
     ):
         path.chmod(0o755)
 
@@ -187,8 +196,22 @@ def test_fastapi_gets_the_request(site: str, path: str) -> None:
     assert status == 200, f"{path} gives {status}: is FastAPI reached on port 8000?"
     received = json.loads(body)
     assert received["path"] == path
-    # FastAPI builds links (url_for) from Host: this site, not fastapi-server.
+    # FastAPI builds its redirects from Host: this site, not fastapi-server.
     assert received["host"] == site.removeprefix("http://")
+
+
+def test_a_cms_page_can_read_a_failed_api_answer(site: str) -> None:
+    """With the CORS header on the 502 page, another origin reads the 502."""
+    with pytest.raises(urllib.error.HTTPError) as failed:
+        urllib.request.urlopen(f"{site}{BROKEN_API_PATH}", timeout=5)  # noqa: S310
+    assert failed.value.code == 502
+    assert failed.value.headers["Access-Control-Allow-Origin"] == "*"
+
+
+@pytest.mark.parametrize("path", ["/channels", "/channel/ome.test"])
+def test_old_channel_pages_are_gone(site: str, path: str) -> None:
+    status, _body = get(f"{site}{path}")
+    assert status == 404
 
 
 def test_redirect_keeps_the_host_port(site: str) -> None:
@@ -204,6 +227,15 @@ def test_frontend_page_is_served(site: str) -> None:
     status, body = get(f"{site}/imls/")
     assert status == 200
     assert "OME frontend" in body
+
+
+def test_the_app_bundle_is_compressed(site: str) -> None:
+    request = urllib.request.Request(  # noqa: S310 - local URL
+        f"{site}/imls/assets/app.js", headers={"Accept-Encoding": "gzip"}
+    )
+    with urllib.request.urlopen(request, timeout=5) as response:  # noqa: S310
+        assert response.headers["Content-Encoding"] == "gzip"
+        assert gzip.decompress(response.read()).decode() == APP_BUNDLE
 
 
 def test_start_page_has_no_fixed_host() -> None:

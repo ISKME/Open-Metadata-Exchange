@@ -1,0 +1,4 @@
+# Prettier formats only src/, without the generated schema.
+/*
+!/src
+/src/api/schema.d.ts
