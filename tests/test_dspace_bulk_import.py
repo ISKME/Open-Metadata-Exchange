@@ -60,7 +60,7 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
         token = params.get("resumptionToken", "")
         if not token:
             # A new read of the collection. CI repeats the body of a test with the
-            # same fixture (--iterations, #448), so forget the earlier reads.
+            # same fixture (--iterations), so forget the earlier reads.
             requests.clear()
         requests.append(params)
         return pages[token]

@@ -129,7 +129,7 @@ def to_metadata(item: SeedItem) -> dict[str, list[dict[str, str]]]:
         "dc.date.issued": [item.date],
         "dc.type": [item.type],
         "dc.language.iso": [item.language],
-        # Not dc.source: saved OME items carry their Message-ID there (ADR 0011)
+        # Not dc.source: saved OME items carry their Message-ID there
         "dc.relation.uri": [item.url],
     }
     return {

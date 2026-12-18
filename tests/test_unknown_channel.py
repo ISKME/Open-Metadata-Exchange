@@ -1,4 +1,4 @@
-"""A channel that INN does not have gives 404 on the channel routes (#416)."""
+"""A channel that INN does not have gives 404 on the channel routes."""
 
 import re
 from http import HTTPStatus

@@ -190,8 +190,8 @@ async def create_post(
 ) -> bool:
     """Publish an item of this library's CMS to the network.
 
-    With a database, the node remembers which CMS item the new article belongs to
-    (#228). Publishing the same item again refers to its newest article, so the
+    With a database, the node remembers which CMS item the new article belongs to.
+    Publishing the same item again refers to its newest article, so the
     new one lands in the same thread.
     """
     plugin = ome_node.plugin
@@ -249,7 +249,7 @@ async def import_post(name: str, card: CardRef) -> bool:
 
 
 def current_plugin() -> OMEPlugin:
-    """The plugin of this node. Later a middleware picks it per library (ADR 0011)."""
+    """The plugin of this node. Later a middleware picks it per library."""
     return ome_node.plugin
 
 
@@ -312,7 +312,7 @@ async def save_card(
     The NNTP client and the plugin are synchronous, so both run in a thread:
     saving may take seconds, and the event loop keeps serving other requests.
     The route answers 409 with the existing item when the node's mapping table
-    knows the card (saved before, or published by this node, #228), or when the
+    knows the card (saved before, or published by this node), or when the
     plugin finds it in the CMS and raises CardAlreadySavedError. The table also
     knows an item that still waits in the review workflow of the CMS.
     """
@@ -373,7 +373,7 @@ async def subscribed(
     search: Annotated[str, Query(alias="f.search", max_length=200)] = "",
     tenant: Annotated[list[str] | None, Query()] = None,
 ) -> BrowseResponse:
-    """The channels this library subscribes to, for "Subscribed Content" (#356)."""
+    """The channels this library subscribes to, for "Subscribed Content"."""
     pool = require_db(pool)
     async with pool.connection() as conn:
         found = await subscriptions.all_subscriptions(conn)
@@ -397,7 +397,7 @@ async def subscribe(
     _id: int,
     pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
 ) -> SubscriptionState:
-    """Subscribe this library to a channel of the network (#356).
+    """Subscribe this library to a channel of the network.
 
     `_id` is in the path because the frontend sends it; a channel is enough.
     """
@@ -420,7 +420,7 @@ async def unsubscribe(
     _id: int,
     pool: Annotated[AsyncConnectionPool | None, Depends(node_db)],
 ) -> SubscriptionState:
-    """Stop the subscription to a channel (#356). Also fine when there was none,
+    """Stop the subscription to a channel. Also fine when there was none,
     so a second click or a channel that is gone from INN gives no error."""
     pool = require_db(pool)
     async with pool.connection() as conn:

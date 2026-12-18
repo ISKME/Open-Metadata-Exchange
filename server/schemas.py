@@ -131,7 +131,7 @@ class CardRef(BaseModel):
 
 
 class SaveResponse(SavedItem):
-    """200 of `POST /api/channel/{name}/save` (#227)."""
+    """200 of `POST /api/channel/{name}/save`."""
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -153,7 +153,7 @@ class ErrorResponse(BaseModel):
 
 
 class SubscriptionState(BaseModel):
-    """200 of subscribe and unsubscribe (#356): `since` is None when not subscribed."""
+    """200 of subscribe and unsubscribe: `since` is None when not subscribed."""
 
     channel: str
     subscribed: bool

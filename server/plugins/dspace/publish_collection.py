@@ -15,8 +15,8 @@ Reads the collection with :func:`bulk_import.read_items` and calls
 ``POST /api/publish_url`` once for each item that is new. It skips:
 
 - items it published before. They are kept in a local JSON file (``--state``)
-  until the node keeps this mapping itself (#228);
-- items saved from OME. Saving puts the OME Message-ID in ``dc.source`` (#221),
+  until the node keeps this mapping itself;
+- items saved from OME. Saving puts the OME Message-ID in ``dc.source``,
   so these items are not our own material;
 - items without ``dc.identifier.uri``. ``publish_url`` needs that handle URL.
 
@@ -25,7 +25,7 @@ status 1 at the end. The refused item is not remembered, so the next run tries
 it again.
 
 Run ``dspace oai import`` in the DSpace container first, otherwise new items
-are missing from OAI-PMH (ADR 0010).
+are missing from OAI-PMH.
 """
 
 import argparse

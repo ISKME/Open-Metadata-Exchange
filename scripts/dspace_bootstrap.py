@@ -8,7 +8,7 @@
 # ///
 
 """
-Set up the DSpace test repository of the Compose profile `dev` (#215).
+Set up the DSpace test repository of the Compose profile `dev`.
 
 Creates the admin, one community, one collection in it, and an OME deposit
 account that may only submit to that collection. Safe to run again: it looks up

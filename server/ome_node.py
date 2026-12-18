@@ -99,7 +99,7 @@ def create_post(post: Post, references: str = "") -> str | bool:
     """Post an article. Returns its Message-ID, or True when INN's reply has none.
 
     `references` is the Message-ID of an earlier article about the same item, so
-    the new article lands in the same thread (#228).
+    the new article lands in the same thread.
     """
     with ClientContextManager() as nntp_client:
         message = MIMEMultipart()

@@ -1,4 +1,4 @@
-"""The NNTP connection pool closes the connections it does not keep (#451).
+"""The NNTP connection pool closes the connections it does not keep.
 
 A fake NNTP client stands in for INN, and every test makes a pool of its own, so
 the pool of the node is not touched and the tests can run on parallel threads.

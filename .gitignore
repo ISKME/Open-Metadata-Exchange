@@ -187,11 +187,11 @@ cython_debug/
 # Un-Ignore the following directories
 !frontend/config/build
 
-# Course material of the lecturers, never in git (#219)
+# Course material of the lecturers, never in git
 seed/local/
 
-# State of server/plugins/dspace/publish_collection.py (#225)
+# State of server/plugins/dspace/publish_collection.py
 dspace_published.json
 
-# The password of the node database, a Docker secret (#298)
+# The password of the node database, a Docker secret
 ome_db_password

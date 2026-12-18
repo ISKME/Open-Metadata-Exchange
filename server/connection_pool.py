@@ -9,7 +9,7 @@ class ClientFactory(PooledObjectFactory):
     def createInstance(self) -> PooledObject:  # noqa: N802
         # Environment variable NNTP_SERVER is defined in docker-compose.yml file.
         # Not "localhost": on Windows that tries IPv6 first and every new
-        # connection to INN in Docker then takes 2 s (#451).
+        # connection to INN in Docker then takes 2 s.
         inn_server_name = os.getenv("NNTP_SERVER", "127.0.0.1")
         inn_username = os.getenv("NNTP_USER", "")
         inn_password = os.getenv("NNTP_PASSWD", "")
@@ -27,7 +27,7 @@ class ClientFactory(PooledObjectFactory):
         return PooledObject(nntp_client)
 
     def destroy(self, pooled_object: PooledObject) -> None:
-        """Close the connection, so INN does not keep it open (#451).
+        """Close the connection, so INN does not keep it open.
 
         pond destroys a connection it does not keep: one returned to a full pool,
         or one borrowed for longer than `borrowed_timeout`.

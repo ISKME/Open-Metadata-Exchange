@@ -127,7 +127,7 @@ class OMEPlugin:
         raise NotImplementedError(msg)
 
     def cms_item_from_url(self, url: str) -> SavedItem:
-        """The CMS ID and URL of the item a link points to (#228).
+        """The CMS ID and URL of the item a link points to.
 
         Publishing stores them next to the Message-ID of the new article, so a
         second publish or a save of the card finds the item. Raise the same errors

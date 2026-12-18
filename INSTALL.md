@@ -157,7 +157,7 @@ Without `OME_DATABASE_URL` those tests are skipped.
 
 ## DSpace test repository (development only)
 
-A local DSpace 10.1 to test OME against (ADR 0010). It only starts with the profile `dev`.
+A local DSpace 10.1 to test OME against. It only starts with the profile `dev`.
 It needs about 2 GB of free Docker memory and port 8080. Put the DSpace variables from
 `.env.example` in `.env` before the first start.
 

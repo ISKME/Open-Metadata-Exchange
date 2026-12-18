@@ -1,6 +1,6 @@
 """The channel of another library loads under its newsgroup name.
 
-INN carries the group of another node, but no loaded plugin declares it (#413).
+INN carries the group of another node, but no loaded plugin declares it.
 """
 
 from datetime import UTC, datetime
@@ -103,7 +103,7 @@ def test_browse_shows_an_article_of_another_library() -> None:
     ]
 
 
-# ---------- the channels come from INN (#310) ----------
+# ---------- the channels come from INN ----------
 
 
 def post_in(channel: str, day: int) -> Post:

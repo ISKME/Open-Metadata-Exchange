@@ -1,4 +1,4 @@
-"""Saving a card as a DSpace item (#223), against a fake DSpace."""
+"""Saving a card as a DSpace item, against a fake DSpace."""
 
 import base64
 import xml.etree.ElementTree as ET
@@ -186,7 +186,7 @@ def test_the_exact_match_need_not_be_the_first_hit() -> None:
 
 
 def test_the_exists_error_is_the_generic_card_already_saved_error() -> None:
-    """main.py can answer 409 without knowing DSpace (#325)."""
+    """main.py can answer 409 without knowing DSpace."""
     existing = SavedItem(cms_id=OLD_UUID, cms_url=f"{UI_URL}/items/{OLD_UUID}")
     error = save.DSpaceItemExistsError(existing)
     assert isinstance(error, CardAlreadySavedError)

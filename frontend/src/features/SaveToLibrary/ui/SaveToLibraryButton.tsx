@@ -15,7 +15,6 @@ interface SaveToLibraryButtonProps {
   size?: 'small' | 'medium' | 'large';
 }
 
-// Texts are provisional until the wireframe of issue #233 is agreed.
 const LABELS: Record<State, string> = {
   ready: 'Save to my library',
   saving: 'Saving…',
