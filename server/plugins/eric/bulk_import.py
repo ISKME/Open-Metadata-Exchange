@@ -65,8 +65,6 @@ def bulk_import(url: str = URL) -> str:
     # The eric_ome_metadata.json file should be in the same directory as this script.
     if not (json_ome_metedata_path := here / "eric_ome_metadata.json").exists():
         docs = json.loads(json_path.read_text())["response"]["docs"]
-        # temp = "\n".join(bulk_translate_to_json(docs))
-        # json_ome_metedata_path.write_text(f"[\n{temp}\n]")
         json_ome_metedata_path.write_text(bulk_translate_to_json(docs))
 
     return json.loads(json_ome_metedata_path.read_text())

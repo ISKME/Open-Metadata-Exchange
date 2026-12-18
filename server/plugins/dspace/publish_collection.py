@@ -14,8 +14,7 @@ Publish every item of a DSpace collection to this OME node.
 Reads the collection with :func:`bulk_import.read_items` and calls
 ``POST /api/publish_url`` once for each item that is new. It skips:
 
-- items it published before. They are kept in a local JSON file (``--state``)
-  until the node keeps this mapping itself;
+- items it published before. They are kept in a local JSON file (``--state``);
 - items saved from OME. Saving puts the OME Message-ID in ``dc.source``,
   so these items are not our own material;
 - items without ``dc.identifier.uri``. ``publish_url`` needs that handle URL.

@@ -56,18 +56,16 @@ def test_a_card_without_a_number_gives_422(body: dict | None) -> None:
     )
 
 
-def test_the_contract_is_in_the_openapi_docs() -> None:
-    operation = client.get("/openapi.json").json()["paths"]["/api/channel/{name}/save"][
-        "post"
-    ]
+def test_the_contract_is_in_the_openapi_docs(openapi: dict) -> None:
+    operation = openapi["paths"]["/api/channel/{name}/save"]["post"]
     assert [p["name"] for p in operation["parameters"]] == ["name"]
     assert set(operation["responses"]) == {"200", "404", "409", "422", "501", "502"}
 
 
-def test_every_documented_answer_has_an_example_for_the_frontend_mocks() -> None:
-    operation = client.get("/openapi.json").json()["paths"]["/api/channel/{name}/save"][
-        "post"
-    ]
+def test_every_documented_answer_has_an_example_for_the_frontend_mocks(
+    openapi: dict,
+) -> None:
+    operation = openapi["paths"]["/api/channel/{name}/save"]["post"]
     for status in ("404", "409", "422", "501", "502"):
         assert (
             "example" in operation["responses"][status]["content"]["application/json"]
@@ -76,10 +74,10 @@ def test_every_documented_answer_has_an_example_for_the_frontend_mocks() -> None
     assert SaveResponse(**example).status == "saved"
 
 
-def test_409_gives_the_existing_item_so_the_button_can_link_to_it() -> None:
-    operation = client.get("/openapi.json").json()["paths"]["/api/channel/{name}/save"][
-        "post"
-    ]
+def test_409_gives_the_existing_item_so_the_button_can_link_to_it(
+    openapi: dict,
+) -> None:
+    operation = openapi["paths"]["/api/channel/{name}/save"]["post"]
     detail = operation["responses"]["409"]["content"]["application/json"]["example"][
         "detail"
     ]

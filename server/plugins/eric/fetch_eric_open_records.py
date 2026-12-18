@@ -58,14 +58,3 @@ if __name__ == "__main__":
     import asyncio
 
     asyncio.run(fetch_eric_open_records())
-
-# with csv_filepath.open(newline="") as in_file, json_filepath.open("w") as out_file:
-#    out_file.write("[\n")  # Start the JSON array.
-#    for i, row in enumerate(csv.DictReader(in_file)):
-#        if i % 10 == 0:
-#            print(i, row["id"])
-#        out_file.write(json.dumps(row, indent=2) + ",\n")
-#    # JSON array syntax: Remove the comma and return characters after the last item.
-#    out_file.seek(out_file.tell() - 2)
-#    out_file.write("\n]\n")  # End the JSON array.
-# print(f"Created {json_filepath} from {csv_filepath}.")

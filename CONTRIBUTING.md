@@ -13,15 +13,14 @@ The repository uses three tools that contributors will need to interact with:
 
 ## uv
 
-To isolate this project from other projects that use Python, we encourage you to create
-a [`venv`](https://docs.python.org/3/library/venv.html) with the commands:
+To isolate this project from other projects that use Python, `uv` installs the packages in
+a [`venv`](https://docs.python.org/3/library/venv.html) in `.venv`, the same way CI does:
 
 ```bash
-uv --python=3.13 venv
-source .venv/bin/activate
-uv pip install --upgrade pip
-pip install --editable .
+uv sync --group dev
 ```
+
+Add `--group docs` to also build the documentation.
 
 ## pre-commit
 
@@ -37,7 +36,88 @@ pre-commit install
 
 This project requires that a current version of `Docker Desktop` is properly installed.
 
+## Python tests
+
+CI runs the tests in two jobs of `.github/workflows/ci.yml`, on Linux. The job
+`inn-docker_uv` has INN and PostgreSQL as services on the runner, and runs:
+
+```bash
+uv run pytest --iterations=8 --parallel-threads=auto --ignore-gil-enabled
+```
+
+This runs each test in several threads at once, 8 times in each thread
+([pytest-run-parallel](https://github.com/Quansight-Labs/pytest-run-parallel)), to find code
+that is not safe in threads.
+
+The job `peering` has no services. It runs the peering tests, which start two INN nodes of
+their own in Docker that must exchange an article (see
+[tests/peering/README.md](tests/peering/README.md)):
+
+```bash
+uv run pytest tests/peering -m peering -v
+```
+
+A plain `uv run pytest` skips the peering tests.
+
+### What a test needs
+
+* **INN on port 119.** A test module that imports the app (`server/main.py`) or the NNTP pool
+  connects to INN when pytest collects it. It reads the address from `NNTP_SERVER` (default
+  `127.0.0.1`) and always uses port 119.
+* **A database.** The tests of the node database need `OME_DATABASE_URL` and are skipped
+  without it. Use a throwaway database, never the one of your node: the tests create schemas
+  of their own.
+* **Docker.** `tests/test_frontend_nginx.py` starts nginx with the config of the frontend image,
+  and is skipped without Docker.
+
+Most tests need nothing of this. For example, these run on the host with `.venv` alone:
+
+```bash
+uv run pytest tests/test_dspace_save.py tests/test_schemas.py tests/test_oai_pmh.py
+```
+
+`tests/test_frontend_nginx.py` also runs on the host, with Docker:
+
+```bash
+uv run pytest tests/test_frontend_nginx.py
+```
+
+### All tests on your own machine
+
+The `nntp-server` container publishes INN on port 1119 of the host, not on 119. The reliable
+way, also on a Mac, is to run pytest in a container on the compose network, next to INN and a
+throwaway database. From the root of the repository:
+
+```bash
+docker compose build nntp-server fastapi-server
+docker compose up -d nntp-server
+net="$(docker compose ps --format '{{.Networks}}' nntp-server)"
+docker run -d --rm --name ome-db-test --network "$net" \
+  -e POSTGRES_DB=ome -e POSTGRES_USER=ome -e POSTGRES_PASSWORD=ome postgres:18
+until docker exec ome-db-test pg_isready -h 127.0.0.1 -U ome -d ome > /dev/null; do sleep 1; done
+docker run --rm --network "$net" -v "$PWD:/app:ro" -w /app \
+  -e NNTP_SERVER=nntp-server -e OME_DATABASE_URL=postgresql://ome:ome@ome-db-test:5432/ome \
+  -e UV_PROJECT_ENVIRONMENT=/tmp/venv --entrypoint sh fastapi \
+  -c 'uv run --frozen --group dev pytest -p no:cacheprovider'
+docker stop ome-db-test
+```
+
+* `pg_isready` asks over TCP, because PostgreSQL first starts without TCP to set up the
+  database. The tests only start when the database is ready.
+* The container uses the image of `fastapi-server` (`fastapi`) and mounts the repository
+  read-only. `UV_PROJECT_ENVIRONMENT` puts its `venv` in `/tmp`, and `-p no:cacheprovider`
+  stops pytest from writing its cache into the repository.
+* Add the arguments of pytest after `pytest`, for example a test file or `-k <name>`.
+* `tests/test_frontend_nginx.py` is skipped in the container, because it has no Docker. Run it
+  on the host.
+* `test_pynntp_client` in `tests/test_ome_node.py` expects an INN with only its default
+  newsgroups, as in CI. It fails against an INN that has channels.
+
+"The node database" in [INSTALL.md](INSTALL.md) shows how to run only the database tests on the host.
+
 ## Frontend packages
+
+The tests, lint and build of the frontend are in [frontend/README.md](frontend/README.md).
 
 The npm packages in `frontend/` are kept up to date like this:
 
@@ -49,23 +129,6 @@ The npm packages in `frontend/` are kept up to date like this:
 * The same job prints `npm outdated` as a report. It does not fail on outdated packages.
 * A package that the code in `frontend/src` imports belongs in `dependencies`, not in
   `devDependencies`, so that `npm audit --omit=dev` shows what ends up in the browser.
-
-Dependabot skips these major updates in `.github/dependabot.yml` on purpose. Remove the entry
-when the reason is gone:
-
-* React 19: `ckeditor4-react` only supports React 18
-* video.js 9 and later: `videojs-hls-quality-selector` only works with video.js 8
-* `@grapesjs/react` 2 and grapesjs 0.23: `@grapesjs/react` 2 depends on React 19 itself and
-  only supports grapesjs 0.22
-* ESLint 10: `eslint-config-airbnb-extended`, `eslint-plugin-react`, `eslint-plugin-import` and
-  `eslint-plugin-jsx-a11y` only support ESLint 9, and `eslint-plugin-react` crashes on ESLint 10
-
-TypeScript 7 has no compiler API yet, and `typescript-eslint`, `ts-loader` and `ts-node` need
-one. In `frontend/package.json`, `typescript` is therefore an npm alias of
-`@typescript/typescript6`, which gives these tools the API of TypeScript 6, and
-`@typescript/native` is TypeScript 7, whose `tsc` is the one `npm run typecheck` uses.
-Dependabot skips `typescript` 6.1 and later, so that it does not replace the alias. Remove the
-alias and that entry when these three tools support TypeScript 7.
 
 ## Starting from scratch
 

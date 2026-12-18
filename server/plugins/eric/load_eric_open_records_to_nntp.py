@@ -49,12 +49,6 @@ def nntp_write(payload: dict, newsgroup: str = "") -> bool:
         "From": "GitHub Actions <actions@github.com>",
         "Newsgroups": newsgroup or "ome.eric",
     }
-    # for key in tuple(payload):
-    #    if key != "id":
-    #        payload.pop(key)
-    # body=json.dumps(payload)
-    # print(f"{body = }")
-    # exit(1)
     return nntp_client.post(headers=headers, body=json.dumps(payload, indent=2))
 
 

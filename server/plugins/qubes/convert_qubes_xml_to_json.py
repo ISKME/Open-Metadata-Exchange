@@ -65,7 +65,6 @@ def old_to_new_dict(old_dict: dict[str, dict | str]) -> dict[str, str]:
     >>> old_to_new_dict(old_dict) == new_dict
     True
     """
-    # print(f"{type(old_dict)}: {old_dict = }")
     new_dict = {}
     for key, value in old_dict.items():
         if isinstance(value, dict):

@@ -1,8 +1,8 @@
 """The node's own PostgreSQL database.
 
-Saved cards and, later, subscribed channels live here, never in NNTP. For now
-everything is in the schema `public`. Later a middleware picks a schema per
-library, so `migrate()` already takes the schema as an argument.
+Saved cards and subscribed channels live here, never in NNTP. Everything is in
+the schema `public`. `migrate()` takes the schema as an argument, so the same
+migrations can run in a schema per library.
 
 The routes use an async pool, so a query never blocks the event loop. The
 migrations run once at start-up, before the node takes requests, on a plain

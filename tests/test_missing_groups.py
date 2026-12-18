@@ -1,5 +1,6 @@
-"""One bad article or one missing group must not break the browse routes."""
+"""One bad article or one missing group must not break Explore and search."""
 
+import logging
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from typing import NoReturn, Self
@@ -35,6 +36,11 @@ def test_an_article_with_an_unreadable_date_gets_the_date_of_the_server() -> Non
 def test_an_article_keeps_its_own_date() -> None:
     post = ome_node.from_post(an_article({"Date": "Sat, 21 Nov 2026 20:00:00 +0100"}))
     assert post.date == datetime(2026, 11, 21, 19, tzinfo=UTC)
+
+
+def test_a_date_without_a_time_zone_is_in_utc() -> None:
+    post = ome_node.from_post(an_article({"Date": "Wed, 01 Jan 2020 10:00:00"}))
+    assert post.date == datetime(2020, 1, 1, 10, tzinfo=UTC)
 
 
 def test_an_article_with_a_latin_1_header_the_node_does_not_use_is_read() -> None:
@@ -80,6 +86,7 @@ def only_the_first_group_on_inn(monkeypatch: pytest.MonkeyPatch) -> str:
 
     monkeypatch.setattr(utils, "channel_summary", summary)
     monkeypatch.setattr(utils, "get_last_n_posts", last_posts)
+    monkeypatch.setattr(utils, "get_all_posts", last_posts)
     return first
 
 
@@ -88,21 +95,24 @@ def test_explore_skips_a_group_that_is_missing_on_inn(
 ) -> None:
     response = client.get("/api/imls/v2/explore-oer-exchange/")
     assert response.status_code == HTTPStatus.OK
-    channels = response.json()["sections"][1]["data"]
+    [section] = response.json()["sections"]
+    channels = section["data"]
     assert [channel["slug"] for channel in channels] == [only_the_first_group_on_inn]
 
 
-def test_browse_skips_a_group_that_is_missing_on_inn(
+def test_search_skips_a_group_that_is_missing_on_inn(
     only_the_first_group_on_inn: str,
 ) -> None:
-    response = client.get("/api/imls/v2/collections/browse/")
+    response = client.get("/api/imls/v2/resources/")
     assert response.status_code == HTTPStatus.OK
-    collections = response.json()["collections"]
-    assert [item["channel"] for item in collections["items"]] == [
+    resources = response.json()["resources"]
+    assert [item["channel"] for item in resources["items"]] == [
         only_the_first_group_on_inn
     ]
-    channel_filter = collections["filters"][0]["items"]
-    assert [item["slug"] for item in channel_filter] == [only_the_first_group_on_inn]
+    [channel_filter] = [f for f in resources["filters"] if f["keyword"] == "channel"]
+    assert [item["slug"] for item in channel_filter["items"]] == [
+        only_the_first_group_on_inn
+    ]
 
 
 LAST = 20  # the groups of the fake INN have the articles 1 to 20
@@ -174,6 +184,13 @@ class FakeINN:
             return number, *article
         return number, {"Subject": f"Card {number}"}, "Body"
 
+    def over(self, numbers: tuple[int, int]) -> list[tuple[int, dict[str, str]]]:
+        first, last = numbers
+        return [(n, {"Message-ID": f"<{n}@fake>"}) for n in range(last, first - 1, -1)]
+
+    def stat(self, number: int) -> tuple[int, str]:
+        return number, f"<{number}@fake>"
+
 
 def bad_newest_articles(
     monkeypatch: pytest.MonkeyPatch, newest: list[Article | None]
@@ -185,6 +202,7 @@ def bad_newest_articles(
         utils, "channels_on_inn", lambda: iter([Channel(name=first, description="")])
     )
     monkeypatch.setattr(ome_node, "ClientContextManager", lambda: FakeINN(newest))
+    ome_node.post_cache.clear()
     return first
 
 
@@ -207,13 +225,34 @@ def test_each_unreadable_article_raises_validation_error(article: Article) -> No
 @pytest.mark.thread_unsafe(reason="replaces ome_node.ClientContextManager")
 def test_get_last_n_posts_skips_cancelled_and_unreadable_articles(
     monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
     newest: list[Article | None],
 ) -> None:
     channel = bad_newest_articles(monkeypatch, newest)
-    posts = list(ome_node.get_last_n_posts(channel, 3))
+    with caplog.at_level(logging.INFO, logger=ome_node.__name__):
+        posts = list(ome_node.get_last_n_posts(channel, 3))
     assert [post.id for post in posts] == newest_good(newest, 3)
-    assert f"Skipping {channel}/{LAST}" in capsys.readouterr().out
+    assert f"Skipping {channel}/{LAST}" in caplog.text
+
+
+@pytest.mark.parametrize("article", UNREADABLE.values(), ids=UNREADABLE.keys())
+@pytest.mark.thread_unsafe(reason="replaces ome_node.ClientContextManager")
+def test_a_skipped_unreadable_article_logs_why(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    article: Article,
+) -> None:
+    channel = bad_newest_articles(monkeypatch, [article])
+    caplog.clear()  # CI repeats the body with the same fixture
+    prefix = f"Skipping {channel}/{LAST}: this node cannot read it: "
+    with caplog.at_level(logging.WARNING, logger=ome_node.__name__):
+        list(ome_node.get_last_n_posts(channel, 1))
+    [why] = [
+        record.getMessage().removeprefix(prefix)
+        for record in caplog.records
+        if record.getMessage().startswith(prefix)
+    ]
+    assert why.strip()
 
 
 @pytest.mark.parametrize("newest", NEWEST)
@@ -254,7 +293,8 @@ def test_explore_skips_cancelled_and_unreadable_articles(
     channel = bad_newest_articles(monkeypatch, newest)
     response = client.get("/api/imls/v2/explore-oer-exchange/")
     assert response.status_code == HTTPStatus.OK
-    channels = response.json()["sections"][1]["data"]
+    [section] = response.json()["sections"]
+    channels = section["data"]
     assert [item["slug"] for item in channels] == [channel]
     # a good article was read: without one, lastModified is a year ago
     last_modified = datetime.fromisoformat(channels[0]["lastModified"])
@@ -263,23 +303,13 @@ def test_explore_skips_cancelled_and_unreadable_articles(
 
 @pytest.mark.parametrize("newest", NEWEST)
 @pytest.mark.thread_unsafe(reason="replaces ome_node.ClientContextManager and INN")
-def test_browse_skips_cancelled_and_unreadable_articles(
-    monkeypatch: pytest.MonkeyPatch, newest: list[Article | None]
-) -> None:
-    bad_newest_articles(monkeypatch, newest)
-    response = client.get("/api/imls/v2/collections/browse/", params={"per_page": 3})
-    assert response.status_code == HTTPStatus.OK
-    items = response.json()["collections"]["items"]
-    assert sorted(item["id"] for item in items) == sorted(newest_good(newest, 3))
-
-
-@pytest.mark.parametrize("newest", NEWEST)
-@pytest.mark.thread_unsafe(reason="replaces ome_node.ClientContextManager and INN")
-def test_channel_resources_skip_cancelled_and_unreadable_articles(
+def test_search_skips_cancelled_and_unreadable_articles(
     monkeypatch: pytest.MonkeyPatch, newest: list[Article | None]
 ) -> None:
     channel = bad_newest_articles(monkeypatch, newest)
-    response = client.get(f"/api/imls/v2/collections/{channel}/0/resources")
+    response = client.get(
+        "/api/imls/v2/resources/", params={"channel": channel, "per_page": 100}
+    )
     assert response.status_code == HTTPStatus.OK
     items = response.json()["resources"]["items"]
-    assert [item["id"] for item in items] == newest_good(newest, 10)
+    assert sorted(item["id"] for item in items) == sorted(newest_good(newest, LAST))

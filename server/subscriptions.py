@@ -3,8 +3,8 @@ The channels this library subscribes to: the table ``subscriptions``.
 
 A librarian subscribes to a channel of another library. The node keeps the
 subscription in its own database, so it survives a restart, and remembers since
-when: processing the new articles of a channel starts there. Every library
-gets its own schema, so the table has no tenant column.
+when: processing the new articles of a channel starts there. Every library gets
+its own schema, so the table has no tenant column.
 """
 
 from datetime import datetime
@@ -45,15 +45,6 @@ async def unsubscribe(conn: AsyncConnection, channel: str) -> bool:
         "DELETE FROM subscriptions WHERE channel = %s", [channel]
     )
     return cursor.rowcount > 0
-
-
-async def find(conn: AsyncConnection, channel: str) -> Subscription | None:
-    """The subscription to a channel, or None."""
-    async with conn.cursor(row_factory=class_row(Subscription)) as cursor:
-        await cursor.execute(
-            "SELECT channel, since FROM subscriptions WHERE channel = %s", [channel]
-        )
-        return await cursor.fetchone()
 
 
 async def all_subscriptions(conn: AsyncConnection) -> list[Subscription]:

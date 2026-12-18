@@ -1,117 +1,123 @@
-import { configs as airbnb } from 'eslint-config-airbnb-extended/legacy';
-import react from 'eslint-plugin-react';
+import js from '@eslint/js';
+import eslintReact from '@eslint-react/eslint-plugin';
+import prettier from 'eslint-config-prettier';
+import { defineConfig, globalIgnores } from 'eslint/config';
+import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
+import importX from 'eslint-plugin-import-x';
+import jsxA11y from 'eslint-plugin-jsx-a11y-x';
 import reactHooks from 'eslint-plugin-react-hooks';
-import tseslint from 'typescript-eslint';
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
 import globals from 'globals';
+import tseslint from 'typescript-eslint';
 
-export default [
-    {
-        ignores: ['build/**', 'node_modules/**'],
+const SRC = path.join(import.meta.dirname, 'src');
+const NEW_CODE = ['src/**/*.{ts,tsx}'];
+const NODE_CODE = ['vite.config.ts', 'playwright.config.ts', 'e2e/**/*.ts'];
+
+const NO_STYLE_PROP = {
+  selector: "JSXAttribute[name.name='style']",
+  message: 'Style with the sx prop and the theme, not with style.',
+};
+const NETWORK_GLOBALS = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'].map((name) => ({
+  name,
+  message: 'Use the query hooks of a feature, only src/api talks to the network.',
+}));
+const IMPORT_WITH_ALIAS = {
+  group: ['app/*', 'shared/*', 'pages/*', 'widgets/*', 'features/*', 'entities/*'],
+  message: 'Import with @/.',
+};
+// Ordered from the top layer down because layerZones relies on it (see Layers in STYLEGUIDE.md)
+const LAYERS = ['app', 'pages', 'widgets', 'features', 'entities', 'shared', 'api'];
+const SLICED_LAYERS = ['pages', 'widgets', 'features', 'entities'];
+const sliceDirectories = (layer) =>
+  readdirSync(path.join(SRC, layer), { withFileTypes: true }).filter((entry) => entry.isDirectory());
+
+const layerZones = LAYERS.slice(1).map((layer, index) => ({
+  target: `./src/${layer}`,
+  from: LAYERS.slice(0, index + 1).map((above) => `./src/${above}`),
+  message: `A module in ${layer} only imports from the layers below it.`,
+}));
+const sliceZones = SLICED_LAYERS.flatMap((layer) =>
+  sliceDirectories(layer).map(({ name }) => ({
+    target: `./src/${layer}/${name}`,
+    from: `./src/${layer}`,
+    except: [`./${name}`],
+    message: `A slice of ${layer} does not import another slice of ${layer}.`,
+  })),
+);
+const NO_COLOUR = {
+  selector: 'Literal[value=/^#[0-9a-fA-F]{3,8}$|^rgba?\\(/]',
+  message: 'Colours come from src/shared/theme/tokens.ts.',
+};
+
+export default defineConfig([
+  globalIgnores(['build/', 'e2e/results/', 'src/api/schema.d.ts']),
+
+  {
+    files: NEW_CODE,
+    extends: [
+      js.configs.recommended,
+      tseslint.configs.strict,
+      eslintReact.configs['recommended-typescript'],
+      reactHooks.configs.flat['recommended-latest'],
+      jsxA11y.configs.recommended,
+      importX.flatConfigs.recommended,
+      importX.flatConfigs.typescript,
+    ],
+    languageOptions: { globals: globals.browser },
+    settings: { 'import-x/resolver-next': [createTypeScriptImportResolver()] },
+    rules: {
+      '@typescript-eslint/consistent-type-imports': 'error',
+      '@typescript-eslint/naming-convention': [
+        'error',
+        { selector: 'variable', format: ['camelCase', 'PascalCase', 'UPPER_CASE'] },
+        { selector: 'function', format: ['camelCase', 'PascalCase'] },
+        { selector: 'typeLike', format: ['PascalCase'] },
+        // The snake_case fields of the API keep their name
+        { selector: 'variable', modifiers: ['destructured'], format: null },
+      ],
+      'import-x/order': [
+        'error',
+        {
+          groups: ['builtin', 'external', 'internal', 'parent', 'sibling', 'index'],
+          pathGroups: [{ pattern: '@/**', group: 'internal' }],
+          alphabetize: { order: 'asc', caseInsensitive: true },
+        },
+      ],
+      'no-restricted-imports': ['error', { patterns: [IMPORT_WITH_ALIAS] }],
+      'no-restricted-globals': ['error', ...NETWORK_GLOBALS],
+      'no-restricted-syntax': ['error', NO_STYLE_PROP, NO_COLOUR],
     },
-    react.configs.flat.recommended,
-    ...airbnb.react.recommended,
-    {
-        files: ['**/*.{ts,tsx}'],
-        languageOptions: {
-            parser: tseslint.parser,
-        },
+  },
+  {
+    files: NEW_CODE,
+    ignores: ['src/**/*.test.{ts,tsx}'],
+    rules: {
+      'import-x/no-restricted-paths': [
+        'error',
+        { basePath: import.meta.dirname, zones: [...layerZones, ...sliceZones] },
+      ],
     },
-    {
-        plugins: {
-            '@typescript-eslint': tseslint.plugin,
-            'react-hooks': reactHooks,
-        },
-        languageOptions: {
-            ecmaVersion: 'latest',
-            sourceType: 'module',
-            parserOptions: {
-                ecmaFeatures: {
-                    jsx: true,
-                },
-            },
-            globals: {
-                ...globals.browser,
-                ...globals.jest,
-                __IS_DEV__: 'readonly',
-            },
-        },
-        settings: {
-            react: {
-                version: 'detect',
-            },
-        },
-        rules: {
-            'react/jsx-indent': [2, 2],
-            'react/jsx-indent-props': [2, 2],
-            indent: [2, 2],
-            'react/jsx-filename-extension': [2, { extensions: ['.js', '.jsx', '.tsx', '.ts'] }],
-            'import/no-unresolved': 'off',
-            'import/prefer-default-export': 'off',
-            'no-unused-vars': 'warn',
-            'react/require-default-props': 'off',
-            'react/react-in-jsx-scope': 'off',
-            'react/jsx-props-no-spreading': 'warn',
-            'react/function-component-definition': 'off',
-            'no-shadow': 'off',
-            'import/extensions': 'off',
-            'import/no-extraneous-dependencies': 'off',
-            'no-underscore-dangle': 'off',
-            'jsx-a11y/label-has-associated-control': 'off',
-            'react-hooks/rules-of-hooks': 'error',
-            'react-hooks/exhaustive-deps': 'warn',
-            'max-len': ['error', { ignoreComments: true, code: 200 }],
-        },
-    },
-    {
-        files: ['**/*.{ts,tsx}'],
-        rules: {
-            // TypeScript checks the props where they are typed
-            'react/prop-types': 'off',
-            // Replaced by naming-convention, like in Airbnb's TypeScript config: our own names
-            // are checked, the snake_case fields of the API (Python backend) are not
-            camelcase: 'off',
-            '@typescript-eslint/naming-convention': [
-                'error',
-                { selector: 'variable', format: ['camelCase', 'PascalCase', 'UPPER_CASE'] },
-                { selector: 'function', format: ['camelCase', 'PascalCase'] },
-                { selector: 'typeLike', format: ['PascalCase'] },
-                // API fields that are destructured keep their name
-                { selector: 'variable', modifiers: ['destructured'], format: null },
-                // Global defined by webpack
-                { selector: 'variable', filter: { regex: '^__IS_DEV__$', match: true }, format: null },
-            ],
-        },
-    },
-    {
-        files: ['webpack*.config.ts', 'config/**/*.ts'],
-        languageOptions: {
-            globals: globals.node,
-        },
-    },
-    {
-        rules: {
-            // JSX is indented by react/jsx-indent. Airbnb leaves JSX out of indent; without that,
-            // both rules fix the same lines differently and never agree.
-            indent: [2, 2, {
-                ignoredNodes: [
-                    'JSXElement', 'JSXElement > *', 'JSXAttribute', 'JSXIdentifier', 'JSXNamespacedName',
-                    'JSXMemberExpression', 'JSXSpreadAttribute', 'JSXExpressionContainer', 'JSXOpeningElement',
-                    'JSXClosingElement', 'JSXFragment', 'JSXOpeningFragment', 'JSXClosingFragment', 'JSXText',
-                    'JSXEmptyExpression', 'JSXSpreadChild',
-                ],
-            }],
-            // Airbnb's ignore options, so long SVG paths, strings and URLs do not count
-            'max-len': ['error', {
-                code: 200,
-                ignoreComments: true,
-                ignoreUrls: true,
-                ignoreStrings: true,
-                ignoreTemplateLiterals: true,
-                ignoreRegExpLiterals: true,
-            }],
-            // rel="noopener" is enough: the opened page cannot reach window.opener, and the sites and
-            // file hosts we link to still get the Referer they get today (noreferrer would remove it)
-            'react/jsx-no-target-blank': ['error', { allowReferrer: true, enforceDynamicLinks: 'always' }],
-        },
-    },
-];
+  },
+  {
+    // Constants that Vite defines keep the __NAME__ form
+    files: ['src/globals.d.ts'],
+    rules: { '@typescript-eslint/naming-convention': 'off' },
+  },
+  {
+    files: ['src/shared/theme/tokens.ts'],
+    rules: { 'no-restricted-syntax': ['error', NO_STYLE_PROP] },
+  },
+  {
+    files: ['src/api/**'],
+    rules: { 'no-restricted-globals': 'off' },
+  },
+  { ...prettier, files: NEW_CODE },
+
+  {
+    files: NODE_CODE,
+    extends: [js.configs.recommended, tseslint.configs.recommended],
+    languageOptions: { globals: globals.node },
+  },
+]);

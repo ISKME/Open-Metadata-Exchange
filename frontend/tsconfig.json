@@ -1,32 +1,24 @@
 {
   "compilerOptions": {
-    "outDir": "./dist/",
-    "rootDir": "./",
-    "noImplicitAny": true,
-    "strict": false,
-    "types": ["jest", "node"],
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "module": "ESNext",
-    "target": "es2017",
-    "jsx": "react-jsx",
-    "allowJs": true,
     "moduleResolution": "bundler",
-    "paths": {
-      "*": ["./src/*"]
-    },
-    "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
-    "noImplicitAny": false,
-    // Required by the webpack build's ts-loader transpileOnly mode, which compiles each file
-    // independently and can't elide type-only imports/exports without explicit `import type`/`export type`.
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "exactOptionalPropertyTypes": false,
+    "verbatimModuleSyntax": true,
     "isolatedModules": true,
-    // @types/node is pinned far behind the installed typescript version, which causes spurious
-    // errors inside node_modules .d.ts files (e.g. Buffer/ArrayBuffer generics). Skip checking
-    // third-party declaration files instead of our own code.
-    "skipLibCheck": true
+    "noEmit": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "types": ["vite/client", "vitest/globals", "node"]
   },
-  "ts-node": {
-    "compilerOptions": {
-      "module": "CommonJS"
-    }
-  }
+  "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"]
 }

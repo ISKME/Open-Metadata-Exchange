@@ -356,7 +356,6 @@ def test_a_failed_ask_for_the_website_is_not_kept(
 )
 @pytest.mark.usefixtures("dspace")
 def test_cms_item_is_the_uuid_and_its_item_page(url: str) -> None:
-    """The CMS ID is the UUID, never the handle."""
     assert DSpacePlugin().cms_item_from_url(url) == SavedItem(
         cms_id=ITEM_UUID, cms_url=f"{UI_URL}/items/{ITEM_UUID}"
     )
@@ -541,6 +540,7 @@ def test_dspace_setting_falls_back_to_the_default(
 @pytest.fixture
 def reload_plugin(
     monkeypatch: pytest.MonkeyPatch,
+    fresh_plugins: None,  # noqa: ARG001
 ) -> Iterator[Callable[[], type[DSpacePlugin]]]:
     """Load plugin.py again after the test sets its variables, and restore it after."""
     yield lambda: importlib.reload(dspace_plugin).DSpacePlugin
