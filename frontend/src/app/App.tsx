@@ -1,30 +1,46 @@
-import React, { Suspense } from 'react';
-import './styles/index.scss';
-import { classNames } from 'shared/lib/classNames/classNames';
-import { AppRouter } from 'app/providers/router';
-import { Sidebar } from 'widgets/Sidebar';
-import { SkipLink, MAIN_CONTENT_ID } from 'shared/ui/SkipLink/SkipLink';
-import useAsideNav from 'hooks/nav';
+import createCache, { type EmotionCache } from '@emotion/cache';
+import { CacheProvider } from '@emotion/react';
+import ScopedCssBaseline from '@mui/material/ScopedCssBaseline';
+import { ThemeProvider } from '@mui/material/styles';
+import { useState } from 'react';
+import { RouterProvider } from 'react-router';
+import { ApiProvider } from '@/api';
+import { createOmeTheme } from '@/shared/theme';
+import type { LayoutOptions } from './layout/AppLayout';
+import { createAppRouter } from './router';
 
-function App() {
-  const renderAsideNav = useAsideNav();
-  return (
-    <div className={classNames('app', {}, [])}>
-      <Suspense fallback="">
-        <div className="content-page">
-          {window.location.href.includes('/imls') && renderAsideNav(
-            <>
-              <SkipLink />
-              <Sidebar />
-            </>,
-          )}
-          <main id={MAIN_CONTENT_ID} tabIndex={-1} className="main-content">
-            <AppRouter />
-          </main>
-        </div>
-      </Suspense>
-    </div>
-  );
+export interface AppProps {
+  basePath: string;
+  apiUrl: string;
+  layout: LayoutOptions;
+  nonce?: string;
 }
 
-export default App;
+// Emotion never removes its styles, so a mount after an unmount reuses the cache instead of adding
+// them again. Its own key keeps them apart from a CMS page that also uses Emotion.
+const styleCaches = new Map<string | undefined, EmotionCache>();
+
+function styleCacheFor(nonce: string | undefined): EmotionCache {
+  let cache = styleCaches.get(nonce);
+  if (!cache) {
+    cache = createCache({ key: 'ome', nonce });
+    styleCaches.set(nonce, cache);
+  }
+  return cache;
+}
+
+export function App({ basePath, apiUrl, layout, nonce }: AppProps) {
+  const [router] = useState(() => createAppRouter(basePath, layout));
+  const [theme] = useState(createOmeTheme);
+  return (
+    <CacheProvider value={styleCacheFor(nonce)}>
+      <ThemeProvider theme={theme}>
+        <ScopedCssBaseline>
+          <ApiProvider apiUrl={apiUrl}>
+            <RouterProvider router={router} />
+          </ApiProvider>
+        </ScopedCssBaseline>
+      </ThemeProvider>
+    </CacheProvider>
+  );
+}

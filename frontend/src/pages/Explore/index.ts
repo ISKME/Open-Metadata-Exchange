@@ -1,5 +1,1 @@
-import { Explore } from './ui/Explore';
-
-export {
-  Explore,
-};
+export { ExplorePage } from './ExplorePage';

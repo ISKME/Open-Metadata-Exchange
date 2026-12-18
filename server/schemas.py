@@ -2,8 +2,11 @@ import json
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+
+from server.plugins.ome_plugin import SavedItem
 
 SPDX_LICENSES_JSON = Path(__file__).with_name("spdx_licenses.json")
 
@@ -31,6 +34,23 @@ def spdx_id_to_full_name(spdx_license_id: str) -> str:
         return full_name
     msg = f"Invalid SPDX license identifier: {spdx_license_id}"
     raise ValueError(msg)
+
+
+def ensure_utf8(text: str) -> str:
+    """Raise ValueError for a str that holds surrogates instead of text.
+
+    pynntp decodes a raw 8bit header, such as a latin-1 Subject, with
+    surrogateescape, and such a str cannot become JSON or HTML later.
+    """
+    try:
+        text.encode()
+    except UnicodeEncodeError as err:
+        msg = "The text is not UTF-8"
+        raise ValueError(msg) from err
+    return text
+
+
+Utf8Str = Annotated[str, AfterValidator(ensure_utf8)]
 
 
 class Channel(BaseModel):
@@ -71,13 +91,6 @@ class Metadata(BaseModel):
         return spdx_license
 
 
-class Card(BaseModel):
-    number: int
-    headers: dict
-    subject: str
-    body: Metadata | str
-
-
 class NewsgroupPost(BaseModel):
     id: int
     channel: str
@@ -94,9 +107,10 @@ class Attachment(BaseModel):
 
 class Post(BaseModel):
     id: int | None
+    message_id: Utf8Str = ""
     channels: list[str]
-    admin_contact: str
-    subject: str
+    admin_contact: Utf8Str
+    subject: Utf8Str
     body: str
     attachments: list[Attachment]
     date: datetime | None
@@ -106,27 +120,56 @@ class CardRef(BaseModel):
     id: int
 
 
-#######
+class SaveResponse(SavedItem):
+    """200 of `POST /api/channel/{name}/save`."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "status": "saved",
+                    "cms_id": "6bb452d9-d7e5-4f34-a534-630dbb6d4d31",
+                    "cms_url": "https://repo.example.org/items/6bb452d9-d7e5-4f34-a534-630dbb6d4d31",
+                }
+            ]
+        }
+    )
+
+    status: Literal["saved"] = "saved"
 
 
-class ResourceSummaryData(BaseModel):
-    id: int
-    name: str
-    abstract: str
-    isShared: bool
-    educationLevels: list[str]
-    micrositeName: str
-    micrositeSlug: str
-    numAlerts: int
-    numResources: int
-    numSubscribers: int
+class ErrorResponse(BaseModel):
+    detail: str
+
+
+class SubscriptionState(BaseModel):
+    """200 of subscribe and unsubscribe: `since` is None when not subscribed."""
+
+    channel: str
     subscribed: bool
-    thumbnail: str
-    updatedOn: datetime
+    since: datetime | None
+
+
+class AlreadySavedResponse(BaseModel):
+    """409 of `POST /api/channel/{name}/save`: the CMS already has the card."""
+
+    detail: SavedItem
+
+
+SavedUrl = Annotated[
+    str | None,
+    Field(
+        description=(
+            "URL of the card's item in this library's CMS. Null when no librarian "
+            "saved the card, or when the node database did not answer."
+        ),
+    ),
+]
 
 
 class ResourceDetailData(BaseModel):
     id: int
+    channel: str
     title: str
     abstract: str
     source: str
@@ -134,7 +177,7 @@ class ResourceDetailData(BaseModel):
     metadata: list[str]
     thumbnail: str | None
     timestamp: datetime
-    updatedDate: datetime
+    updateDate: datetime
     detailURL: str | None
     grade_sublevel: list[str]
     accessibility: list[str]
@@ -146,7 +189,9 @@ class ResourceDetailData(BaseModel):
     license_types: list[str]
     license_bucket_title: str
     visits: int
-    collections: list[str]
+    subjects: list[str] = []
+    messageId: str
+    savedUrl: SavedUrl = None
 
 
 class ChannelSummaryData(BaseModel):
@@ -154,14 +199,23 @@ class ChannelSummaryData(BaseModel):
     slug: str
     educationLevels: list[str]
     logo: str | None
-    numCollections: int
+    library: str
+    subjects: list[str] = Field(
+        default=[],
+        description=(
+            "The subjects of the newest cards of the channel only, the most common "
+            "first: older cards are not read."
+        ),
+    )
+    numResources: int
     lastModified: datetime
+    subscribed: bool = False
 
 
 class ExploreSection(BaseModel):
-    type: str
+    type: Literal["channels"]
     name: str
-    data: list[ChannelSummaryData | ResourceSummaryData]
+    data: list[ChannelSummaryData]
 
 
 class ClientInfo(BaseModel):
@@ -169,16 +223,43 @@ class ClientInfo(BaseModel):
     slug: str
 
 
+class ResourcePageData(BaseModel):
+    id: int
+    channel: str
+    title: str
+    abstract: str
+    authors: list[str] = []
+    generalSubjects: list[str] = []
+    keywords_names: list[str] = []
+    levels: list[str] = []
+    languages: list[str] = []
+    materialTypes: list[str] = []
+    mediaFormats: list[str] = []
+    createDate: datetime | None = None
+    updateDate: datetime | None = None
+    license_title: str = ""
+    license_image: str = ""
+    micrositeResourceURL: str = ""
+    thumbnail: str = ""
+    rating: int = 0
+    visits: int = 0
+    saves_count: int = 0
+    downloads_count: int = 0
+    history: list[str] = []
+    messageId: str
+    savedUrl: SavedUrl = None
+
+
+class ResourcePageResponse(BaseModel):
+    """`GET /api/imls/v2/resources/{channel}/materials/{article}`."""
+
+    clientInfo: ClientInfo
+    resource: ResourcePageData
+
+
 class ResponseCode(BaseModel):
     code: int
     message: str
-
-
-class ResponseCodeExtended(ResponseCode):
-    tenant: str
-    request_schema: str
-    all_tenants: bool
-    shared_only: bool
 
 
 class FilterItem(BaseModel):
@@ -215,19 +296,31 @@ class PaginationOptions(BaseModel):
     perPageOptions: list[int]
 
 
-class Collections(BaseModel):
-    items: list[ResourceSummaryData]
-    filters: list[Filter]
-    sortBy: str
-    sortByOptions: list[SortOption]
-    pagination: PaginationOptions
-
-
-class CollectionDetails(BaseModel):
+class ResourceList(BaseModel):
     items: list[ResourceDetailData]
     filters: list[Filter]
     sortBy: str
     sortByOptions: list[SortOption]
+    pagination: PaginationOptions
+    notOnNode: int = Field(
+        default=0,
+        description=(
+            "Saved cards that are no longer on this node. Their items are still in "
+            "the CMS. Only the list of saved cards counts them."
+        ),
+    )
+
+
+class SubscribedChannel(BaseModel):
+    slug: str
+    name: str
+    since: datetime
+
+
+class SubscribedChannels(BaseModel):
+    """The newest subscription first."""
+
+    items: list[SubscribedChannel]
     pagination: PaginationOptions
 
 
@@ -238,22 +331,38 @@ class ExploreSummary(BaseModel):
     clientInfo: ClientInfo
 
 
-class BrowseResponse(BaseModel):
-    collections: Collections
-    response: ResponseCodeExtended
-    userInfo: UserInfo
-    clientInfo: ClientInfo
-
-
-class ChannelSummaryResponse(BaseModel):
-    collection: ResourceSummaryData
-    response: ResponseCode
-    userInfo: UserInfo
-    clientInfo: ClientInfo
-
-
 class ChannelResourcesResponse(BaseModel):
-    resources: CollectionDetails
+    resources: ResourceList
     response: ResponseCode
     userInfo: UserInfo
     clientInfo: ClientInfo
+
+
+DEFAULT_PER_PAGE = 30
+SearchSort = Literal["newest", "oldest", "title"]
+
+
+# Dot-separated components of letters, digits, "+", "-" and "_" (RFC 5536 3.1.4)
+NEWSGROUP_NAME = r"^[A-Za-z0-9+_-]+(\.[A-Za-z0-9+_-]+)*$"
+# An NNTP argument is at most 497 octets (RFC 3977 3.1): INN answers 501 to more
+NEWSGROUP_NAME_MAX_LENGTH = 497
+
+
+class SearchParams(BaseModel):
+    # An unknown parameter answers 422, so a filter this node does not have
+    # never quietly gives every card.
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field("", alias="f.search")
+    channel: list[str] = []
+    subject: list[str] = []
+    per_page: int = Field(DEFAULT_PER_PAGE, ge=1, le=100)
+    page: int = Field(1, ge=1)
+    sort: SearchSort = "newest"
+
+
+class SubscribedChannelsParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    page: int = Field(1, ge=1)
+    per_page: int = Field(9, ge=1, le=100)

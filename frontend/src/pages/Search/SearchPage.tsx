@@ -1,0 +1,188 @@
+import Box from '@mui/material/Box';
+import CircularProgress from '@mui/material/CircularProgress';
+import Stack from '@mui/material/Stack';
+import { useRef, type ReactNode } from 'react';
+import { searchStatus, sortOptions, useResources, type SearchResult } from '@/entities/resource';
+import { fromSearchState, routes, searchPath, searchStateOf, type SearchState } from '@/shared/config/routes';
+import { useUrlState } from '@/shared/lib';
+import { filterWidth, iconSize, targetSize } from '@/shared/theme/tokens';
+import {
+  ActiveFilter,
+  AppLink,
+  Button,
+  FilterGroup,
+  FilterPanel,
+  PageHeader,
+  SearchField,
+  SelectField,
+  StatusLine,
+  panelSx,
+} from '@/shared/ui';
+import { ResourceResults } from '@/widgets/ResourceList';
+import {
+  activeFilterCount,
+  activeFilters,
+  channelOptions,
+  NO_FILTERS,
+  noResultsHint,
+  subjectOptions,
+} from './searchFilters';
+
+interface SearchControlsProps {
+  search: SearchState;
+  result: SearchResult | undefined;
+  onChange: (change: Partial<SearchState>) => void;
+}
+
+const SORT_WIDTH = 240;
+
+function SortSelect({
+  search,
+  onChange,
+  labelBeside,
+}: Omit<SearchControlsProps, 'result'> & { labelBeside?: boolean }) {
+  return (
+    <SelectField
+      label="Sort"
+      labelBeside={labelBeside}
+      value={search.sort}
+      options={sortOptions}
+      onChange={(sort) => onChange({ sort })}
+    />
+  );
+}
+
+function Filters({ search, result, onChange }: SearchControlsProps) {
+  return (
+    <FilterPanel activeCount={activeFilterCount(search)}>
+      <Stack spacing={5} useFlexGap sx={panelSx}>
+        <Box sx={{ display: { md: 'none' } }}>
+          <SortSelect search={search} onChange={onChange} />
+        </Box>
+        <FilterGroup
+          legend="Channel"
+          options={channelOptions(result)}
+          selected={search.channels}
+          onChange={(channels) => onChange({ channels })}
+        />
+        <FilterGroup
+          legend="Subject area"
+          options={subjectOptions(result)}
+          selected={search.subjects}
+          onChange={(subjects) => onChange({ subjects })}
+        />
+      </Stack>
+    </FilterPanel>
+  );
+}
+
+function NoResultsActions({ filtered, onClearFilters }: { filtered: boolean; onClearFilters: () => void }) {
+  return (
+    <>
+      {filtered && (
+        <Button variant="secondary" onClick={onClearFilters}>
+          Search without filters
+        </Button>
+      )}
+      <AppLink to={routes.explore}>Explore channels</AppLink>
+    </>
+  );
+}
+
+function SearchResults({
+  search,
+  onChange,
+  searchField,
+}: Omit<SearchControlsProps, 'result'> & { searchField: ReactNode }) {
+  const resources = useResources(search);
+  const { data: result, isPending, isPlaceholderData } = resources;
+  const searching = isPending || isPlaceholderData;
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const active = activeFilters(search, result);
+  const filtered = activeFilterCount(search) > 0;
+
+  function change(next: Partial<SearchState>) {
+    onChange(next);
+    statusRef.current?.focus();
+  }
+
+  return (
+    <Box
+      sx={{
+        display: 'grid',
+        columnGap: 6,
+        rowGap: 5,
+        alignItems: 'start',
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: `${filterWidth}px minmax(0, 1fr)` },
+        gridTemplateAreas: { xs: '"field" "filters" "results"', md: '"filters field" "filters results"' },
+        gridTemplateRows: { md: 'auto 1fr' },
+      }}
+    >
+      <Box sx={{ gridArea: 'field' }}>{searchField}</Box>
+      <Box sx={{ gridArea: 'filters' }}>
+        <Filters search={search} result={result} onChange={onChange} />
+      </Box>
+      <Stack spacing={4} sx={{ gridArea: 'results' }}>
+        <Stack
+          direction="row"
+          spacing={4}
+          sx={{ justifyContent: 'space-between', alignItems: 'center', minBlockSize: targetSize }}
+        >
+          <StatusLine ref={statusRef} look="prominent">
+            {searchStatus({ query: search.query, result, searching })}
+          </StatusLine>
+          <Box sx={{ display: { xs: 'none', md: 'block' }, flexShrink: 0, minInlineSize: SORT_WIDTH }}>
+            <SortSelect search={search} onChange={onChange} labelBeside />
+          </Box>
+        </Stack>
+        {active.length > 0 && (
+          <Stack direction="row" sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
+            {active.map((filter) => (
+              <ActiveFilter key={filter.key} label={filter.label} onRemove={() => change(filter.without)} />
+            ))}
+            <Button variant="ghost" onClick={() => change(NO_FILTERS)}>
+              Clear filters
+            </Button>
+          </Stack>
+        )}
+        <ResourceResults
+          query={resources}
+          onRetry={() => void resources.refetch()}
+          loading={
+            <Box sx={{ display: 'flex', justifyContent: 'center', paddingBlock: 7 }}>
+              <CircularProgress size={iconSize.lg} aria-hidden />
+            </Box>
+          }
+          failedTitle="The search could not be done"
+          refreshFailedTitle="The results could not be refreshed"
+          page={search.page}
+          pathOf={(page) => searchPath({ ...search, page })}
+          pagesLabel="Pages of results"
+          onNavigate={() => statusRef.current?.focus()}
+          noResults={{
+            hint: noResultsHint(filtered),
+            action: <NoResultsActions filtered={filtered} onClearFilters={() => change(NO_FILTERS)} />,
+          }}
+          list={{ linkState: fromSearchState(search) }}
+        />
+      </Stack>
+    </Box>
+  );
+}
+
+export function SearchPage() {
+  const { state, update } = useUrlState(searchStateOf, searchPath);
+
+  return (
+    <Stack spacing={6}>
+      <PageHeader title="Search" description="Resources from every channel on the exchange." />
+      <SearchResults
+        search={state}
+        onChange={update}
+        searchField={
+          <SearchField label="Search resources on OME" query={state.query} onSearch={(query) => update({ query })} />
+        }
+      />
+    </Stack>
+  );
+}

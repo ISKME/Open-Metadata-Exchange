@@ -112,18 +112,21 @@ def api() -> Iterator[str]:
         )
 
 
+EXPLORE = "/api/imls/v2/explore-oer-exchange/"
+
+
 def test_api_answers_without_mounts(api: str) -> None:
-    """The acceptance of #106: /api/list answers 200 with only the image and INN."""
-    status, body = get(f"{api}/api/list")
+    """The explore route answers 200 with only the image and INN."""
+    status, body = get(f"{api}{EXPLORE}")
     assert status == 200, body
-    assert isinstance(json.loads(body), list)
+    assert isinstance(json.loads(body), dict)
 
 
 def test_routes_come_from_the_image(api: str) -> None:
     """FastAPI loads server/main.py from the image: its routes are there."""
     status, body = get(f"{api}/openapi.json")
     assert status == 200
-    assert "/api/list" in json.loads(body)["paths"]
+    assert EXPLORE in json.loads(body)["paths"]
 
 
 def test_static_files_come_from_the_image(api: str) -> None:
@@ -131,12 +134,6 @@ def test_static_files_come_from_the_image(api: str) -> None:
     status, body = get(f"{api}/")
     assert status == 200
     assert "Open Metadata Exchange" in body
-
-
-def test_templates_come_from_the_image() -> None:
-    """templates/ is in the image (the channel pages need INN, so check the files)."""
-    files = docker("run", "--rm", "--entrypoint", "ls", IMAGE, "/app/templates")
-    assert "channels.html" in files.split()
 
 
 def test_no_python_cache_in_the_image() -> None:

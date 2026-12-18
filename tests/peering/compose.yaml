@@ -9,6 +9,9 @@ x-nntp-node: &nntp-node
     dockerfile: Dockerfile-nntp
   image: ome-nntp:peering-test
   stop_grace_period: 30s  # innd needs a few seconds to stop cleanly; Docker Desktop waits only 1 s
+  # Same hook as docker-compose.yml: preseed.sh creates the groups in local_newsgroups.
+  post_start:
+    - command: sh -c "/usr/local/bin/wait_for_tcp.sh 119 20 && /usr/local/bin/preseed.sh"
 
 services:
   node-a:
@@ -20,7 +23,7 @@ services:
       - "node-b:172.30.0.12"
     environment:
       OME_CONFIG: /run/secrets/node_a_config
-      OME_INNFEED_FLUSH_INTERVAL: 15  # seconds; 300 in production (#308)
+      OME_INNFEED_FLUSH_INTERVAL: 15  # seconds; 300 in production
     secrets:
       - node_a_config
     volumes:
@@ -38,7 +41,7 @@ services:
       - "node-a:172.30.0.11"
     environment:
       OME_CONFIG: /run/secrets/node_b_config
-      OME_INNFEED_FLUSH_INTERVAL: 15  # seconds; 300 in production (#308)
+      OME_INNFEED_FLUSH_INTERVAL: 15  # seconds; 300 in production
     secrets:
       - node_b_config
     volumes:

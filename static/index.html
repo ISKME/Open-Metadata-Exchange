@@ -16,15 +16,24 @@
     <h2>Quick Links</h2>
     <ul>
       <li><a href="/imls/">Frontend</a></li>
-      <li><a href="/channels">Channels</a></li>
       <li><a href="/docs">API Docs</a></li>
       <li><a href="/redoc">API Docs (Redoc)</a></li>
       <li><a href="/openapi.json">OpenAPI JSON</a></li>
     </ul>
 
+    <h2>OME in your CMS</h2>
+    <p>Put this in a page of your CMS or library system, with the path of that page:</p>
+    <pre><code>&lt;div data-ome data-base-path="/ome"&gt;Loading OME. If this stays, the OME node could not be reached.&lt;/div&gt;
+&lt;script type="module" src="/imls/ome.js"&gt;&lt;/script&gt;</code></pre>
+    <p>Use the full address of this node in <code>src</code>. See
+      <a href="https://github.com/ISKME/Open-Metadata-Exchange/blob/main/INSTALL.md#integration-into-your-platform">Integration into your platform</a>.</p>
+
     <h2>Frontend development</h2>
     <p>Run <code>cd frontend &amp;&amp; npm install &amp;&amp; npm run start</code> and open
-      <code>http://localhost:4000/imls/</code>. Stop the frontend container first: both use port 4000.</p>
+      <code>http://localhost:4000/</code>. Stop the frontend container first: both use port 4000.</p>
+    <p>The DSpace test repository shows OME in its own UI at
+      <code>http://localhost:4001/ome</code>, when the dev stack runs with
+      the profile <code>dspace-ui</code> (see INSTALL.md).</p>
   </body>
     <p style="background:#ffd;padding:8px">Deployed by team OME via GitHub Actions + Watchtower - live demo, teacher review 23-10-2026</p>
 </html>

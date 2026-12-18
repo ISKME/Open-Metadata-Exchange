@@ -179,10 +179,14 @@ cython_debug/
 
 *~
 
-# Don't know why there were ignored. Should not be ignored.
-# frontend/src/shared/lib/
-# frontend/src/widgets/Align/lib/
-# frontend/src/widgets/Filters/lib/
-
 # Un-Ignore the following directories
 !frontend/config/build
+
+# Course material of the lecturers, never in git
+seed/local/
+
+# State of server/plugins/dspace/publish_collection.py
+dspace_published.json
+
+# The password of the node database, a Docker secret
+ome_db_password

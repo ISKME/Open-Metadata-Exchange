@@ -1,5 +1,1 @@
-import { Home } from './ui/Home';
-
-export {
-  Home,
-};
+export { HomePage } from './HomePage';

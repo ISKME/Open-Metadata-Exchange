@@ -1,0 +1,39 @@
+name: e2e
+on:
+  push:
+    branches: [ main ]
+    paths: [ frontend/**, .github/workflows/e2e.yml ]
+  pull_request:
+    paths: [ frontend/**, .github/workflows/e2e.yml ]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  flow-tests:
+    if: github.repository == 'odisee-ome-2627/Open-Metadata-Exchange'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: cd frontend && npm ci
+      - run: cd frontend && npx playwright install --with-deps chromium
+      - id: build
+        run: cd frontend && npm run build:prod
+      - run: cd frontend && npm run e2e
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: cd frontend && npm run lighthouse
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: frontend/playwright-report
+          if-no-files-found: ignore
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lighthouse-report
+          path: frontend/lighthouse
+          if-no-files-found: warn

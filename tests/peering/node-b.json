@@ -22,5 +22,9 @@
 	"password": "test-only-b"
     },
 
-    "cms_plugin": "server.plugins.qubes.plugin.QubesPlugin"
+    "cms_plugin": "server.plugins.qubes.plugin.QubesPlugin",
+
+    "local_newsgroups": [
+	"ome.test"
+    ]
 }

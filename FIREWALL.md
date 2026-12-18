@@ -2,8 +2,8 @@
 
 Step 4 of [INSTALL.md](INSTALL.md) sets up the firewall of a node: follow it there. This page
 explains why the node needs its own rule, and covers the cases that step 4 does not: a server
-behind a router, changing the peers, port 80, and other systems. Later, the installer will set up
-this firewall for you. Replace the words in CAPITALS by your own values.
+behind a router, changing the peers, port 80, outgoing traffic, and other systems. Later, the
+installer will set up this firewall for you. Replace the words in CAPITALS by your own values.
 
 > Tested on Ubuntu 26.04 LTS with Docker 29.10 and UFW, including a reboot, and on the nodes of the
 > Odisee OME team, which wrote this page.
@@ -161,6 +161,20 @@ these lines, then run `sudo docker compose up -d` in `/opt/ome`:
 - `OME_HTTP_PORT=127.0.0.1:80`: only the server itself. Reach the website through an SSH tunnel.
 - `OME_HTTP_PORT=10.0.0.5:80`: only through the internal address of the server (replace
   `10.0.0.5` by yours, from `hostname -I`).
+
+## Outgoing traffic
+
+Most servers may connect to the whole internet, and then there is nothing to do. Does your network
+only allow outgoing traffic to a list of hosts? Then allow these, besides port 119 to your peers:
+
+| Host | Port | Used for |
+| --- | --- | --- |
+| The package servers of Debian or Ubuntu | 80, 443 | `apt-get` (step 1) |
+| `download.docker.com` | 443 | Docker (step 1) |
+| `registry-1.docker.io`, `auth.docker.io` | 443 | The Docker test in step 1, and Watchtower |
+| `production.cloudfront.docker.com`, `production.cloudflare.docker.com` | 443 | The files of those images. Docker Hub uses one of the two. |
+| `raw.githubusercontent.com` | 443 | `compose.yaml` (step 2) |
+| `ghcr.io`, `pkg-containers.githubusercontent.com` | 443 | The OME images (step 5) and their files |
 
 ## Other systems
 

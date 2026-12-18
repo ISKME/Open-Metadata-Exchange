@@ -24,7 +24,7 @@ https://www.oerafrica.org/jsonapi/node/resource?filter[fulltext]=Milk&page[limit
 
 The response envelope follows the [JSON:API specification](https://jsonapi.org/):
 
-```json
+```text
 {
   "data": [ { "type": "node--resource", "id": "...", "attributes": { ... }, ... } ],
   "meta": { "count": 42 }

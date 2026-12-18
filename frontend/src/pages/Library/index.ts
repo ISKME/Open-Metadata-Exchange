@@ -1,5 +1,1 @@
-import { Library } from './ui/Library';
-
-export {
-  Library,
-};
+export { LibraryPage } from './LibraryPage';

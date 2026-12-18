@@ -11,8 +11,6 @@ from datetime import UTC, datetime
 from types import MappingProxyType
 
 from server.plugins.eric.eric_models import Model, ModelItem
-
-# from pydantic import BaseModel
 from server.plugins.ome_plugin import EducationResource, OMEPlugin
 
 
@@ -61,10 +59,6 @@ class EricPlugin(OMEPlugin):
         return self.make_metadata_card(ModelItem.model_validate_json(json_payload))
 
     def make_metadata_card_from_url(self, url: str) -> EducationResource:
-        """
-        This method creates a metadata card from a given URL.
-        It currently does not implement any functionality.
-        """
         msg = "This method is not implemented yet."
         raise NotImplementedError(msg)
 

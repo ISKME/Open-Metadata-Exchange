@@ -10,11 +10,13 @@ classifiers = [
   "Programming Language :: Python :: 3 :: Only",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
 ]
 dependencies = [
   "fastapi[standard]>=0.165.2",
   "madoka>=0.7.2.1",
   "pondpond",
+  "psycopg[binary,pool]>=3.3.9",
   "pynntp>=3.4",
 ]
 
@@ -51,20 +53,20 @@ lint.ignore = [
   "TC003",  # typing-only-standard-library-import
   "TD003",  # missing-todo-link
 ]
+lint.per-file-ignores."frontend/e2e/*" = [ "INP001" ]  # a script, not a package
 lint.per-file-ignores."server/schemas.py" = [ "N815" ]  # the case in the response json is dictated by the API
 lint.per-file-ignores."tests/*" = [ "S101" ]  # Use of assert detected
-lint.per-file-ignores."tools/har_parser/har_parser.py" = [ "PTH" ]  # flake8-use-pathlib
 lint.pylint.allow-magic-value-types = [ "int", "str" ]
 
 [tool.codespell]
 ignore-words-list = "astroid,formend,oen,thur"
 skip = """\
-  *.csv,*.ctl,*.eml,*/ERIC_open_records.json,*/oapen_python_books.json,*/package-lock.json,*/whg.json,./fe*/node_module\
-  s/*,static/api/imls/v2/**/*.json\
+  *.csv,*.ctl,*.eml,*.har,*/ERIC_open_records.json,*/oapen_python_books.json,*/package-lock.json,*/whg.json,./fe*/node_\
+  modules/*\
   """
 
 [tool.pyproject-fmt]
-max_supported_python = "3.14"
+max_supported_python = "3.15"
 
 [tool.ty]
 src.exclude = [ "server/plugins/moodle/extract-mbz3.py" ]
@@ -106,10 +108,19 @@ copyright = "2024, ISKME and contributors"
 autoapi_dirs = [ "server", "src" ]
 exclude_patterns = [
   ".*/*",
+  "docs/_build",
   "fe",
-  "fe2/node_modules",
+  "frontend/.lighthouseci",
+  "frontend/build",
+  "frontend/coverage",
+  "frontend/e2e/results",
+  "frontend/lighthouse",
+  "frontend/node_modules",
+  "frontend/playwright-report",
+  "static/robots.txt",
   # "LICENSE.rst",
   "src/Open_Metadata_Exchange.egg-info",
+  "tests/not_a_json_file.txt",
   "Thumbs.db",
 ]
 extensions = [
@@ -119,6 +130,7 @@ extensions = [
 ]
 html_static_path = [ "_static" ]
 html_theme = "alabaster"
+myst_heading_anchors = 3
 myst_enable_extensions = [
   "amsmath",
   "attrs_inline",
