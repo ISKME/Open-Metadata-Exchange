@@ -10,29 +10,31 @@ classifiers = [
   "Programming Language :: Python :: 3 :: Only",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
 ]
 dependencies = [
-  "fastapi[standard]>=0.141.1",
+  "fastapi[standard]>=0.165.2",
   "madoka>=0.7.2.1",
   "pondpond",
   "psycopg[binary,pool]>=3.3.9",
-  "pynntp>=3.3",
+  "pynntp>=3.4",
 ]
 
 [dependency-groups]
 dev = [
   "beautifulsoup4>=4.15",
   "dateparser>=1.4.2",
-  "httpx2>=2.12",
-  "pytest>=9.1.1",
+  "httpx2>=2.18",
+  "jsonschema>=4.26",
+  "pytest>=9.2",
   "pytest-run-parallel>=0.10",
 ]
 docs = [
-  "myst-parser>=5.1",
-  "sphinx>=8.0.2",
-  "sphinx-autoapi>=3.6",
+  "myst-parser>=5.2",
+  "sphinx>=9.2",
+  "sphinx-autoapi>=3.9",
   "sphinx-pyproject>=0.3",
-  "sphinxcontrib-mermaid>=2.1",
+  "sphinxcontrib-mermaid>=2.1.1",
 ]
 
 [tool.ruff]
@@ -64,7 +66,7 @@ skip = """\
   """
 
 [tool.pyproject-fmt]
-max_supported_python = "3.14"
+max_supported_python = "3.15"
 
 [tool.ty]
 src.exclude = [ "server/plugins/moodle/extract-mbz3.py" ]
@@ -97,7 +99,8 @@ disable = [
   "MD040",
   "MD041",
   "MD057",
-  "MD064"
+  "MD064",
+  "MD076",
 ]
 
 [tool.sphinx-pyproject]
@@ -106,7 +109,7 @@ autoapi_dirs = [ "server", "src" ]
 exclude_patterns = [
   ".*/*",
   "fe",
-  "fe2/node_modules",
+  "frontend/node_modules",
   # "LICENSE.rst",
   "src/Open_Metadata_Exchange.egg-info",
   "Thumbs.db",

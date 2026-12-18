@@ -18,11 +18,27 @@ entrypoint, peers in `config.json`) without the API or the frontend.
 | `node-b.json` | Config of node-b: its own name, and node-a as its peer |
 | `conftest.py` | pytest fixture: starts both nodes, waits for INN, creates `ome.test`, always cleans up |
 | `nodes.py` | Helpers that run `ctlinnd`, `inews`, `grephistory` and `sm` in a node with `docker compose exec` |
+| `test_healthcheck.py` | Checks that the image turns healthy, and that its healthcheck fails while innd is throttled |
 | `test_restart.py` | Stops node-b cleanly and kills it hard, and checks that it starts again with its articles |
+| `test_innfeed_config.py` | Checks that the innfeed reconnect times from the config end up in `innfeed.conf` |
+| `test_wrong_config.py` | Checks that a node with a wrong peer in `config.json` stops and names the field |
 | `test_round_trip.py` | Posts an article on one node and checks that it arrives on the other, both ways |
+| `test_innfeed_config.py` | Checks that the innfeed reconnect times from the config end up in `innfeed.conf` |
+| `test_healthcheck.py` | Checks that the image turns healthy, and that its healthcheck fails while innd is throttled |
+| `test_volumes.py` | Checks that a new container keeps the articles, and that empty host folders work |
+| `test_logs.py` | Checks that INN's own messages reach `docker logs`: the reason a broken config stops a node, and the messages of a clean stop |
+| `test_store_and_forward.py` | Stops node-b, posts three articles on node-a, starts node-b again and checks that each arrives exactly once (#251) |
+| `test_backlog.py` | Checks that the backlog for a peer that was down survives a power cut of the sender (#308) |
+| `test_retention.py` | Runs INN's cleanup as if ten years passed, and checks that the articles of a newsgroup stay (#380) |
+| `test_stranger.py` | A container that is not a peer cannot feed, stream or post an article; a client that logs in can read and post |
+| `test_volumes.py` | Checks that a new container keeps the articles, and that empty host folders work |
 
 Each config is mounted as a Docker secret in `/run/secrets/`, and `OME_CONFIG` tells the
-entrypoint which file to read. The passwords are test values only.
+entrypoint which file to read. The passwords are test values only. Both configs set short
+innfeed reconnect times (2 s, at most 10 s), so a node retries a peer within seconds after
+an outage instead of after 30 s or more.
+The compose file sets `OME_INNFEED_FLUSH_INTERVAL` to 15 s, so the backlog tests do not
+wait for the default flush of every 5 minutes.
 
 ## Run the test
 

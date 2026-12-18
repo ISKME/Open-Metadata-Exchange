@@ -17,10 +17,18 @@ services:
   node-a:
     <<: *nntp-node
     hostname: node-a
+    # The peer's fixed address, also while it is stopped: Docker's DNS forgets a stopped
+    # container, and the host's search domain could then send the name to an outside server.
+    extra_hosts:
+      - "node-b:172.30.0.12"
     environment:
       OME_CONFIG: /run/secrets/node_a_config
+      OME_INNFEED_FLUSH_INTERVAL: 15  # seconds; 300 in production (#308)
     secrets:
       - node_a_config
+    volumes:
+      - node-a-db:/var/lib/news
+      - node-a-spool:/var/spool/news
     networks:
       peering:
         ipv4_address: 172.30.0.11
@@ -28,10 +36,17 @@ services:
   node-b:
     <<: *nntp-node
     hostname: node-b
+    # See node-a: keep the peer's address while it is stopped.
+    extra_hosts:
+      - "node-a:172.30.0.11"
     environment:
       OME_CONFIG: /run/secrets/node_b_config
+      OME_INNFEED_FLUSH_INTERVAL: 15  # seconds; 300 in production (#308)
     secrets:
       - node_b_config
+    volumes:
+      - node-b-db:/var/lib/news
+      - node-b-spool:/var/spool/news
     networks:
       peering:
         ipv4_address: 172.30.0.12
@@ -41,6 +56,12 @@ secrets:
       file: ./node-a.json
     node_b_config:
       file: ./node-b.json
+
+volumes:  # INN's data, as in docker-compose.yml
+  node-a-db:
+  node-a-spool:
+  node-b-db:
+  node-b-spool:
 
 networks:
   peering:

@@ -1,12 +1,14 @@
 {
     "organization": "Peering test A",
     "hostname": "node-a",
+    "innfeed": {
+        "initial_reconnect_time": 2,
+        "max_reconnect_time": 10
+    },
     "peers": [
 	{
 	    "name": "node-b",
-	    "dns_name": "node-b",
-	    "port": 119,
-	    "incoming_ip": "172.30.0.12"
+	    "dns_name": "node-b"
 	}
     ],
 

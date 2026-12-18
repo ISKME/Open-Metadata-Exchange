@@ -57,6 +57,15 @@ when the reason is gone:
 * video.js 9 and later: `videojs-hls-quality-selector` only works with video.js 8
 * `@grapesjs/react` 2 and grapesjs 0.23: `@grapesjs/react` 2 depends on React 19 itself and
   only supports grapesjs 0.22
+* ESLint 10: `eslint-config-airbnb-extended`, `eslint-plugin-react`, `eslint-plugin-import` and
+  `eslint-plugin-jsx-a11y` only support ESLint 9, and `eslint-plugin-react` crashes on ESLint 10
+
+TypeScript 7 has no compiler API yet, and `typescript-eslint`, `ts-loader` and `ts-node` need
+one. In `frontend/package.json`, `typescript` is therefore an npm alias of
+`@typescript/typescript6`, which gives these tools the API of TypeScript 6, and
+`@typescript/native` is TypeScript 7, whose `tsc` is the one `npm run typecheck` uses.
+Dependabot skips `typescript` 6.1 and later, so that it does not replace the alias. Remove the
+alias and that entry when these three tools support TypeScript 7.
 
 ## Starting from scratch
 
@@ -110,6 +119,10 @@ Creating a release requires **Write** (or higher) repository access on GitHub.
 
 GitHub will create a tag on `main`, generate release notes from merged pull requests since the
 previous tag, and publish the release at <https://github.com/ISKME/Open-Metadata-Exchange/releases>.
+
+In the fork `odisee-ome-2627/Open-Metadata-Exchange`, the release also gives the images of that
+commit two more tags: the version and `stable` (`promote-images.yml`, nothing is built again).
+After a manual release, run **Actions → promote-images** with the same version.
 
 ### Manual alternative
 

@@ -13,6 +13,8 @@ from pathlib import Path
 import pytest
 from jinja2 import Environment, StrictUndefined
 
+from tests.test_render_config import render_config
+
 ENV_TEMPLATE = Path(__file__).resolve().parent.parent / "env.j2"
 
 CONFIG = {
@@ -33,6 +35,7 @@ def render_text(config: dict) -> str:
     # j2 offers env() to read the container's environment variables.
     environment = Environment(undefined=StrictUndefined, autoescape=False)  # noqa: S701
     environment.globals["env"] = lambda name: f"<{name}>"
+    environment.filters["dotenv"] = render_config.dotenv
     return environment.from_string(ENV_TEMPLATE.read_text()).render(**config)
 
 

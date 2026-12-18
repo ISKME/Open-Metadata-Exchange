@@ -69,12 +69,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
       - run: uv python install  # Version from pyproject.toml project.requires-python
       - run: uv sync --group dev
-      - run: uv run pytest --iterations=8 --parallel-threads=auto --ignore-gil-enabled
+      - run: uv run pytest --iterations=8 --parallel-threads=auto
       - run: uv run scripts/nntp_io.py
 
   peering:  # Two INN nodes built from this commit must exchange articles. See tests/peering/
@@ -86,7 +86,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
       - run: uv python install  # Version from pyproject.toml project.requires-python
@@ -99,8 +99,8 @@ jobs:
           path: ${{ env.PEERING_LOGS_DIR }}
           if-no-files-found: ignore
 
-  # ESLint and stylelint errors fail this job (warnings do not), and so does a frontend package
-  # with a high or critical vulnerability. To also block merging a pull
+  # ESLint and stylelint errors fail this job (warnings do not), and so do a failing production
+  # build and a frontend package with a high or critical vulnerability. To also block merging a pull
   # request that fails this job, a repository admin adds `front-end (26)` as a required status
   # check: Settings > Rules > Rulesets (or Branches > Branch protection rules) for `main` >
   # Require status checks to pass > add `front-end (26)`. Rename it there when the Node.js
@@ -116,7 +116,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
       - run: cd frontend && npm ci || npm install
@@ -125,5 +125,6 @@ jobs:
       - run: cd frontend && npm run lint:ts
       - run: cd frontend && npm run typecheck
       - run: cd frontend && npm run unit
+      - run: cd frontend && npm run build:prod  # The build of Dockerfile-fe: catches updates that break it
       - run: cd frontend && npm audit --audit-level=high
       - run: cd frontend && npm outdated || true  # Report only, Dependabot opens the update pull requests

@@ -1,0 +1,32 @@
+# OME node C for scenario B: only INN, outside the cluster, on the Docker network of the local
+# Kubernetes nodes ("kind"), so it reaches them like a partner on the internet reaches a load
+# balancer. A fixed address, so OME node A can name it as its peer. See README.md.
+#   docker compose -f tests/kubernetes/compose-c.yaml up -d
+name: ome-c
+
+services:
+  nntp-server:
+    image: ghcr.io/odisee-ome-2627/ome-nntp:stable
+    hostname: compose-c
+    container_name: compose-c
+    stop_grace_period: 30s
+    secrets:
+      - ome_config
+    volumes:
+      - nntp-db:/var/lib/news
+      - nntp-spool:/var/spool/news
+    networks:
+      kind:
+        ipv4_address: 172.19.0.50
+
+secrets:
+  ome_config:
+    file: ./node-c.json
+
+volumes:
+  nntp-db:
+  nntp-spool:
+
+networks:
+  kind:
+    external: true

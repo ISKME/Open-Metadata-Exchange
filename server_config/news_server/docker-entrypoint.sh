@@ -5,18 +5,57 @@
 # 	openssl req -x509 -newkey rsa:4096 -sha256 -days 3650 -nodes -keyout etc/key.pem -out etc/cert.pem -subj "/CN=news.localhost"
 # fi
 
+# innd, innfeed and nnrpd log through syslog. Start a small syslog daemon first, so that every
+# message, also the reason why innd refuses to start, reaches the output of the container.
+# /etc/syslog.conf sends everything to stdout, so `docker logs` shows it.
+busybox syslogd -n -S &
+syslogd_pid=$!
+
+# INN keeps its data in two volumes (see docker-compose.yml). A host folder used as a volume starts
+# empty, so add the starting files of the image that are missing. Existing data is never replaced.
+cp -a --update=none /usr/local/share/ome/news-db/. /var/lib/news/
+cp -a --update=none /usr/local/share/ome/news-spool/. /var/spool/news/
+chown news:news /var/lib/news /var/spool/news
+
 # Render templates from the runtime config so credentials never end up in the image.
 OME_CONFIG="${OME_CONFIG:-/run/secrets/ome_config}"
 if [ ! -f "${OME_CONFIG}" ]; then
 	echo "Config not found at ${OME_CONFIG}; mount config.json there." >&2
 	exit 1
 fi
-for dir in /etc/news /var/lib/news /usr/local/bin; do
-	/tmp/templatize.sh /tmp/j2_filters.py "${dir}" "${OME_CONFIG}" || exit 1
-done
-chown root:root /etc/news -R
-chown root:root /var/lib/news/newsusers
+python3 /usr/local/lib/ome/check_config.py "${OME_CONFIG}" || exit 1
+find /etc/news /usr/local/bin -name '*.j2' -exec \
+	python3 /usr/local/lib/ome/render_config.py "${OME_CONFIG}" {} + || exit 1
+chown root:news /etc/news -R
 chmod a+x /usr/local/bin/preseed.sh
+
+# innfeed quietly ignores a wrong reconnect time, so check the values from config.json here.
+initial=$(sed -n 's/^[[:space:]]*initial-reconnect-time:[[:space:]]*//p' /etc/news/innfeed.conf)
+max=$(sed -n 's/^[[:space:]]*max-reconnect-time:[[:space:]]*//p' /etc/news/innfeed.conf)
+for seconds in "${initial}" "${max}"; do
+	case "${seconds}" in
+	'' | *[!0-9]* | 0*)
+		echo "innfeed reconnect times in config.json must be whole seconds, 1 or more: got '${initial}' and '${max}'" >&2
+		exit 1
+		;;
+	esac
+done
+if [ "${initial}" -gt "${max}" ]; then
+	echo "innfeed initial_reconnect_time (${initial}) in config.json is longer than max_reconnect_time (${max})" >&2
+	exit 1
+fi
+
+# innfeed keeps the backlog for an unreachable peer in memory: after a short outage it stays there
+# until something restarts innfeed, and a power cut loses it (#308). A normal INN install flushes
+# innfeed every night from cron (news.daily); this image has no cron, so flush it here instead.
+# Default every 5 minutes (agreed with ISKME); the peering tests set a shorter interval.
+flush_interval="${OME_INNFEED_FLUSH_INTERVAL:-300}"
+case "${flush_interval}" in
+'' | *[!0-9]* | 0*)
+	echo "OME_INNFEED_FLUSH_INTERVAL must be whole seconds, 1 or more: got '${flush_interval}'" >&2
+	exit 1
+	;;
+esac
 
 . /usr/lib/news/innshellvars
 
@@ -39,11 +78,25 @@ nnrpd -D -p 563 -S
 # Docker's stop signal into a clean "ctlinnd shutdown".
 /usr/lib/news/bin/innd "$@" &
 innd_pid=$!
+
+# The flush writes innfeed's backlog to disk and restarts innfeed, which then sends it. The loop
+# runs next to innd. A flush should never fail (innfeed! is always in newsfeeds); if it does,
+# the backlog is not sent, so say why in the logs and try again next time.
+(
+	while sleep "${flush_interval}"; do
+		if ! out=$(ctlinnd -t 30 flush 'innfeed!' 2>&1); then
+			echo "Flushing innfeed failed, trying again in ${flush_interval} s: ${out}" >&2
+		fi
+	done
+) &
+flusher_pid=$!
+
 stopping=
 # shellcheck disable=SC2317,SC2329  # Called by the trap below (SC2317 before shellcheck 0.11)
 stop_innd() {
 	[ -n "${stopping}" ] && return  # A second signal: the shutdown is already running
 	stopping=1
+	kill "${flusher_pid}" 2>/dev/null  # No flush in the middle of the shutdown
 	ctlinnd shutdown "container stop" >/dev/null 2>&1 || kill "${innd_pid}"
 }
 trap stop_innd TERM INT
@@ -60,6 +113,7 @@ if [ -n "${stopping}" ]; then
 		rc=$?
 	done
 fi
+kill "${flusher_pid}" 2>/dev/null  # Also when innd stopped by itself
 
 # innd tells innfeed to stop. innfeed then saves its backlog, removes innfeed.pid and exits.
 # Wait for that (at most 20 s), or the kernel kills innfeed when this script ends. The pid file,
@@ -75,4 +129,8 @@ if [ -f "${PATHRUN}/nnrpd-563.pid" ]; then
 	kill "$(cat "${PATHRUN}/nnrpd-563.pid")" 2>/dev/null
 	rm -f "${PATHRUN}/nnrpd-563.pid"
 fi
+# Stop syslogd last, so the messages of the shutdown are in the logs too. A short pause lets it
+# write what is still in its socket.
+sleep 0.5
+kill "${syslogd_pid}" 2>/dev/null
 exit "${rc}"  # The exit code of innd becomes the exit code of the container

@@ -1,0 +1,133 @@
+# The NNTP server (INN) of one OME node on Kubernetes. The same image and config.json as
+# deploy/compose.yaml; see README.md in this folder.
+#
+# One OME node per namespace. Create its config first, then apply this file:
+#   kubectl create namespace ome
+#   kubectl -n ome create secret generic ome-config --from-file=config.json=./config.json
+#   kubectl -n ome apply -f inn.yaml
+
+# Peers inside the cluster connect through this name: inn.<namespace>.svc.cluster.local.
+# Headless (no cluster IP): the name points straight at the pod, so the address a peer
+# connects from is the address its name resolves to, which is what incoming.conf checks.
+apiVersion: v1
+kind: Service
+metadata:
+  name: inn
+  labels:
+    app.kubernetes.io/name: inn
+    app.kubernetes.io/part-of: ome
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: inn
+  ports:
+    - name: nntp
+      port: 119
+      targetPort: nntp
+---
+# Peers outside the cluster connect through this Service. "Local" keeps the peer's own
+# address: without it, Kubernetes replaces it with an internal one and INN refuses the peer.
+# A NodePort on a local cluster; use type LoadBalancer on a cloud cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: inn-peers
+  labels:
+    app.kubernetes.io/name: inn
+    app.kubernetes.io/part-of: ome
+spec:
+  type: NodePort
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: inn
+  ports:
+    - name: nntp
+      port: 119
+      targetPort: nntp
+---
+# INN keeps its own data (articles, history, the backlog for the peers), so a StatefulSet:
+# the pod is always inn-0 and gets the same volumes back after a restart. Always one
+# replica: one innd owns the spool, INN does not scale out.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: inn
+  labels:
+    app.kubernetes.io/name: inn
+    app.kubernetes.io/part-of: ome
+spec:
+  serviceName: inn
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: inn
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: inn
+        app.kubernetes.io/part-of: ome
+    spec:
+      # innd needs a few seconds to stop, and waits for innfeed to save the backlog.
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: inn
+          image: ghcr.io/odisee-ome-2627/ome-nntp:stable
+          # The entrypoint runs as root: it renders the config into /etc/news and starts innd,
+          # which drops to user news itself.
+          env:
+            - name: OME_CONFIG
+              value: /run/secrets/ome_config
+          ports:
+            - name: nntp
+              containerPort: 119
+          # The image healthcheck: healthy only while innd accepts articles.
+          startupProbe:
+            exec:
+              command: ["sh", "-c", "ctlinnd -t 10 mode | grep -q '^Server running'"]
+            periodSeconds: 5
+            timeoutSeconds: 15
+            failureThreshold: 24  # up to 2 minutes for the first start
+          # Not ready while innd is throttled (full disk) or paused (maintenance): no traffic, but
+          # the pod stays. A restart would not fix a full disk and would lose innfeed's backlog.
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "ctlinnd -t 10 mode | grep -q '^Server running'"]
+            periodSeconds: 30
+            timeoutSeconds: 15
+            failureThreshold: 3
+          # Restart only when innd no longer answers: ctlinnd mode exits 0 in every mode.
+          livenessProbe:
+            exec:
+              command: ["ctlinnd", "-t", "10", "mode"]
+            periodSeconds: 30
+            timeoutSeconds: 15
+            failureThreshold: 3
+          volumeMounts:
+            - name: config
+              mountPath: /run/secrets/ome_config
+              subPath: config.json
+              readOnly: true
+            - name: db
+              mountPath: /var/lib/news
+            - name: spool
+              mountPath: /var/spool/news
+      volumes:
+        - name: config
+          secret:
+            secretName: ome-config
+            defaultMode: 0400
+  volumeClaimTemplates:
+    - metadata:
+        name: db
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+    - metadata:
+        name: spool
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi

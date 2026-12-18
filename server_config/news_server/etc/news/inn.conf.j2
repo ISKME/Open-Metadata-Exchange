@@ -88,7 +88,9 @@ nfsreader:                   false
 nfsreaderdelay:              60
 nnrpdcheckart:               true
 nnrpdflags:                  ""
-nnrpdloadlimit:              16
+# 0 = no check: in a container the load average is that of the whole host, so a busy
+# shared host (Kubernetes) made nnrpd refuse the API while INN was idle.
+nnrpdloadlimit:              0
 noreader:                    false
 readerswhenstopped:          false
 readertrack:                 false

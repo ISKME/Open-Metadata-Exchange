@@ -13,6 +13,16 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+  - package-ecosystem: docker  # The base images in the Dockerfiles
+    directory: /
+    groups:
+      docker:
+        patterns:
+          - "*"  # Group all base images into a single larger pull request
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: "uv"
     directory: /
     groups:
@@ -45,6 +55,10 @@ updates:
         versions: [">=2"]
       - dependency-name: grapesjs
         versions: [">=0.23"]
+      - dependency-name: eslint
+        versions: [">=10"]
+      - dependency-name: typescript
+        versions: [">=6.1"]
     schedule:
       interval: weekly
     cooldown:

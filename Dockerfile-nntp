@@ -1,18 +1,31 @@
-FROM debian:stable
+# One Debian release, so INN keeps its version until we choose to move: debian:stable would jump
+# to the next release by itself. Dependabot updates the digest, which brings Debian's fixes.
+FROM debian:trixie@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
 
-RUN apt-get update && apt-get install --yes --no-install-recommends inn2 j2cli netcat-traditional openssl tini
+# python3-jinja2: render_config.py renders the INN config from config.json at every start.
+# python3-jsonschema: check_config.py checks config.json first.
+RUN apt-get update && apt-get install --yes --no-install-recommends \
+	busybox-syslogd inn2 netcat-traditional openssl python3 python3-jinja2 \
+	python3-jsonschema tini
+
+# INN logs through syslog: send every message to the output of the container (docker logs).
+COPY ./server_config/news_server/etc/syslog.conf /etc/syslog.conf
 
 COPY ./server_config/news_server/docker-entrypoint.sh /docker-entrypoint.sh
 
 # Templates are rendered at container start from the mounted config.json
 # (see docker-entrypoint.sh), so no credentials end up in the image.
-COPY ./tools/docker_tools/j2_related/templatize.sh /tmp/templatize.sh
-COPY ./tools/docker_tools/j2_related/j2_filters.py /tmp/j2_filters.py
+COPY ./tools/docker_tools/j2_related/render_config.py ./tools/docker_tools/j2_related/check_config.py ./config.schema.json /usr/local/lib/ome/
 
 COPY ./server_config/news_server/etc/news/* /etc/news/
-RUN chown root:root /etc/news -R
+# Group news: INN runs as news, and Debian keeps the files that can hold passwords at 640.
+RUN chown root:news /etc/news -R
 
-COPY ./server_config/news_server/var/lib/news/newsusers.j2 /var/lib/news/newsusers.j2
+# Starting files of the data folders (active, history, spool folders). docker-entrypoint.sh copies
+# the missing ones into the volumes, which start empty when they are host folders.
+RUN mkdir -p /usr/local/share/ome \
+	&& cp -a /var/lib/news /usr/local/share/ome/news-db \
+	&& cp -a /var/spool/news /usr/local/share/ome/news-spool
 
 RUN mkdir -p /var/www/inn
 RUN chown news:news /var/www/inn
@@ -22,6 +35,11 @@ COPY ./server_config/news_server/wait_for_tcp.sh /usr/local/bin/
 COPY ./server_config/news_server/preseed.sh.j2 /usr/local/bin/
 
 EXPOSE 119
+
+# Healthy only while innd accepts articles. "ctlinnd mode" exits 0 even when innd is throttled
+# (for example on a full disk) or paused, so check its text. A hanging innd fails after 10 s.
+HEALTHCHECK --interval=30s --timeout=15s --start-period=60s --retries=3 \
+	CMD ctlinnd -t 10 mode | grep -q "^Server running"
 # ENTRYPOINT ["/usr/bin/tini", "--"]
 
 ENTRYPOINT ["/docker-entrypoint.sh", "-d"]
