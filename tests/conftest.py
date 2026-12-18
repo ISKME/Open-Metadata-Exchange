@@ -17,6 +17,20 @@ def fresh_plugins() -> Iterator[None]:
 
 
 @pytest.fixture
+def openapi() -> dict:
+    """/openapi.json of the app, fetched once before the threads of a parallel run.
+
+    FastAPI builds the schema on the first request. Threads that build it at the same
+    time can fail with a KeyError in its model name map.
+    """
+    from fastapi.testclient import TestClient  # noqa: PLC0415
+
+    from server.main import app  # noqa: PLC0415
+
+    return TestClient(app).get("/openapi.json").json()
+
+
+@pytest.fixture
 def database_without_answer() -> Iterator[None]:
     """The routes get a pool on a database that does not answer."""
     # Importing the app fills the NNTP pool, so only the tests that use it need INN.

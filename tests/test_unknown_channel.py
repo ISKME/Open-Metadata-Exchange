@@ -41,10 +41,8 @@ def test_every_channel_of_a_plugin_is_a_good_name() -> None:
         assert re.fullmatch(NEWSGROUP_NAME, slug), slug
 
 
-def test_the_404_is_in_the_openapi_docs_with_an_example() -> None:
-    responses = client.get("/openapi.json").json()["paths"][SUBSCRIBE]["post"][
-        "responses"
-    ]
+def test_the_404_is_in_the_openapi_docs_with_an_example(openapi: dict) -> None:
+    responses = openapi["paths"][SUBSCRIBE]["post"]["responses"]
     assert {"200", "404", "422"} <= set(responses)
     example = responses["404"]["content"]["application/json"]["example"]
     assert example == {"detail": f"Channel {UNKNOWN} not found"}
