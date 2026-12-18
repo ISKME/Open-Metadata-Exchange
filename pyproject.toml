@@ -16,6 +16,7 @@ dependencies = [
   "fastapi[standard]>=0.165.2",
   "madoka>=0.7.2.1",
   "pondpond",
+  "psycopg[binary,pool]>=3.3.9",
   "pynntp>=3.4",
 ]
 

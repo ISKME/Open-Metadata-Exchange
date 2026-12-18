@@ -29,6 +29,8 @@ import SortIcon from '@mui/icons-material/Sort';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CircularProgress from '@mui/material/CircularProgress';
 import { FilterAlt } from '@mui/icons-material';
+import { SaveToLibraryButton } from 'features/SaveToLibrary';
+import { updatedDate } from 'shared/lib/date/updatedDate';
 
 let PAGE = 1;
 
@@ -428,7 +430,7 @@ export function CollectionDetails() {
                   {new Date(updatedOn).toDateString().substring(4)}
                 </Typography>
               </Stack>
-              <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
+              <Stack direction="row" spacing={2} alignItems="flex-start" sx={{ mt: 2 }}>
                 {!subscribed ? (
                   <Button variant="contained" color="primary" onClick={async () => { await axios.post(`/api/imls/v2/collections/${micrositeSlug}/${id}/subscribe`); setSubscribed(true); setDone(true); }}>
                     Subscribe
@@ -436,6 +438,12 @@ export function CollectionDetails() {
                 ) : (
                   <Button variant="outlined" color="success" startIcon={<CheckCircleIcon />}>Subscribed</Button>
                 )}
+
+                <SaveToLibraryButton
+                  micrositeSlug={micrositeSlug || name}
+                  id={id}
+                  name={collectionName || collectionMicrositeName}
+                />
               </Stack>
             </CardContent>
           </Card>
@@ -591,7 +599,7 @@ export function CollectionDetails() {
                       >
                         Updated
                         {' '}
-                        {new Date(resource.updateDate).toDateString()}
+                        {updatedDate(resource.updateDate)}
                       </Typography>
                       <Typography
                         variant="body2"

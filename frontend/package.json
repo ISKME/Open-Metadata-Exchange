@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "webpack serve --env port=4000",
-    "start:dev:server": "npx json-server --watch db.json",
+    "start:dev:server": "npx json-server --watch db.json --middlewares ./config/mock/saveToLibrary.js",
     "build:prod": "NODE_OPTIONS=--max-old-space-size=4096 webpack --env mode=production",
     "build:prod-ark": "NODE_OPTIONS=--max-old-space-size=4096 webpack --config webpack.ark.config.ts --env mode=production",
     "build:dev": "webpack --env mode=development",
@@ -27,6 +27,7 @@
   "devDependencies": {
     "@babel/core": "^8.1.5",
     "@babel/preset-env": "^8.1.5",
+    "@babel/preset-react": "^8.1.5",
     "@babel/preset-typescript": "^8.1.5",
     "@stylistic/stylelint-plugin": "^6.0.1",
     "@svgr/webpack": "^8.1.0",

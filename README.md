@@ -31,6 +31,8 @@ sequenceDiagram
 
 For local development and testing, start an INN2 server, a FastAPI server, and the React front end with:
 
+Create `config.json` and the file `ome_db_password` first, see [INSTALL.md](./INSTALL.md).
+
 ```bash
 docker compose build
 docker compose up

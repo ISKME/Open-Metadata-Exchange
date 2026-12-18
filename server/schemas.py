@@ -2,8 +2,11 @@ import json
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, field_validator
+
+from server.plugins.ome_plugin import SavedItem
 
 SPDX_LICENSES_JSON = Path(__file__).with_name("spdx_licenses.json")
 
@@ -31,6 +34,23 @@ def spdx_id_to_full_name(spdx_license_id: str) -> str:
         return full_name
     msg = f"Invalid SPDX license identifier: {spdx_license_id}"
     raise ValueError(msg)
+
+
+def ensure_utf8(text: str) -> str:
+    """Raise ValueError for a str that holds surrogates instead of text.
+
+    pynntp decodes a raw 8bit header, such as a latin-1 Subject, with
+    surrogateescape, and such a str cannot become JSON or HTML later.
+    """
+    try:
+        text.encode()
+    except UnicodeEncodeError as err:
+        msg = "The text is not UTF-8"
+        raise ValueError(msg) from err
+    return text
+
+
+Utf8Str = Annotated[str, AfterValidator(ensure_utf8)]
 
 
 class Channel(BaseModel):
@@ -94,9 +114,10 @@ class Attachment(BaseModel):
 
 class Post(BaseModel):
     id: int | None
+    message_id: Utf8Str = ""
     channels: list[str]
-    admin_contact: str
-    subject: str
+    admin_contact: Utf8Str
+    subject: Utf8Str
     body: str
     attachments: list[Attachment]
     date: datetime | None
@@ -104,6 +125,45 @@ class Post(BaseModel):
 
 class CardRef(BaseModel):
     id: int
+
+
+#######
+
+
+class SaveResponse(SavedItem):
+    """200 of `POST /api/channel/{name}/save`."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "status": "saved",
+                    "cms_id": "6bb452d9-d7e5-4f34-a534-630dbb6d4d31",
+                    "cms_url": "https://repo.example.org/items/6bb452d9-d7e5-4f34-a534-630dbb6d4d31",
+                }
+            ]
+        }
+    )
+
+    status: Literal["saved"] = "saved"
+
+
+class ErrorResponse(BaseModel):
+    detail: str
+
+
+class SubscriptionState(BaseModel):
+    """200 of subscribe and unsubscribe: `since` is None when not subscribed."""
+
+    channel: str
+    subscribed: bool
+    since: datetime | None
+
+
+class AlreadySavedResponse(BaseModel):
+    """409 of `POST /api/channel/{name}/save`: the CMS already has the card."""
+
+    detail: SavedItem
 
 
 #######
@@ -117,6 +177,7 @@ class ResourceSummaryData(BaseModel):
     educationLevels: list[str]
     micrositeName: str
     micrositeSlug: str
+    channel: str
     numAlerts: int
     numResources: int
     numSubscribers: int
@@ -127,6 +188,7 @@ class ResourceSummaryData(BaseModel):
 
 class ResourceDetailData(BaseModel):
     id: int
+    channel: str
     title: str
     abstract: str
     source: str
@@ -134,7 +196,7 @@ class ResourceDetailData(BaseModel):
     metadata: list[str]
     thumbnail: str | None
     timestamp: datetime
-    updatedDate: datetime
+    updateDate: datetime
     detailURL: str | None
     grade_sublevel: list[str]
     accessibility: list[str]
@@ -167,6 +229,45 @@ class ExploreSection(BaseModel):
 class ClientInfo(BaseModel):
     name: str
     slug: str
+
+
+class ResourcePageData(BaseModel):
+    """One card on the resource page (`frontend/src/pages/Asset`).
+
+    The names are the ones the page reads. Fields the network does not have yet
+    keep an empty default, so the page never meets `undefined`.
+    """
+
+    id: int
+    channel: str
+    title: str
+    abstract: str
+    authors: list[str] = []
+    generalSubjects: list[str] = []
+    keywords_names: list[str] = []
+    levels: list[str] = []
+    languages: list[str] = []
+    materialTypes: list[str] = []
+    mediaFormats: list[str] = []
+    collections_titles: list[str] = []
+    createDate: datetime | None = None
+    updateDate: datetime | None = None
+    license_title: str = ""
+    license_image: str = ""
+    micrositeResourceURL: str = ""
+    thumbnail: str = ""
+    rating: int = 0
+    visits: int = 0
+    saves_count: int = 0
+    downloads_count: int = 0
+    history: list[str] = []
+
+
+class ResourcePageResponse(BaseModel):
+    """`GET /api/imls/v2/resources/{channel}/materials/{article}`."""
+
+    clientInfo: ClientInfo
+    resource: ResourcePageData
 
 
 class ResponseCode(BaseModel):

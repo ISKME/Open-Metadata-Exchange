@@ -3,10 +3,13 @@ from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from operator import attrgetter
 
+from pydantic import ValidationError
+
 from server.get_ome_plugins import get_ome_plugins
-from server.ome_node import channel_summary, get_last_n_posts
+from server.ome_node import ChannelNotFoundError, channel_summary, get_last_n_posts
+from server.ome_node import channels as channels_on_inn
 from server.ome_node import plugin as site_plugin
-from server.plugins.ome_plugin import OMEPlugin
+from server.plugins.ome_plugin import EducationResource, OMEPlugin
 from server.schemas import (
     BrowseResponse,
     ChannelResourcesResponse,
@@ -22,12 +25,15 @@ from server.schemas import (
     PaginationOptions,
     Post,
     ResourceDetailData,
+    ResourcePageData,
+    ResourcePageResponse,
     ResourceSummaryData,
     ResponseCode,
     ResponseCodeExtended,
     SortOption,
     UserInfo,
 )
+from server.subscriptions import Subscription
 
 sort_options = [
     SortOption(name="Relevance", slug="search"),
@@ -44,29 +50,52 @@ def get_channels() -> Iterable[tuple[str, str, OMEPlugin]]:
             yield slug, description, plugin
 
 
+OME_GROUP_PREFIX = "ome."
+
+
+def get_channels_on_this_node() -> Iterable[tuple[str, str, OMEPlugin | None]]:
+    """The `ome.*` groups that INN carries, with the plugin that declares each.
+
+    The channels come from INN, not from the loaded plugins, so the
+    channel of another library shows once its group exists on this node. It has no
+    plugin here: its description is its newsgroup name and the plugin is None.
+    A plugin group
+    that is missing on this node is not listed, so it does not break Explore and
+    Browse for all the others.
+    """
+    known = {slug: (description, p) for slug, description, p in get_channels()}
+    for channel in channels_on_inn():
+        if channel.name.startswith(OME_GROUP_PREFIX):
+            description, plugin = known.get(channel.name, (channel.name, None))
+            yield channel.name, description, plugin
+
+
 def get_channels_filters() -> Iterable[FilterItem]:
-    for slug, description, plugin in get_channels():
+    for slug, description, plugin in get_channels_on_this_node():
         yield FilterItem(
             name=description,
             slug=slug,
             isSelected=False,
             numResources=channel_summary(slug).estimated_total_articles,
             level=0,
-            icons=[plugin.logo],
+            icons=[plugin.logo] if plugin else [],
         )
 
 
 def get_latest_articles(num: int) -> list[Post]:
+    """The `num` newest articles of all channels on this node, newest first."""
     articles = []
-    for slug, _description, _plugin in get_channels():
+    for slug, _description, _plugin in get_channels_on_this_node():
         posts = get_last_n_posts(slug, num)
         articles.extend(posts)
-    return sorted(articles, key=attrgetter("date"), reverse=True)[-num:]
+    newest_first = sorted(articles, key=attrgetter("date"), reverse=True)
+    return newest_first[:num]
 
 
 def get_active_channels(num: int = -1) -> list[ChannelSummaryData]:
+    """The `num` most recently active channels on this node, or all with -1."""
     channels = []
-    for slug, description, plugin in get_channels():
+    for slug, description, plugin in get_channels_on_this_node():
         summary = channel_summary(slug)
         posts = list(get_last_n_posts(slug, 1))
         latest_post = posts[0] if posts else None
@@ -75,17 +104,17 @@ def get_active_channels(num: int = -1) -> list[ChannelSummaryData]:
             name=description,
             slug=slug,
             educationLevels=[],
-            logo=plugin.logo,
+            logo=plugin.logo if plugin else None,
             numCollections=summary.estimated_total_articles,
             lastModified=latest_post.date
             if latest_post
             else datetime.now(tz=UTC) - timedelta(days=365),
         )
         channels.append(channel)
-    channels = sorted(channels, key=attrgetter("lastModified"), reverse=True)
-    if num != -1:
-        channels = channels[-num:]
-    return channels
+    newest_first = sorted(channels, key=attrgetter("lastModified"), reverse=True)
+    if num == -1:
+        return newest_first
+    return newest_first[:num]
 
 
 def explore_summary() -> ExploreSummary:
@@ -118,6 +147,7 @@ def post_to_summary(post: Post) -> ResourceSummaryData:
         educationLevels=[],
         micrositeName=post.channels[0],
         micrositeSlug=post.channels[0],
+        channel=post.channels[0],
         numAlerts=0,
         numResources=len(post.attachments),
         numSubscribers=0,
@@ -130,6 +160,7 @@ def post_to_summary(post: Post) -> ResourceSummaryData:
 def post_to_details(post: Post) -> ResourceDetailData:
     return ResourceDetailData(
         id=post.id,
+        channel=post.channels[0],
         title=post.subject,
         abstract=post.body,
         source="Course Related Material",
@@ -137,8 +168,8 @@ def post_to_details(post: Post) -> ResourceDetailData:
         metadata=[],
         thumbnail=None,
         timestamp=post.date,
-        updatedDate=post.date,
-        detailURL=f"/api/imls/v2/resources/ome.qubes/materials/{post.id}",
+        updateDate=post.date,
+        detailURL=f"/api/imls/v2/resources/{post.channels[0]}/materials/{post.id}",
         grade_sublevel=["High School"],
         accessibility=[],
         rating=0,
@@ -159,7 +190,9 @@ def browse_results(sortby: str = "timestamp", per_page: int = 10) -> BrowseRespo
     plugin_by_slug = {slug: plugin for slug, _description, plugin in get_channels()}
     latest = [post_to_summary(x) for x in get_latest_articles(per_page)]
     for item in latest:
-        item.thumbnail = plugin_by_slug[item.micrositeSlug].logo
+        # A group of another node has no plugin here
+        channel_plugin = plugin_by_slug.get(item.micrositeSlug)
+        item.thumbnail = channel_plugin.logo if channel_plugin else ""
 
     tenant_slug = next(iter(plugin.newsgroups.keys()))
     return BrowseResponse(
@@ -196,12 +229,19 @@ def browse_results(sortby: str = "timestamp", per_page: int = 10) -> BrowseRespo
 
 
 def get_channel_summary(
-    channel_slug: str, _per_page: int = 3, _sortby: str = "timestamp"
+    channel_slug: str,
+    _per_page: int = 3,
+    _sortby: str = "timestamp",
+    *,
+    subscribed: bool = False,
 ) -> ChannelSummaryResponse:
     plugin = site_plugin
     plugin_by_slug = {slug: plugin for slug, _description, plugin in get_channels()}
 
-    channel_plugin = plugin_by_slug[channel_slug]
+    # Raises ChannelNotFoundError for a group that is not on INN
+    channel_summary(channel_slug)
+    # A group of another node has no plugin here: show its newsgroup name
+    channel_plugin = plugin_by_slug.get(channel_slug)
 
     tenant_slug = next(iter(plugin.newsgroups.keys()))
     return ChannelSummaryResponse(
@@ -215,16 +255,104 @@ def get_channel_summary(
                 "Community College / Lower Division",
                 "High School",
             ],
-            micrositeName=channel_plugin.site_name,
+            micrositeName=channel_plugin.site_name if channel_plugin else channel_slug,
             micrositeSlug=channel_slug,
+            channel=channel_slug,
             numAlerts=0,
             numResources=100,
             numSubscribers=0,
-            subscribed=False,
-            thumbnail=channel_plugin.logo,
+            subscribed=subscribed,
+            thumbnail=channel_plugin.logo if channel_plugin else "",
             updatedOn=datetime.now(tz=UTC),
         ),
         response=ResponseCode(code=200, message="Successful operation"),
+        userInfo=UserInfo(
+            email=plugin.librarian_contact, isAuthenticated=True, name=""
+        ),
+        clientInfo=ClientInfo(name=plugin.site_name, slug=tenant_slug),
+    )
+
+
+def subscribed_collections(
+    subscriptions: list[Subscription],
+    *,
+    page: int = 1,
+    per_page: int = 9,
+    search: str = "",
+    channels: list[str] | None = None,
+) -> BrowseResponse:
+    """The subscribed channels as the "Subscribed Content" tab of My Library reads them.
+
+    `search` keeps the channels whose name contains it, `channels` keeps only those
+    channels (the `tenant` filter of the tab). A channel that is gone from INN
+    shows with 0 resources, so the librarian can still unsubscribe.
+    """
+    plugin = site_plugin
+    known = {slug: (description, p) for slug, description, p in get_channels()}
+    plugin_by_slug = {slug: p for slug, (_description, p) in known.items()}
+
+    def name_of(channel: str) -> str:
+        # A channel of another node has no plugin here: show its newsgroup name
+        return known[channel][0] if channel in known else channel
+
+    kept = [
+        subscription
+        for subscription in subscriptions
+        if (not channels or subscription.channel in channels)
+        and search.casefold()
+        in f"{subscription.channel} {name_of(subscription.channel)}".casefold()
+    ]
+    start = (page - 1) * per_page
+    items = []
+    for subscription in kept[start : start + per_page]:
+        channel = subscription.channel
+        channel_plugin = plugin_by_slug.get(channel)
+        try:
+            num_resources = channel_summary(channel).estimated_total_articles
+        except ChannelNotFoundError:
+            num_resources = 0
+        items.append(
+            ResourceSummaryData(
+                id=0,
+                name=name_of(channel),
+                abstract="",
+                isShared=True,
+                educationLevels=[],
+                micrositeName=channel_plugin.site_name if channel_plugin else channel,
+                micrositeSlug=channel,
+                channel=channel,
+                numAlerts=0,
+                numResources=num_resources,
+                numSubscribers=0,
+                subscribed=True,
+                thumbnail=channel_plugin.logo if channel_plugin else "",
+                updatedOn=subscription.since,
+            )
+        )
+
+    tenant_slug = next(iter(plugin.newsgroups.keys()))
+    return BrowseResponse(
+        collections=Collections(
+            items=items,
+            filters=[],
+            sortBy="timestamp",
+            sortByOptions=sort_options,
+            pagination=PaginationOptions(
+                count=len(kept),
+                numPages=math.ceil(len(kept) / per_page),
+                page=page,
+                perPage=per_page,
+                perPageOptions=[9, 18, 36],
+            ),
+        ),
+        response=ResponseCodeExtended(
+            code=200,
+            message="Successful operation",
+            tenant=tenant_slug,
+            request_schema=tenant_slug,
+            all_tenants=True,
+            shared_only=True,
+        ),
         userInfo=UserInfo(
             email=plugin.librarian_contact, isAuthenticated=True, name=""
         ),
@@ -240,7 +368,9 @@ def get_channel_resources(
     plugin_by_slug = {slug: plugin for slug, _description, plugin in get_channels()}
     latest = [post_to_details(x) for x in get_last_n_posts(channel_slug, per_page)]
     for item in latest:
-        item.thumbnail = plugin_by_slug[item.site].logo
+        # A group of another node has no plugin here
+        channel_plugin = plugin_by_slug.get(item.site)
+        item.thumbnail = channel_plugin.logo if channel_plugin else ""
 
     tenant_slug = next(iter(plugin.newsgroups.keys()))
     return ChannelResourcesResponse(
@@ -309,4 +439,54 @@ def get_channel_resources(
             email=plugin.librarian_contact, isAuthenticated=True, name=""
         ),
         clientInfo=ClientInfo(name=plugin.site_name, slug=tenant_slug),
+    )
+
+
+def card_from_headers(post: Post) -> EducationResource:
+    """What the article itself says, for a post without a readable card."""
+    return EducationResource(title=post.subject, description=post.body or "")
+
+
+def card_of(post: Post) -> EducationResource:
+    """The card in the `metadata.json` attachment, or what the headers give.
+
+    Strict on purpose: a `metadata.json` this version cannot read raises
+    `ValidationError`, so the save route never stores a half-empty item.
+    """
+    for attachment in post.attachments:
+        if attachment.filename == "metadata.json":
+            return EducationResource.model_validate_json(attachment.data)
+    return card_from_headers(post)
+
+
+def post_to_page(post: Post) -> ResourcePageResponse:
+    """The resource page of one card."""
+    channel = post.channels[0]
+    try:
+        card = card_of(post)
+    except ValidationError:
+        # A card from another node that this version cannot read: still show it
+        print(f"Unreadable metadata.json in {channel}/{post.id}", flush=True)
+        card = card_from_headers(post)
+    plugin_by_slug = {slug: plugin for slug, _description, plugin in get_channels()}
+    channel_plugin = plugin_by_slug.get(channel)
+    return ResourcePageResponse(
+        clientInfo=ClientInfo(
+            name=channel_plugin.site_name if channel_plugin else channel, slug=channel
+        ),
+        resource=ResourcePageData(
+            id=post.id,
+            channel=channel,
+            title=card.title or post.subject,
+            abstract=card.description,
+            authors=card.authors,
+            generalSubjects=card.subject_tags,
+            collections_titles=[channel],
+            # A card without a date would show "Jan 01 1970" on the page
+            createDate=card.creation_date or post.date,
+            updateDate=card.last_modified_date or post.date,
+            license_title=card.spdx_license_expression,
+            micrositeResourceURL=card.source_url,
+            thumbnail=channel_plugin.logo if channel_plugin else "",
+        ),
     )
