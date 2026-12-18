@@ -1,8 +1,8 @@
 # One OME node for production: it only pulls published images, nothing is built here.
 # For development (build from source, code mounted) use docker-compose.yml in the repository root.
 #
-# Copy this file to a folder on the server and put config.json next to it
-# (see config.json.example and INSTALL.md). Then, in that folder:
+# How to install a node: INSTALL.md. In short: copy this file to a folder on the server, write
+# config.json next to it, let only your peers reach port 119 (step 4). Then, in that folder:
 #   docker compose up -d
 # Update to the latest release:
 #   docker compose pull && docker compose up -d
@@ -13,7 +13,7 @@
 #   OME_REGISTRY   where the images come from   (default ghcr.io/odisee-ome-2627)
 #   OME_VERSION    image tag: stable, or a release such as 2026.11.25   (default stable)
 #   OME_CONFIG     path to config.json   (default ./config.json, next to this file)
-#   OME_NNTP_PORT  host port for the peers   (default 1119)
+#   OME_NNTP_PORT  host port for the peers   (default 119)
 #   OME_HTTP_PORT  host port for the web site and the API   (default 80)
 
 name: ome
@@ -39,12 +39,12 @@ services:
     secrets:
       - ome_config
     volumes:
-      # Articles, history and the backlog for the peers. See "Data" in INSTALL.md.
+      # Articles, history and the backlog for the peers. See "Where the data is" in INSTALL.md.
       - nntp-db:/var/lib/news
       - nntp-spool:/var/spool/news
     ports:
       # Keep the quotes. 0.0.0.0 publishes on IPv4 only: see FIREWALL.md, and let only your peers in.
-      - "0.0.0.0:${OME_NNTP_PORT:-1119}:119"
+      - "0.0.0.0:${OME_NNTP_PORT:-119}:119"
     networks:
       ome_net:
         ipv4_address: 172.21.0.2

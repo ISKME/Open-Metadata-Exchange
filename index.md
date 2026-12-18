@@ -17,6 +17,7 @@ frontend/STYLEGUIDE.md
 frontend/e2e/README.md
 server/plugins/README.md
 tests/peering/README.md
+deploy/README.md
 deploy/kubernetes/README.md
 tests/kubernetes/README.md
 demo/README.md
