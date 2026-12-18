@@ -185,6 +185,21 @@ def test_the_exact_match_need_not_be_the_first_hit() -> None:
     assert search.url.params["size"] == str(save.SEARCH_SIZE)
 
 
+def test_the_search_covers_the_whole_dspace_without_a_collection_uuid() -> None:
+    dspace = FakeDSpace()
+    dspace.save()
+    [search] = dspace.searches
+    assert "scope" not in search.url.params
+
+
+def test_with_a_collection_uuid_only_that_collection_counts() -> None:
+    collection = "9d0c5a43-1b8e-4c35-9a1f-0c2b7e6d5f4a"
+    dspace = FakeDSpace()
+    dspace.save(settings=replace(SETTINGS, collection_uuid=collection))
+    [search] = dspace.searches
+    assert search.url.params["scope"] == collection
+
+
 def test_the_exists_error_is_the_generic_card_already_saved_error() -> None:
     """main.py can answer 409 without knowing DSpace."""
     existing = SavedItem(cms_id=OLD_UUID, cms_url=f"{UI_URL}/items/{OLD_UUID}")
@@ -268,9 +283,11 @@ def test_settings_come_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> 
         "DSPACE_COLLECTION_HANDLE": "123456789/2",
         "DSPACE_DEPOSIT_EMAIL": "deposit@ome.test",
         "DSPACE_DEPOSIT_PASSWORD": "secret",
+        "DSPACE_COLLECTION_UUID": "9d0c5a43-1b8e-4c35-9a1f-0c2b7e6d5f4a",
     }.items():
         monkeypatch.setenv(name, value)
     settings = save.DepositSettings.from_env()
+    assert settings.collection_uuid == "9d0c5a43-1b8e-4c35-9a1f-0c2b7e6d5f4a"
     assert settings.collection_url == (
         "http://dspace:8080/server/swordv2/collection/123456789/2"
     )
