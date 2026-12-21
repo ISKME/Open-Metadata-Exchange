@@ -23,4 +23,5 @@ tests/kubernetes/README.md
 demo/README.md
 CONTRIBUTING.md
 CODE_OF_CONDUCT.md
+Governance.md
 ```
