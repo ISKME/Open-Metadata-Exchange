@@ -419,10 +419,14 @@ So the node needs no fixed outgoing address, no egress gateway and no exception 
    start (step 8, part 3).
 2. **Root at start.** The entrypoint runs as root to write the config; INN then drops to the user
    `news`. A namespace with the Pod Security Standard `restricted` refuses the pod.
-3. **One pod per node.** INN owns its data. Two nodes for one organisation are two namespaces that
+3. **The backlog for a peer waits in memory.** An article a peer missed is sent only when innfeed
+   wakes up (a new article, `ctlinnd flush innfeed!`, a restart). If the pod restarts first, that
+   peer never gets it. Fixed in our fork by flushing innfeed every 5 minutes, a pull request follows:
+   [odisee-ome-2627/Open-Metadata-Exchange#412](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/pull/412).
+4. **One pod per node.** INN owns its data. Two nodes for one organisation are two namespaces that
    peer with each other.
-4. **Logs.** INN logs to `kubectl -n ome logs inn-0 -c inn`, TLS to `-c tls`.
-5. **No firewall rule for 5119 yet.** The TLS port is open for everyone; only a peer with a pinned
+5. **Logs.** INN logs to `kubectl -n ome logs inn-0 -c inn`, TLS to `-c tls`.
+6. **No firewall rule for 5119 yet.** The TLS port is open for everyone; only a peer with a pinned
    certificate can peer. A NetworkPolicy can narrow it further, if you know your peers' addresses.
 
 Not tested yet: a cloud load balancer and cloud storage, the API and the website on Kubernetes.

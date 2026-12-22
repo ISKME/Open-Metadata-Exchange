@@ -1,6 +1,6 @@
 # Field test `field-k8s`: OME peering on bare-metal Kubernetes behind Envoy
 
-Part of #389. Tested on 21 and 22 December 2026. How to install a node like this: [deploy/kubernetes](../../deploy/kubernetes/README.md).
+Part of [odisee-ome-2627/Open-Metadata-Exchange#389](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/389). Tested on 21 and 22 December 2026. How to install a node like this: [deploy/kubernetes](../../deploy/kubernetes/README.md).
 
 ## Summary
 
@@ -54,7 +54,7 @@ Cluster, chosen to match Internet Archive:
 The OME node is the product's `deploy/kubernetes/inn.yaml` with a Kustomize overlay for the MetalLB
 address and the StorageClass. In tests 5 and 6 the overlay also added the TLS sidecar itself; from
 test 7 on, that part is the product's `deploy/kubernetes/tls/` layer. The cluster files are in our
-hosting repository (odisee-ome-2627/ome-infra, #523).
+hosting repository (odisee-ome-2627/ome-infra, [#523](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/523)).
 
 There is no DNS at home: names are given with `hostAliases` (pod) and `extra_hosts` (Compose).
 Stunnel only resolves the name and checks it against the certificate, so real DNS behaves the same.
@@ -128,7 +128,7 @@ so an exception in the platform's setup, and it does not solve the outbound prob
 | `.14`, `.12` | none | `203`, `CHECK` → `480` |
 
 `innd` chooses between peer and reader by address, before the caller sends a command. A password is an
-extra check on top of the address, not a replacement. It does not help when the address is unknown (#500).
+extra check on top of the address, not a replacement. It does not help when the address is unknown ([#500](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/500)).
 
 ### 5. TLS through Envoy, both directions
 
@@ -251,7 +251,7 @@ Two failures, each restored afterwards:
    in `config.json` sets the TLS port of one peer, and that peer accepts TLS on 119 (on Kubernetes, the
    gateway can take 119 outside and pass it on to 5119 inside).
 3. **Firewall and guide:** with TLS, port 119 is no longer published by Compose and 5119 is published for everyone
-   (the certificate keeps strangers out). `FIREWALL.md` and the nftables table only cover 119: follow-up of #208.
+   (the certificate keeps strangers out). `FIREWALL.md` and the nftables table only cover 119: follow-up in [#524](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/524).
    On the cluster, the Envoy listener on 119 is no longer needed with TLS.
 4. **Real DNS names** instead of `hostAliases`/`extra_hosts` (expected to behave the same).
 5. **API and frontend** on the cluster: not tested; only INN runs there.
