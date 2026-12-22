@@ -2,7 +2,7 @@
 
 A manual test of `deploy/kubernetes/base/inn.yaml`: does the NNTP server (INN) of an OME node run on
 Kubernetes, and do OME nodes peer there? It is the base of the Kubernetes note for Internet
-Archive ([#369](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/369)). The real cloud load balancer follows in [#389](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/389).
+Archive ([#369](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/369)). The test on a bare-metal cluster with a gateway and TLS is [field-k8s.md](field-k8s.md) ([#389](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/389)).
 
 Terms: an **OME node** is our three containers (here only INN); a **Kubernetes node** is a server
 of the cluster.
