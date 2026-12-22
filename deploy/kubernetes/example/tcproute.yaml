@@ -1,4 +1,4 @@
-# A. Peers reach the node through a Gateway API gateway of the cluster (such as Envoy Gateway).
+# A. Peers reach the node through a gateway of the cluster (Gateway API, such as Envoy Gateway).
 # The gateway passes the TLS connection on without opening it, so the peer's certificate reaches
 # the TLS sidecar unchanged: the sidecar, not the address, tells the peers apart.
 #

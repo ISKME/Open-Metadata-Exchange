@@ -35,7 +35,7 @@ Then: [Change the config or update](#change-the-config-or-update) ·
 |---|---|---|
 | A cluster and `kubectl` with Kustomize (any recent `kubectl`) | To run the node | k3s 1.36 |
 | A StorageClass with `ReadWriteOnce` volumes that keep their data | Articles, history and the backlog for the peers must survive a restart | OpenEBS LVM LocalPV |
-| A way in for the peers: **A.** a gateway with a TCP listener (Gateway API, such as Envoy Gateway), or **B.** a Service of type `LoadBalancer` | Peers push articles to your node | A: Envoy Gateway; B: MetalLB |
+| A way in for the peers: **A.** a gateway with a TCP listener (Gateway API, such as Envoy Gateway), **B.** a Service of type `LoadBalancer`, or both | Peers push articles to your node | Both: Envoy Gateway and MetalLB |
 | Outgoing TCP from the pods to the TLS port of your peers (5119 by default) | Your node pushes articles to its peers | |
 | A DNS name for your node, pointing to the address of step 7 | Your peers use it to reach you, and the certificate is made for it | |
 | `openssl` and `git` on the machine where you run `kubectl` | Step 3; and Kustomize fetches the product files from GitHub with `git` | |
@@ -157,7 +157,7 @@ You should see `ome-config` (1 key), `ome-tls` (2) and `ome-tls-peers` (0 for no
 ## 5. Write your overlay
 
 Your overlay says which product layers you use and what is yours. Replace the four values in
-CAPITALS, and keep **one** of the two ways in (A or B, step 7).
+CAPITALS, and keep the ways in you use (A, B or both, step 7).
 
 | Value | What | Example |
 |---|---|---|
@@ -174,7 +174,7 @@ namespace: ome
 
 resources:
   - https://github.com/odisee-ome-2627/Open-Metadata-Exchange//deploy/kubernetes/base?ref=RELEASE
-  - tcproute.yaml                       # A. through a gateway: remove this line for B
+  - tcproute.yaml                       # A. through a gateway: remove this line if you only use B
 
 components:
   - https://github.com/odisee-ome-2627/Open-Metadata-Exchange//deploy/kubernetes/tls?ref=RELEASE
@@ -189,7 +189,7 @@ patches:
       - op: add
         path: /spec/volumeClaimTemplates/1/spec/storageClassName
         value: YOUR_STORAGECLASS
-  # B. An address of its own: remove this patch for A.
+  # B. An address of its own: remove this patch if you only use A.
   - target: {kind: Service, name: inn-peers}
     patch: |-
       - op: replace
@@ -265,7 +265,9 @@ with a message that says which file, and the pod shows `1/2` and `Error`. See
 
 ## 7. Let your peers in
 
-Peers connect to port **5119** of your DNS name, over TLS. Choose one way.
+Peers connect to port **5119** of your DNS name, over TLS. One way is enough; you can also keep
+both, as in the [test](../../tests/kubernetes/field-k8s.md). Your DNS name points to one address, so
+your peers use that one; the other stays available, for example to move from one to the other.
 
 | | A. Through a gateway | B. An address of its own |
 |---|---|---|

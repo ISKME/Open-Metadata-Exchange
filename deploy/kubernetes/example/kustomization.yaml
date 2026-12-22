@@ -13,7 +13,7 @@ namespace: ome
 resources:
   - ../base
   # How peers reach the node, choose one (or both):
-  #   A. Through a Gateway API gateway of the cluster (such as Envoy Gateway): tcproute.yaml.
+  #   A. Through a gateway of the cluster (Gateway API, such as Envoy Gateway): tcproute.yaml.
   #   B. With an address of its own: the Service inn-peers as a LoadBalancer (patch below).
   # - tcproute.yaml
 
