@@ -273,6 +273,7 @@ your peers use that one; the other stays available, for example to move from one
 |---|---|---|
 | What | The gateway of your cluster (Gateway API, such as Envoy Gateway) passes the TLS connection to the Service `inn`, without opening it | The Service `inn-peers` is a `LoadBalancer` (cloud, or MetalLB on bare metal) |
 | You need | A TCP listener on port 5119 on the gateway, and `tcproute.yaml` (step 5) | The patch on `inn-peers` (step 5) |
+| Choose it when | Your cluster sends all traffic from outside through one gateway (as at Internet Archive) | Your cluster has no gateway, or you may give the node an address of its own |
 | The address for your DNS name | The address of the gateway | `EXTERNAL-IP` of `kubectl -n ome get svc inn-peers` |
 
 For **A**, the gateway needs this listener, which allows routes from the namespace of the node:
