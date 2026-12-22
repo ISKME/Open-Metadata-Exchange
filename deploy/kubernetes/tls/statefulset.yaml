@@ -1,0 +1,48 @@
+# The TLS sidecar in the pod of INN. Containers in one pod share the network, so the sidecar
+# reaches innd on 127.0.0.1 and innd sees each peer come from its own loopback address
+# (127.0.1.N, trusted in incoming.conf for that peer only). Plain NNTP never leaves the pod.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: inn
+spec:
+  template:
+    spec:
+      containers:
+        - name: tls
+          # There is no "stable" with TLS before the first release that has it: set the tag in
+          # your overlay (see ../example).
+          image: ghcr.io/odisee-ome-2627/ome-stunnel:stable
+          env:
+            - name: OME_CONFIG
+              value: /run/secrets/ome_config
+          ports:
+            - name: nntp-tls
+              containerPort: 5119
+          volumeMounts:
+            - name: config
+              mountPath: /run/secrets/ome_config
+              subPath: config.json
+              readOnly: true
+            # Own certificate and key as two files, so that peers/ can be a volume of its own.
+            - name: tls
+              mountPath: /certs/own.crt
+              subPath: own.crt
+              readOnly: true
+            - name: tls
+              mountPath: /certs/own.key
+              subPath: own.key
+              readOnly: true
+            # Every key of the Secret becomes a file: peers/<peer name>.crt.
+            - name: tls-peers
+              mountPath: /certs/peers
+              readOnly: true
+      volumes:
+        - name: tls
+          secret:
+            secretName: ome-tls
+            defaultMode: 0400
+        - name: tls-peers
+          secret:
+            secretName: ome-tls-peers
+            defaultMode: 0444

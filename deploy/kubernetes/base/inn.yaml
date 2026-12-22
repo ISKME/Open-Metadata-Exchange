@@ -1,10 +1,10 @@
 # The NNTP server (INN) of one OME node on Kubernetes. The same image and config.json as
-# deploy/compose.yaml; see README.md in this folder.
+# deploy/compose.yaml; see ../README.md.
 #
 # One OME node per namespace. Create its config first, then apply this file:
 #   kubectl create namespace ome
 #   kubectl -n ome create secret generic ome-config --from-file=config.json=./config.json
-#   kubectl -n ome apply -f inn.yaml
+#   kubectl -n ome apply -k deploy/kubernetes/base
 
 # Peers inside the cluster connect through this name: inn.<namespace>.svc.cluster.local.
 # Headless (no cluster IP): the name points straight at the pod, so the address a peer

@@ -1,0 +1,58 @@
+# An example overlay: one OME node with TLS between peers. Copy this folder, change what is
+# marked "yours", and apply it with: kubectl apply -k <folder>. See ../README.md.
+#
+# Outside this repository, point to the product with a release instead of ../:
+#   resources:  - https://github.com/odisee-ome-2627/Open-Metadata-Exchange//deploy/kubernetes/base?ref=<release>
+#   components: - https://github.com/odisee-ome-2627/Open-Metadata-Exchange//deploy/kubernetes/tls?ref=<release>
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Yours: one OME node per namespace.
+namespace: ome
+
+resources:
+  - ../base
+  # How peers reach the node, choose one (or both):
+  #   A. Through a Gateway API gateway of the cluster (such as Envoy Gateway): tcproute.yaml.
+  #   B. With an address of its own: the Service inn-peers as a LoadBalancer (patch below).
+  # - tcproute.yaml
+
+components:
+  # TLS between peers. Needs "tls": {"enabled": true} in config.json and the Secrets ome-tls and
+  # ome-tls-peers. Leave this out only for a node whose peers do not use TLS yet.
+  - ../tls
+
+patches:
+  # Yours: the StorageClass for the two volumes of INN (ReadWriteOnce is enough).
+  - target:
+      kind: StatefulSet
+      name: inn
+    patch: |-
+      - op: add
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: standard
+      - op: add
+        path: /spec/volumeClaimTemplates/1/spec/storageClassName
+        value: standard
+
+  # B. An address of its own for the peers (a cloud load balancer, or MetalLB on bare metal).
+  # Leave this patch out with A only: inn-peers then stays a NodePort.
+  - target:
+      kind: Service
+      name: inn-peers
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: LoadBalancer
+      # Yours, optional: a fixed address from MetalLB.
+      # - op: add
+      #   path: /metadata/annotations
+      #   value:
+      #     metallb.io/loadBalancerIPs: 192.0.2.14
+
+# Yours: the release to run. Use the same release for both images.
+images:
+  - name: ghcr.io/odisee-ome-2627/ome-nntp
+    newTag: stable
+  - name: ghcr.io/odisee-ome-2627/ome-stunnel
+    newTag: stable

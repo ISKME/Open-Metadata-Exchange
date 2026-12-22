@@ -1,0 +1,11 @@
+# The TLS port on the headless Service inn, for a gateway in the cluster (such as Envoy with a
+# TCPRoute) that passes the TLS connection on to the sidecar without opening it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: inn
+spec:
+  ports:
+    - name: nntp-tls
+      port: 5119
+      targetPort: nntp-tls
