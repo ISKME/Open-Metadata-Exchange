@@ -51,9 +51,9 @@ what it adds or changes; Kustomize (inside `kubectl`) puts them on top of each o
 
 | Layer | Docker Compose | Kubernetes | Whose |
 |---|---|---|---|
-| The node | `compose.yaml` | [`base/`](base/): the StatefulSet `inn`, the Services `inn` and `inn-peers` | The product |
-| TLS between peers | `compose.tls.yaml` | [`tls/`](tls/): the TLS container next to INN, only the TLS port for peers | The product |
-| Your settings | `compose.local.yaml`, `.env` | **Your overlay**: one `kustomization.yaml` (step 5), as in [`example/`](example/) | You |
+| The node | `compose.yaml` | [`base/`](base/kustomization.yaml): the StatefulSet `inn`, the Services `inn` and `inn-peers` | The product |
+| TLS between peers | `compose.tls.yaml` | [`tls/`](tls/kustomization.yaml): the TLS container next to INN, only the TLS port for peers | The product |
+| Your settings | `compose.local.yaml`, `.env` | **Your overlay**: one `kustomization.yaml` (step 5), as in [`example/`](example/kustomization.yaml) | You |
 | The config | `config.json` | Secret `ome-config` | You |
 | The certificates | `tls/own.crt`, `tls/own.key` | Secret `ome-tls` | You |
 | The certificates of the peers | `tls/peers/` | Secret `ome-tls-peers` | You |

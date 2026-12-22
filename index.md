@@ -20,6 +20,7 @@ tests/peering/README.md
 deploy/README.md
 deploy/kubernetes/README.md
 tests/kubernetes/README.md
+tests/kubernetes/field-k8s.md
 demo/README.md
 CONTRIBUTING.md
 CODE_OF_CONDUCT.md
