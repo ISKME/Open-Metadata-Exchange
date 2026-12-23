@@ -114,7 +114,12 @@ def committed_deploy_files() -> list[str]:
     return sorted(name for name in result.stdout.split("\0") if name)
 
 
-@pytest.mark.parametrize("name", committed_deploy_files())
+@pytest.mark.parametrize(
+    "name",
+    # A guide (.md) may explain how config.json gets its passwords; only the files
+    # that are deployed must never hold one.
+    [name for name in committed_deploy_files() if not name.endswith(".md")],
+)
 def test_no_password_in_deploy(name: str) -> None:
     text = (REPO_ROOT / name).read_text(errors="replace").lower()
     assert "password" not in text, f"{name} mentions a password"

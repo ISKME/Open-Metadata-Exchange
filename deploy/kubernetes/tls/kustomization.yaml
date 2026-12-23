@@ -1,0 +1,28 @@
+# Optional: NNTP between peers over TLS, the Kubernetes version of deploy/compose.tls.yaml.
+# Add it to an overlay of ../base (see ../example), with "tls": {"enabled": true} in config.json:
+#
+#   components:
+#     - ../tls
+#
+# It adds the TLS sidecar (stunnel, mutual TLS with pinned certificates) to the pod of INN and
+# makes the Service inn-peers carry only the TLS port. It needs two Secrets in the namespace:
+#   ome-tls        own.crt and own.key: the certificate and private key of this node
+#   ome-tls-peers  <peer name>.crt for each peer in "peers" of config.json
+# Leave "tls.cert_dir" out of config.json: the files are mounted at /certs, the default.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - path: statefulset.yaml
+  - path: service-inn.yaml
+  # Only the TLS port for the peers outside the cluster, as compose.tls.yaml does: a peer can no
+  # longer reach innd without TLS.
+  - target:
+      kind: Service
+      name: inn-peers
+    patch: |-
+      - op: replace
+        path: /spec/ports
+        value:
+          - name: nntp-tls
+            port: 5119
+            targetPort: nntp-tls

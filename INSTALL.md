@@ -514,7 +514,7 @@ exist; they are added to this guide when partners need them.
 
 | Platform or tool | Status |
 |---|---|
-| **Kubernetes** | Experimental: tested on a local cluster only, the NNTP server only. See [deploy/kubernetes](deploy/kubernetes/README.md). |
+| **Kubernetes** | The NNTP server only, with TLS between peers. Tested on a bare-metal cluster. See [deploy/kubernetes](deploy/kubernetes/README.md). |
 | **NAS, Raspberry Pi** | Not supported yet: the images are for x86-64 only, and most NAS systems have no nftables for step 4. |
 | **Docker Desktop** (Windows, macOS) | For development only, not for a node that peers: see [README.md](README.md). |
 | **Ansible** | The Odisee OME team, which wrote this guide, configures its own nodes with Ansible. Not part of this repository yet. |

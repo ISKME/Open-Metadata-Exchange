@@ -1,0 +1,22 @@
+# A. Peers reach the node through a gateway of the cluster (Gateway API, such as Envoy Gateway).
+# The gateway passes the TLS connection on without opening it, so the peer's certificate reaches
+# the TLS sidecar unchanged: the sidecar, not the address, tells the peers apart.
+#
+# The gateway needs a TCP listener on port 5119 that allows routes from this namespace, such as:
+#   listeners:
+#     - name: nntp-tls
+#       protocol: TCP
+#       port: 5119
+apiVersion: gateway.networking.k8s.io/v1
+kind: TCPRoute
+metadata:
+  name: inn-tls
+spec:
+  parentRefs:
+    # Yours: the gateway, its namespace, and the name of its TCP listener on 5119.
+    - name: ome-gateway
+      sectionName: nntp-tls
+  rules:
+    - backendRefs:
+        - name: inn
+          port: 5119
