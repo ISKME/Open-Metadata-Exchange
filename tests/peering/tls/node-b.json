@@ -1,0 +1,31 @@
+{
+    "organization": "TLS peering test B",
+    "hostname": "node-b",
+    "innfeed": {
+        "initial_reconnect_time": 2,
+        "max_reconnect_time": 10
+    },
+    "peers": [
+        {
+            "name": "node-a",
+            "dns_name": "node-a"
+        },
+        {
+            "name": "node-c",
+            "dns_name": "node-c"
+        }
+    ],
+    "tls": {
+        "enabled": true,
+        "cert_dir": "/certs/node-b"
+    },
+    "nntp_user": {
+        "username": "ome",
+        "password": "test-only-b"
+    },
+    "nntp_debug_user": {
+        "username": "debugreader",
+        "password": "test-only-b"
+    },
+    "cms_plugin": "server.plugins.qubes.plugin.QubesPlugin"
+}

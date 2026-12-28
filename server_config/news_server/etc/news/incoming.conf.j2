@@ -159,11 +159,17 @@ peer ME {
 }
 
 
-{% for peer in peers %}
+{% set tls_on = (tls | default({})).enabled | default(true) %}{% for peer in peers %}
 peer {{ peer.name }} {
+{%- if tls_on %}
+     # With TLS every peer arrives through the stunnel sidecar, which connects to innd from
+     # its own loopback address for each peer: that address is the identity of the peer.
+     hostname: "127.0.1.{{ loop.index }}"
+{%- else %}
      # innd accepts a connection from the address behind dns_name. incoming_ip is for a peer
      # whose connections come from another address, for example behind a NAT gateway.
      hostname: "{{ peer.dns_name }}{% if peer.incoming_ip is defined %}, {{ peer.incoming_ip }}{% endif %}"
+{%- endif %}
      streaming: true
 }
 {% endfor -%}

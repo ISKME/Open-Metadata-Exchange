@@ -1,0 +1,53 @@
+; stunnel.conf of the TLS sidecar of this node. Rendered from config.json when the container
+; starts (see docker-entrypoint.sh). Not for editing: change config.json instead.
+;
+; The sidecar shares the network of the NNTP container, so "127.0.0.1" is innd.
+; Mutual TLS between nodes: both sides show a certificate and each side only accepts the
+; pinned certificate of the peer it expects. Files in "tls.cert_dir" (default /certs):
+;   own.crt, own.key         the certificate and private key of this node
+;   peers/<peer name>.crt    the certificate of each peer in "peers" of config.json
+{% set tls = tls | default({}) %}{% set cert_dir = tls.cert_dir | default("/certs") %}{% set port = 5119 %}{% if not tls.enabled | default(true) %}{{ tls_enabled_is_false_in_config_json() }}{% endif %}
+foreground = yes
+debug = info
+sslVersionMin = TLSv1.2
+{% for peer in peers %}
+
+; Outgoing to {{ peer.name }}. innfeed (and preseed.sh) connect to this address with plain NNTP;
+; the traffic goes to the peer over TLS. The peer picks its service by the name we send.
+[to-peer-{{ loop.index }}]
+client = yes
+accept = 127.0.2.{{ loop.index }}:11901
+connect = {{ peer.dns_name }}:{{ peer.tls_port | default(port) }}
+sni = {{ hostname }}
+delay = yes
+cert = {{ cert_dir }}/own.crt
+key = {{ cert_dir }}/own.key
+verifyPeer = yes
+CAfile = {{ cert_dir }}/peers/{{ peer.name }}.crt
+checkHost = {{ peer.dns_name }}
+{% endfor %}
+
+; Incoming: one TLS port for all peers: 5119 inside the node; the host may publish another one.
+; This service takes the connection and refuses
+; everybody: its CAfile is a certificate that nobody has the key of (made by the entrypoint).
+; A peer that sends the name of a service below is handled by that service (SNI) instead.
+[tls-in]
+accept = {{ port }}
+connect = 127.0.0.1:9
+cert = {{ cert_dir }}/own.crt
+key = {{ cert_dir }}/own.key
+verifyPeer = yes
+CAfile = /tmp/nobody.crt
+{% for peer in peers %}
+
+; Incoming from {{ peer.name }}: only its pinned certificate is accepted. innd sees the
+; connection come from 127.0.1.{{ loop.index }}, which incoming.conf trusts for this peer only.
+[from-peer-{{ loop.index }}]
+sni = tls-in:{{ peer.dns_name }}
+local = 127.0.1.{{ loop.index }}
+connect = 127.0.0.1:119
+cert = {{ cert_dir }}/own.crt
+key = {{ cert_dir }}/own.key
+verifyPeer = yes
+CAfile = {{ cert_dir }}/peers/{{ peer.name }}.crt
+{% endfor %}

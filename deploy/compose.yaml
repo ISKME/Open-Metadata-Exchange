@@ -2,8 +2,12 @@
 # For development (build from source, code mounted) use docker-compose.yml in the repository root.
 #
 # How to install a node: INSTALL.md. In short: copy this file to a folder on the server, write
-# config.json next to it, let only your peers reach port 119 (step 4). Then, in that folder:
+# config.json next to it, make the TLS certificate of the node in ./tls (step 4). Then, in that
+# folder:
 #   docker compose up -d
+#
+# Peers reach this node only over TLS (mutual TLS with pinned certificates, with stunnel), on one
+# port. Port 119 of INN stays inside the node: only the API and the TLS container use it.
 # Update to the latest release:
 #   docker compose pull && docker compose up -d
 # Optional automatic updates (Watchtower, see below):
@@ -13,7 +17,8 @@
 #   OME_REGISTRY   where the images come from   (default ghcr.io/odisee-ome-2627)
 #   OME_VERSION    image tag: stable, or a release such as 2026.11.25   (default stable)
 #   OME_CONFIG     path to config.json   (default ./config.json, next to this file)
-#   OME_NNTP_PORT  host port for the peers   (default 119)
+#   OME_TLS_PORT   host port for the peers, over TLS   (default 5119)
+#   OME_TLS_DIR    folder with own.crt, own.key and peers/<peer name>.crt   (default ./tls)
 #   OME_HTTP_PORT  host port for the web site and the API   (default 80)
 
 name: ome
@@ -30,9 +35,29 @@ x-autoupdate: &autoupdate
   com.centurylinklabs.watchtower.enable: "true"
 
 services:
+  nntp-net:
+    # Holds the network of the node: INN (nntp-server) and the TLS container (nntp-tls) both
+    # join it, like the pause container of a Kubernetes pod. So the network stays the same when
+    # one of them restarts, and stunnel keeps reaching innd. No Watchtower label: updating it
+    # would take the network away from the others while they run.
+    image: registry.k8s.io/pause:3.10.1@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
+    hostname: nntp-server
+    restart: unless-stopped
+    ports:
+      # Only the TLS port, for the peers. Keep the quotes. 0.0.0.0 publishes on IPv4 only: see
+      # FIREWALL.md.
+      - "0.0.0.0:${OME_TLS_PORT:-5119}:5119"
+    networks:
+      ome_net:
+        # The API reaches INN by this address and name.
+        ipv4_address: 172.21.0.2
+        aliases: [nntp-server]
+    logging: *logging
+
   nntp-server:
     image: ${OME_REGISTRY:-ghcr.io/odisee-ome-2627}/ome-nntp:${OME_VERSION:-stable}
-    hostname: nntp-server
+    # The network of nntp-net: its name, address and published port.
+    network_mode: service:nntp-net
     restart: unless-stopped
     # innd needs a few seconds to stop, and waits for innfeed to save the backlog for the peers.
     stop_grace_period: 30s
@@ -42,12 +67,25 @@ services:
       # Articles, history and the backlog for the peers. See "Where the data is" in INSTALL.md.
       - nntp-db:/var/lib/news
       - nntp-spool:/var/spool/news
-    ports:
-      # Keep the quotes. 0.0.0.0 publishes on IPv4 only: see FIREWALL.md, and let only your peers in.
-      - "0.0.0.0:${OME_NNTP_PORT:-119}:119"
-    networks:
-      ome_net:
-        ipv4_address: 172.21.0.2
+    depends_on:
+      - nntp-net
+    labels: *autoupdate
+    logging: *logging
+
+  nntp-tls:
+    # stunnel: takes TLS from the peers on port 5119 and passes plain NNTP to innd on 127.0.0.1,
+    # from its own address for each peer, so innd tells the peers apart. The other way, innfeed
+    # sends plain NNTP to it and it sends TLS to the peer. Plain NNTP never leaves the node.
+    image: ${OME_REGISTRY:-ghcr.io/odisee-ome-2627}/ome-stunnel:${OME_VERSION:-stable}
+    network_mode: service:nntp-net
+    restart: unless-stopped
+    secrets:
+      - ome_config
+    volumes:
+      - ${OME_TLS_DIR:-./tls}:/certs:ro
+    depends_on:
+      nntp-server:
+        condition: service_healthy
     labels: *autoupdate
     logging: *logging
 

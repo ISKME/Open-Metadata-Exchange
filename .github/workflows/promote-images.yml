@@ -26,7 +26,7 @@ permissions: {}
 env:
   # Registry and owner of the images, the same as in publish-images.yml.
   IMAGE_PREFIX: ghcr.io/odisee-ome-2627
-  IMAGES: ome-api ome-frontend ome-nntp
+  IMAGES: ome-api ome-frontend ome-nntp ome-stunnel
 
 jobs:
   promote:

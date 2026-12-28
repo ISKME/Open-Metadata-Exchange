@@ -2,7 +2,8 @@
 A peer in config.json needs only a name and a dns_name (#377).
 
 port is 119 unless it is given. incoming_ip is an extra address to trust, for a peer
-whose outgoing address is not the one behind its dns_name.
+whose outgoing address is not the one behind its dns_name. Both are only used with TLS
+off (development): with TLS, a peer is known by its certificate (test_tls_peers.py).
 """
 
 import json
@@ -16,9 +17,9 @@ PRESEED = TEMPLATES.parents[1] / "preseed.sh.j2"
 
 
 def render(template: Path, **fields: object) -> str:
-    """The template for one peer: the required fields plus the given ones."""
+    """The template for one peer with TLS off: the required fields plus the given."""
     peer = {"name": "widget", "dns_name": "nntp.widget.example", **fields}
-    return render_config.render(template, {"peers": [peer]})
+    return render_config.render(template, {"peers": [peer], "tls": {"enabled": False}})
 
 
 def value(text: str, key: str) -> str:

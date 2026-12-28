@@ -24,6 +24,8 @@
 
     "cms_plugin": "server.plugins.qubes.plugin.QubesPlugin",
 
+    "tls": {"enabled": false},
+
     "local_newsgroups": [
 	"ome.test"
     ]
