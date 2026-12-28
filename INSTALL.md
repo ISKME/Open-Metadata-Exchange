@@ -4,13 +4,20 @@ This guide installs one OME node on a Linux server, from an empty server to the 
 Every step says what you do, the commands to paste, and what you should see. Replace the words
 in CAPITALS by your own values, such as `YOUR_DNS_NAME`.
 
-A node runs three containers:
+A node runs these containers:
 
 | Container | What it does | Reached by |
 |---|---|---|
-| `nntp-server` | INN: stores the metadata as articles and exchanges them with your peers | Your peers, on port 119 |
+| `nntp-server` | INN: stores the metadata as articles and exchanges them with your peers | The API and `nntp-tls` only, inside the server |
+| `nntp-tls` | stunnel: the TLS between your node and its peers | Your peers, on port 5119 |
 | `fastapi-server` | The API: reads and posts articles in INN | The website only, inside the server |
 | `imls-react` | The website | Your library's network, on port 80 |
+| `nntp-net` | Holds the network of INN and stunnel, so it survives a restart of either | Nobody: it does nothing else |
+
+**Peers only talk over TLS.** Both sides show a certificate, and each side accepts only the
+certificate it got from that peer beforehand (mutual TLS with pinned, self-signed certificates).
+So nobody on the way can read the articles, and a node that is not your peer cannot send you any.
+Port 119 of INN is never published: only the API and stunnel use it, inside the server.
 
 The guide uses [`deploy/compose.yaml`](deploy/compose.yaml): the node runs from the published
 images, so the server needs no source code and builds nothing. To work on the code of OME, see
@@ -31,17 +38,18 @@ Other platforms (Kubernetes, a NAS) and tools (Ansible, OpenTofu, cloud-init) ar
    send articles to it at any time.
 
 2. **A DNS name** for the node, such as `ome.your-library.example`, that points to the public
-   IPv4 address of the server. Your peers use this name to reach you, and to recognise you. Give the
-   record a short TTL (about 5 minutes), so a new address reaches your peers quickly.
+   IPv4 address of the server. Your peers use this name to reach you, and your certificate carries
+   it (step 4). Give the record a short TTL (about 5 minutes), so a new address reaches your peers
+   quickly.
 
 3. **The network:**
 
    | Port | Direction | Open for | Why |
    |---|---|---|---|
-   | 119/tcp | In | Your peers only | Your peers send articles to your node (NNTP) |
+   | 5119/tcp | In | Your peers only | Your peers send articles to your node (NNTP over TLS) |
    | 80/tcp | In | Your library's own network only, never the internet | The website and the API |
    | 22/tcp | In | You | SSH, to manage the server |
-   | 119/tcp | Out | Your peers | Your node sends articles to its peers |
+   | 5119/tcp | Out | Your peers | Your node sends articles to its peers (NNTP over TLS) |
    | 80/tcp, 443/tcp | Out | The internet | To install Docker and download the OME images |
 
    Port 80 serves the website over plain HTTP, without encryption, and the API has no login of
@@ -50,11 +58,14 @@ Other platforms (Kubernetes, a NAS) and tools (Ansible, OpenTofu, cloud-init) ar
    Does your network only allow outgoing traffic to a list of hosts? See
    [FIREWALL.md](FIREWALL.md#outgoing-traffic).
 
-   Is the server behind a router (in your own building)? Then the router must forward port 119
-   to the server. Step 4 explains how to let only your peers in.
+   Is the server behind a router (in your own building)? Then the router must forward port 5119
+   to the server. Step 5 explains how to let only your peers in.
+
+   Why 5119, and not 563, the port for NNTP over TLS? Port 563 is for newsreaders. Port 5119 only
+   takes other nodes (transit), and RFC 8143 asks for a separate port for that.
 
 4. **A peer**, to exchange metadata with: another OME node that agrees to peer with you. You can
-   install the node first and add peers later (step 7).
+   install the node first and add peers later (step 8).
 
 ## 1. Install Docker
 
@@ -167,7 +178,7 @@ sudo chmod 600 config.json
 
 - `hostname` must be the DNS name from step 0: your peers put the same name in their own
   `config.json`.
-- `peers` stays empty for now: the node starts without peers. You add them in step 7.
+- `peers` stays empty for now: the node starts without peers. You add them in step 8.
 - `nntp_user` is the account with which the API reads and posts articles in INN.
 - `nntp_debug_user` lets you read the articles with a newsreader, to look for problems.
 - Without a CMS, leave out `cms_plugin`. To connect a CMS, see [Reference: the config file](#reference-the-config-file).
@@ -182,25 +193,67 @@ sudo ls -l /opt/ome
 ```
 
 You should see `-rw------- 1 root root` in front of `config.json`. If a value in `config.json` is
-wrong, the node says which one when it starts (step 5), and does not start.
+wrong, the node says which one when it starts (step 6), and does not start.
 
-## 4. Let only your peers reach port 119
+## 4. Make the certificate of your node
 
-Peering has no password: INN accepts articles from every address in its list of peers. So port
-119 must be open for your peers, and closed for everyone else.
+Your node proves who it is with a certificate, for the DNS name in `hostname` of your
+`config.json`. You make it yourself (self-signed): no certificate authority is needed, because
+each peer pins the certificate it gets from you (step 8).
+
+Replace `YOUR_DNS_NAME` (twice) and paste the whole block:
+
+```shell
+cd /opt/ome
+sudo mkdir -p tls/peers
+sudo openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 365 \
+  -keyout tls/own.key -out tls/own.crt -subj "/CN=YOUR_DNS_NAME" \
+  -addext "subjectAltName=DNS:YOUR_DNS_NAME"
+sudo chmod 600 tls/own.key
+```
+
+This makes two files in `/opt/ome/tls`:
+
+| File | What | Who gets it |
+|---|---|---|
+| `own.crt` | The certificate: your DNS name and your public key | Every peer (step 8). It is not secret. |
+| `own.key` | The private key | Nobody. It never leaves the server: not by e-mail, not in a chat, not in Git. |
+
+The folder `tls/peers` stays empty for now: in step 8 you put the certificate of each peer there.
+
+Check it:
+
+```shell
+sudo openssl x509 -in /opt/ome/tls/own.crt -noout -subject -enddate
+```
+
+You should see `subject=CN=` followed by your DNS name, and `notAfter=` with a date one year from
+now. Before that date, make a new certificate the same way and send it to your peers again:
+they pin this one, so they need the new one too. This is not automated yet.
+
+## 5. Let only your peers reach the TLS port
+
+Your certificate keeps strangers out: without a certificate that you pinned, nobody gets past the
+TLS handshake. The firewall is a second lock: only the addresses of your peers reach the TLS port
+at all, so a stranger never even reaches stunnel.
 
 **Your firewall alone does not do that.** Docker opens the published ports of a container itself,
-past UFW and firewalld: `ufw deny 119` has no effect. So the node gets one small extra rule, an
+past UFW and firewalld: `ufw deny 5119` has no effect. So the node gets one small extra rule, an
 nftables table `ome_nntp`, loaded at every boot before Docker. Why this works, and the special
 cases, are in [FIREWALL.md](FIREWALL.md).
 
-Do all four parts now, also without peers: then port 119 is closed for everyone, and step 7
-opens it for your peers.
+Do all parts now, also without peers: then the TLS port is closed for everyone, and step 8 opens
+it for your peers.
+
+> **A peer without a fixed address?** Some peers, such as a node on a Kubernetes cluster, connect
+> from an address that changes. Then this rule cannot let them in. Do the steps below anyway, and
+> see [A peer without a fixed address](FIREWALL.md#a-peer-without-a-fixed-address) when you add
+> that peer.
 
 1. **Outside the server:**
-   - At a cloud provider with a firewall for the server: do not open port 119 yet. Step 7 opens
+   - At a cloud provider with a firewall for the server: do not open port 5119 yet. Step 8 opens
      it for your peers.
-   - Behind a router (in your own building): forward port 119 of the router to port 119 of the
+   - Behind a router (in your own building): forward port 5119 of the router to port 5119 of the
      server. Read "Behind a router with NAT" in [FIREWALL.md](FIREWALL.md) first.
 
 2. **Check that nftables is installed:**
@@ -219,7 +272,7 @@ opens it for your peers.
    sudo mkdir -p /etc/nftables
    sudo tee /etc/nftables/ome-nntp-peers.nft > /dev/null <<'EOF'
    #!/usr/sbin/nft -f
-   # Only the NNTP peers may reach port 119 of the NNTP container. See FIREWALL.md.
+   # Only the NNTP peers may reach the TLS port (5119 in the container). See FIREWALL.md.
 
    # Replace the whole table in one step: create it if needed, delete it, add it again.
    table inet ome_nntp
@@ -234,16 +287,16 @@ opens it for your peers.
            # Before Docker (priority 0) and firewalld (priority +10).
            type filter hook forward priority filter - 5; policy accept;
 
-           # Connections from a published port (DNAT) to NNTP (port 119 in the container).
-           ct status dnat tcp dport 119 ip saddr != @peers reject with tcp reset
-           ct status dnat tcp dport 119 meta nfproto ipv6 reject with tcp reset
+           # Connections from a published port (DNAT) to the TLS port of the node.
+           ct status dnat tcp dport 5119 ip saddr != @peers reject with tcp reset
+           ct status dnat tcp dport 5119 meta nfproto ipv6 reject with tcp reset
        }
    }
    EOF
    sudo nft -c -f /etc/nftables/ome-nntp-peers.nft
    ```
 
-   The set `peers` is still empty: step 7 adds your peers to it. The last command checks the
+   The set `peers` is still empty: step 8 adds your peers to it. The last command checks the
    file. No output means it is valid.
 
 4. **Load the rule at every boot, before Docker.** Paste the whole block:
@@ -251,7 +304,7 @@ opens it for your peers.
    ```shell
    sudo tee /etc/systemd/system/ome-nntp-firewall.service > /dev/null <<'EOF'
    [Unit]
-   Description=OME: only the NNTP peers may reach port 119 (nftables table ome_nntp)
+   Description=OME: only the NNTP peers may reach the TLS port (nftables table ome_nntp)
    After=firewalld.service ufw.service
    Before=docker.service
 
@@ -276,7 +329,7 @@ opens it for your peers.
    ```
 
    The first file loads the rule at boot. The second makes Docker wait for it: if the rule cannot
-   be loaded, Docker does not start either, so port 119 is never open without the rule.
+   be loaded, Docker does not start either, so the TLS port is never open without the rule.
 
 5. **Port 80, only without a firewall in front.** Docker opens port 80 (the website and the API)
    past your firewall too. Is the server reachable from the internet, with no firewall of your
@@ -286,7 +339,7 @@ opens it for your peers.
    echo "OME_HTTP_PORT=127.0.0.1:80" | sudo tee -a /opt/ome/.env
    ```
 
-   You then reach the website through an SSH tunnel (step 6). See "Port 80" in
+   You then reach the website through an SSH tunnel (step 7). See "Port 80" in
    [FIREWALL.md](FIREWALL.md#port-80-the-website-and-the-api) for the other cases.
 
 Check it:
@@ -299,14 +352,14 @@ sudo nft list table inet ome_nntp
 You should see `active`, and then the table `ome_nntp` with the set `peers`. `ufw status` does not
 show this rule: it is in its own table.
 
-## 5. Start the node
+## 6. Start the node
 
 ```shell
 cd /opt/ome
 sudo docker compose up -d
 ```
 
-The first time, Docker downloads the three images (about 1 GB), so this takes a minute or two.
+The first time, Docker downloads the images (about 1 GB), so this takes a minute or two.
 The node runs the latest release (`stable`), see [Update the node](#update-the-node).
 
 Check it:
@@ -315,16 +368,17 @@ Check it:
 sudo docker compose ps --format "table {{.Service}}\t{{.Status}}"
 ```
 
-You should see the three containers, all `Up`, and `nntp-server` with `(healthy)`. The API waits
-until INN is healthy, so it can take half a minute before all three are up.
+You should see the five containers, all `Up`, and `nntp-server` with `(healthy)`. The API and the
+TLS container wait until INN is healthy, so it can take half a minute before all of them are up.
 
 The containers start again by themselves after a reboot or a crash (`restart: unless-stopped`).
 
 **`up -d` says `dependency failed to start`, or a container keeps restarting?** Look at the log
-of INN first, then of the API:
+of INN first, then of the TLS container and the API:
 
 ```shell
 sudo docker compose logs nntp-server --tail 20
+sudo docker compose logs nntp-tls --tail 20
 sudo docker compose logs fastapi-server --tail 20
 ```
 
@@ -336,7 +390,11 @@ does not start:`, followed by the field and what it expects. Fix it:
 3. Save with Ctrl+O and Enter, close with Ctrl+X.
 4. Start the node again: `sudo docker compose up -d --force-recreate`
 
-## 6. Check the node
+When a certificate is missing or is not for the right name, the log of `nntp-tls` says which file
+and which name, such as `Certificate file /certs/own.crt not found.` Fix it as in step 4 (your own
+certificate) or step 8 (the certificate of a peer), and start the node again the same way.
+
+## 7. Check the node
 
 1. **The website and the API answer**, on the server itself:
 
@@ -348,28 +406,31 @@ does not start:`, followed by the field and what it expects. Fix it:
    You should see `200`, and then a list of newsgroups between `[` and `]`, with at least
    `local.general` and `local.test`: INN makes those two itself.
 
-2. **Port 119 is closed for strangers.** Test from a computer **outside** your server that is not
-   one of your peers, such as your own laptop.
+2. **The TLS port is closed for strangers, and port 119 is not open.** Test from a computer
+   **outside** your server that is not one of your peers, such as your own laptop.
 
    On Linux or macOS:
 
    ```shell
+   curl -v --max-time 5 telnet://YOUR_DNS_NAME:5119
    curl -v --max-time 5 telnet://YOUR_DNS_NAME:119
    ```
 
-   You should see `Connection refused`. A time-out also means closed: then something else blocks
-   the port first, such as the firewall of your cloud provider.
+   You should see `Connection refused` twice. A time-out also means closed: then something else
+   blocks the port first, such as the firewall of your cloud provider.
 
    On Windows, in PowerShell:
 
    ```powershell
+   Test-NetConnection YOUR_DNS_NAME -Port 5119
    Test-NetConnection YOUR_DNS_NAME -Port 119
    ```
 
-   You should see `TcpTestSucceeded : False`.
+   You should see `TcpTestSucceeded : False` twice.
 
-   Do you get through instead (`200 ... InterNetNews ... ready`, or `TcpTestSucceeded : True`)?
-   Then anyone can send articles to your node: check step 4.
+   Do you get through on 5119 instead (`Connected to`, or `TcpTestSucceeded : True`)? Then the
+   firewall rule does not work: check step 5. Strangers still cannot send articles without a
+   certificate you pinned, but they should not reach the port at all.
 
 3. **Open the website.** It is not open to the internet (step 0). From a computer in your library's
    network, open `http://SERVER_ADDRESS/imls/`. From anywhere else, use an SSH tunnel:
@@ -381,16 +442,21 @@ does not start:`, followed by the field and what it expects. Fix it:
    `YOU` is your user on the server. Keep that SSH session open and browse to
    `http://localhost:8080/imls/`.
 
-## 7. Add a peer
+## 8. Add a peer
 
 A peer is another OME node that exchanges articles with yours. Both sides add each other, so
-first exchange these details with the admin of the peer:
+first exchange these details with the admin of the peer, over a way you trust (for example a
+call, or a chat where you know who is on the other side):
 
 | You give | You get |
 |---|---|
 | The DNS name of your node (`hostname` in your `config.json`) | The DNS name of their node |
-| The IPv4 address your node connects **from**, if it is not the address behind your DNS name | Their address, if it is not the one behind their DNS name |
-| Your port for peers, if it is not 119 | Their port, if it is not 119 |
+| Your certificate, `/opt/ome/tls/own.crt` (never `own.key`) | Their certificate |
+| The IPv4 address your node connects **from** | The address their node connects from, or "it changes" |
+| Your port for peers, if it is not 5119 | Their port, if it is not 5119 |
+
+To show your certificate, so you can paste it in a message: `sudo cat /opt/ome/tls/own.crt`.
+It starts with `-----BEGIN CERTIFICATE-----`.
 
 Which address does your node connect from?
 
@@ -400,13 +466,29 @@ Which address does your node connect from?
 - **In the same network as the peer** (two servers of one organisation): the internal address of
   the server, from `hostname -I`.
 
-Then, on your server. `PEER_DNS_NAME` and `PEER_IP` are the DNS name and the IPv4 address of your
-peer.
+Then, on your server. `PEER_NAME` is a short name of your choice for the peer, in one word
+(letters, digits, `-`, `_` or `.`). `PEER_DNS_NAME` and `PEER_IP` are the DNS name and the IPv4
+address of your peer.
 
-1. **Add the peer to `config.json`.**
+1. **Save the certificate of the peer** as `tls/peers/PEER_NAME.crt`:
+   1. Open a new file: `sudo nano /opt/ome/tls/peers/PEER_NAME.crt`
+   2. Paste the certificate you got, from `-----BEGIN CERTIFICATE-----` up to and with
+      `-----END CERTIFICATE-----`.
+   3. Save with Ctrl+O and Enter, close with Ctrl+X.
+
+   Check it:
+
+   ```shell
+   sudo openssl x509 -in /opt/ome/tls/peers/PEER_NAME.crt -noout -subject -enddate
+   ```
+
+   You should see `subject=CN=PEER_DNS_NAME`. Another name? Then it is not the certificate of
+   this peer, and the TLS container will not start.
+
+2. **Add the peer to `config.json`.**
    1. Open the file: `sudo nano /opt/ome/config.json`
-   2. Replace the line `"peers": [],` by the lines below, with the name and the DNS name of your
-      peer instead of the example:
+   2. Replace the line `"peers": [],` by the lines below, with `PEER_NAME` and the DNS name of
+      your peer instead of the example:
 
       ```json
       "peers": [
@@ -416,12 +498,12 @@ peer.
 
    3. Save with Ctrl+O and Enter, close with Ctrl+X.
 
-   `name` is a short name of your choice, in one word (letters, digits, `-`, `_` or `.`). Add
-   `"port"` or `"incoming_ip"` only when the peer gave you one, see
+   The `name` must be the same as the file name of the certificate, without `.crt`. Add
+   `"tls_port"` only when the peer uses another port than 5119, see
    [Reference: the config file](#reference-the-config-file). For a second peer, put a comma after
    the `}` of the first one and add the next `{ ... }`.
 
-2. **Let the peer through the firewall.**
+3. **Let the peer through the firewall.**
    1. Open the rule: `sudo nano /etc/nftables/ome-nntp-peers.nft`
    2. Under the line `type ipv4_addr`, add this line, with the address of your peer:
 
@@ -439,9 +521,12 @@ peer.
       ```
 
       No output means it worked.
-   5. At a cloud provider: allow port 119 from this address in its firewall too.
+   5. At a cloud provider: allow port 5119 from this address in its firewall too.
 
-3. **Restart the node,** so it reads `config.json` again:
+   The address of the peer changes (it said "it changes")? Then see
+   [A peer without a fixed address](FIREWALL.md#a-peer-without-a-fixed-address) instead.
+
+4. **Restart the node,** so it reads `config.json` and the certificate again:
 
    ```shell
    cd /opt/ome
@@ -450,24 +535,48 @@ peer.
 
    This keeps all articles: they are in volumes, see [Where the data is](#where-the-data-is).
 
-4. **Check the connection both ways.** From your server, connect to the peer:
+5. **Check the connection both ways.** From your server, connect to the peer over TLS, the way
+   your node does. Replace `YOUR_DNS_NAME`, `PEER_DNS_NAME` and `PEER_NAME`:
 
    ```shell
-   curl -v --max-time 5 telnet://PEER_DNS_NAME:119
+   cd /opt/ome
+   printf 'QUIT\r\n' | sudo timeout 10 openssl s_client -quiet \
+     -connect PEER_DNS_NAME:5119 -servername YOUR_DNS_NAME \
+     -cert tls/own.crt -key tls/own.key \
+     -CAfile tls/peers/PEER_NAME.crt -verify_hostname PEER_DNS_NAME -verify_return_error
    ```
 
-   Stop `curl` with Ctrl+C. Ask the admin of the peer to run the same command towards your node.
+   `-servername` is **your** name: it tells the peer which of its peers is calling. Ask the admin
+   of the peer to run the same command towards your node.
 
    | You see | Meaning |
    |---|---|
-   | `200 ... InterNetNews ... ready (transit mode)` | It works: the other node knows you as a peer and accepts your articles |
-   | `200` or `201` with `NNRP`, without `(transit mode)` | You reach the other node, but it does not know you as a peer: check the address you gave (the table above) and its `config.json` |
-   | `Connection refused` | Check the address or name first: is there an OME node at all? Then the firewall of the other side (part 2 on their server) |
+   | `200 ... InterNetNews server ... ready (transit mode)`, then `205` | It works: the other node knows your certificate and takes you as a peer |
+   | `alert certificate required`, `alert unknown ca` or `handshake failure` | The other node does not have your certificate, or not under your DNS name: check their `tls/peers/` and their `config.json`, and the name after `-servername` |
+   | `verify error` | The certificate the other node shows is not the one you saved in `tls/peers/`: ask for it again |
+   | `Connection refused` | Check the address or name first: is there an OME node at all? Then the firewall of the other side (part 3 on their server) |
    | A time-out | Something blocks the way, such as the firewall of a cloud provider or a router |
 
 From then on, every article reaches the other node within a few minutes. When a peer cannot be
 reached, your node keeps the articles for it and sends them later. There is no need to post a
 test article: articles are never removed, so it would stay on every node of the network.
+
+## Coming from a node without TLS
+
+Nodes installed before TLS became the default peered over plain NNTP on port 119. A node with
+TLS cannot peer with a node without, so agree on a moment with your peers and switch together.
+
+1. Make the certificate of your node (step 4), and exchange certificates with each peer
+   (step 8, part 1).
+2. In `/etc/nftables/ome-nntp-peers.nft`, replace `dport 119` by `dport 5119` (twice), and load
+   it: `sudo nft -c -f /etc/nftables/ome-nntp-peers.nft && sudo systemctl reload ome-nntp-firewall`.
+   At a cloud provider or on a router: open 5119 for your peers instead of 119.
+3. Remove `OME_NNTP_PORT` from `/opt/ome/.env`, if it is there, and `"port"` and `"incoming_ip"`
+   from the peers in `config.json`: with TLS they are not used. A `"tls"` block with
+   `"enabled": false` must go too.
+4. Download the new `compose.yaml` (step 2) and start the node:
+   `sudo docker compose up -d --remove-orphans`.
+5. Check the node (step 7) and the connection to each peer (step 8, part 5).
 
 ## Update the node
 
@@ -480,6 +589,9 @@ sudo docker compose up -d
 `pull` downloads the latest release and `up -d` restarts only the containers that have a new
 image. The articles stay. Read the release notes first: they say when a release needs a change in
 `config.json`.
+
+A node installed before TLS became the default: see
+[Coming from a node without TLS](#coming-from-a-node-without-tls) first.
 
 To stay on one release instead of following `stable`, put it in a file `.env` next to
 `compose.yaml`, such as `OME_VERSION=2026.11.25`. See [Settings](#settings).
@@ -515,7 +627,7 @@ exist; they are added to this guide when partners need them.
 | Platform or tool | Status |
 |---|---|
 | **Kubernetes** | Experimental: tested on a local cluster only, the NNTP server only. See [deploy/kubernetes](deploy/kubernetes/README.md). |
-| **NAS, Raspberry Pi** | Not supported yet: the images are for x86-64 only, and most NAS systems have no nftables for step 4. |
+| **NAS, Raspberry Pi** | Not supported yet: the images are for x86-64 only, and most NAS systems have no nftables for step 5. |
 | **Docker Desktop** (Windows, macOS) | For development only, not for a node that peers: see [README.md](README.md). |
 | **Ansible** | The Odisee OME team, which wrote this guide, configures its own nodes with Ansible. Not part of this repository yet. |
 | **OpenTofu** | The Odisee OME team creates its cloud servers with OpenTofu (server, fixed address, firewall). Not part of this repository yet. |
@@ -527,7 +639,7 @@ use one of them? Open an issue, so they can be added for partners who need them.
 ## Next steps
 
 1. **Use the website:** `http://SERVER_ADDRESS/imls/`, from your library's network
-   (step 6).
+   (step 7).
 2. **Connect your CMS:** set `cms_plugin` in `config.json`, see
    [Reference: the config file](#reference-the-config-file) and [the plugins](server/plugins/README.md).
    To show OME
@@ -547,8 +659,9 @@ names the field.
 | peers                      | List of peers                                | `[]` while you have no peers yet                                       |
 | peers[i].name              | Short name of the peer                       | One word: letters, digits, `-`, `_` or `.`; not `ME`                   |
 | peers[i].dns\_name         | DNS name of the peer                         |                                                                        |
-| peers[i].port              | optional, a number                           | The port to send articles to, without quotes. Default 119              |
-| peers[i].incoming\_ip      | optional, an IP address                      | Only when the peer connects from another address than its `dns_name`, for example behind a NAT gateway. Ask the peer.[^1] |
+| peers[i].tls\_port         | optional, a number                           | The TLS port of the peer, without quotes, when it is not 5119          |
+| peers[i].port              | optional, a number                           | Development only, with TLS off: the plain port of the peer. Default 119 |
+| peers[i].incoming\_ip      | optional, an IP address                      | Development only, with TLS off: an extra address to trust for the peer.[^1] With TLS, a peer is known by its certificate |
 | nntp\_user                 |                                              | The account with which the API reads and posts articles in INN         |
 | nntp\_user.username        | One word                                     | Letters, digits, `-`, `_` or `.`                                       |
 | nntp\_user.password        | Not empty, on one line                       | Make one with `openssl rand -hex 20`                                   |
@@ -561,11 +674,13 @@ names the field.
 | innfeed                    | optional                                     | How innfeed retries a peer that cannot be reached. Whole seconds, at least 1; initial not above max, or the NNTP container does not start |
 | innfeed.initial\_reconnect\_time | seconds                                | First wait before a retry, doubled after each failure. Default 30      |
 | innfeed.max\_reconnect\_time | seconds                                    | Longest wait between retries. Default 3600                             |
+| tls                        | optional                                     | Leave it out: peers use TLS by default (step 4)                        |
+| tls.enabled                | optional, `true` or `false`                  | Default `true`. `false` is for development only (`docker-compose.yml` in the repository): `compose.yaml` does not start without TLS |
+| tls.cert\_dir              | optional                                     | Folder of the certificates in the TLS container. Default `/certs`       |
 
-[^1]: On a Linux server, INN sees the real address of a peer: leave `incoming_ip` out. On Docker
-    Desktop (Windows and macOS), INN sees every peer at the gateway of the Docker network,
-    `172.21.0.1`. There, set `incoming_ip` of the peer to `172.21.0.1`. Use this for development
-    only: anything that reaches the gateway then counts as that peer.
+[^1]: For development on Docker Desktop (Windows and macOS), with TLS off: INN sees every peer at
+    the gateway of the Docker network, `172.21.0.1`. There, set `incoming_ip` of the peer to
+    `172.21.0.1`. Anything that reaches the gateway then counts as that peer.
 
 ## Settings
 
@@ -577,7 +692,8 @@ Settings of `compose.yaml` go in a file `.env` next to it. All are optional.
 | `OME_REGISTRY`  | `ghcr.io/odisee-ome-2627`  | Where the images come from                        |
 | `OME_CONFIG`    | `./config.json`            | Path to `config.json`                             |
 | `OME_HTTP_PORT` | `80`                       | Port of the website and the API. An address in front, such as `127.0.0.1:80`, publishes it on that address only |
-| `OME_NNTP_PORT` | `119`                      | Port for the peers. Open this port at your cloud provider or router instead of 119; the rule of [FIREWALL.md](FIREWALL.md) stays the same |
+| `OME_TLS_PORT`  | `5119`                     | Port for the peers on the server. Open this port at your cloud provider or router instead of 5119; the rule of step 5 stays the same. Your peers set it as `tls_port` for your node |
+| `OME_TLS_DIR`   | `./tls`                    | The folder with `own.crt`, `own.key` and `peers/` (step 4)             |
 
 After a change in `.env`, run `sudo docker compose up -d`.
 
