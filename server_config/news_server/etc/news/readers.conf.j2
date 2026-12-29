@@ -86,8 +86,9 @@ access "{{nntp_debug_user.username}}" {
 {% endif %}
 
 
-auth "peers" {
-     hosts: "172.21.0.1"
+{# With TLS the peers also arrive from 127.0.1.N, one address for each peer: the stunnel
+   sidecar connects from there (see incoming.conf). #}{% set tls_on = (tls | default({})).enabled | default(true) %}auth "peers" {
+     hosts: "172.21.0.1{% if tls_on %}{% for peer in peers %}, 127.0.1.{{ loop.index }}{% endfor %}{% endif %}"
      default: "<peers>"
 }
 

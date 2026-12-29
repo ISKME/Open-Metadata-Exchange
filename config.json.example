@@ -18,6 +18,7 @@
 	"password": "debugreader"
     },
     "cms_plugin": "server.plugins.qubes.plugin.QubesPlugin",
+    "tls": {"enabled": false},
 
     "dspace": {
 	"server_url": "http://dspace:8080/server",

@@ -11,11 +11,11 @@
 ctlinnd newgroup '{{ group }}'
 {% endfor %}
 
-{% for peer in peers %}
-/usr/lib/news/bin/actsync -v 4 -m -ox -p 0  localhost {{peer.dns_name}}:{{peer.port | default(119)}}
+{% set tls_on = (tls | default({})).enabled | default(true) %}{% for peer in peers %}{% set target = ("127.0.2." ~ loop.index ~ ":11901") if tls_on else (peer.dns_name ~ ":" ~ (peer.port | default(119))) %}
+/usr/lib/news/bin/actsync -v 4 -m -ox -p 0  localhost {{target}}
 /usr/lib/news/bin/getlist -h localhost | \
     sed -n 's/^\(ome\.[^ ]*\) .*/\t\1/pg' | \
-    awk 'BEGIN{print("{{peer.dns_name}}:{{peer.port | default(119)}}");}{print($0);}' > /root/pullnews.marks
+    awk 'BEGIN{print("{{target}}");}{print($0);}' > /root/pullnews.marks
 /usr/lib/news/bin/pullnews
 
 {% endfor %}

@@ -4,6 +4,9 @@ Two INN nodes run on one machine and peer with each other. An article posted on 
 must arrive on `node-b`. This tests the INN configuration of this repository (templates,
 entrypoint, peers in `config.json`) without the API or the frontend.
 
+These nodes peer over plain NNTP (`"tls": {"enabled": false}` in `node-*.json`), so the tests
+can look at INN alone. A real node peers over TLS: that is tested in [`tls/`](tls/README.md).
+
 ```text
           Docker network "peering" (172.30.0.0/24)
  node-a  172.30.0.11  <--- NNTP 119 --->  node-b  172.30.0.12
