@@ -37,7 +37,8 @@ mailcmd:                     /usr/lib/news/bin/innmail
 
 # Feed Configuration
 
-artcutoff:                   10
+# 0: no age limit. A node that joins late gets the old cards from its peers (#362).
+artcutoff:                   0
 #bindaddress:
 #bindaddress6:
 docancels:                   "require-auth"
@@ -52,7 +53,9 @@ maxconnections:              50
 #pathcluster:
 pgpverify:                   true
 port:                        119
-remembertrash:               true
+# false: a card refused once (for example before its newsgroup existed) is accepted
+# when a peer offers it again (#362).
+remembertrash:               false
 #sourceaddress:
 #sourceaddress6:
 verifygroups:                false

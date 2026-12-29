@@ -19,6 +19,7 @@ can look at INN alone. A real node peers over TLS: that is tested in [`tls/`](tl
 | `compose.yaml` | Builds the image from `Dockerfile-nntp` and starts two nodes with fixed IPs |
 | `node-a.json` | Config of node-a: its own name, and node-b as its peer |
 | `node-b.json` | Config of node-b: its own name, and node-a as its peer |
+| `node-c.json` | Config of node-c, a node that joins late: only in `test_seeding.py` (Compose profile `late`), with node-a as its peer |
 | `conftest.py` | pytest fixture: makes the test library keys, starts both nodes, waits for INN, creates `ome.test`, always cleans up |
 | `nodes.py` | Helpers that run `ctlinnd`, `inews`, `grephistory` and `sm` in a node with `docker compose exec` |
 | `test_healthcheck.py` | Checks that the image turns healthy, and that its healthcheck fails while innd is throttled |
@@ -32,7 +33,9 @@ can look at INN alone. A real node peers over TLS: that is tested in [`tls/`](tl
 | `test_logs.py` | Checks that INN's own messages reach `docker logs`: the reason a broken config stops a node, and the messages of a clean stop |
 | `test_store_and_forward.py` | Stops node-b, posts three articles on node-a, starts node-b again and checks that each arrives exactly once (#251) |
 | `test_backlog.py` | Checks that the backlog for a peer that was down survives a power cut of the sender (#308) |
-| `test_retention.py` | Runs INN's cleanup as if ten years passed, and checks that the articles of a newsgroup stay (#380) |
+| `test_retention.py` | Runs INN's cleanup as if ten years passed, and checks that the articles of a newsgroup (#380) and the newgroup messages (#362) stay |
+| `test_seeding.py` | node-c joins late: node-a adds it as a peer and sends it the signed newsgroups and their cards, also after a first failed try; a newsgroup made by hand does not go, until node-c creates it and `ome-seed` sends again; nothing arrives twice (#362) |
+| `test_old_articles.py` | node-b offers node-a a card from 400 days ago, and a card that node-a refused before its newsgroup existed: node-a takes both, so a node that joins late can get them (#362) |
 | `test_stranger.py` | A container that is not a peer cannot feed, stream or post an article; a client that logs in can read and post |
 | `test_volumes.py` | Checks that a new container keeps the articles, and that empty host folders work |
 | `test_peer_channels.py` | `ome-newgroup` on one node creates a channel on both; a peer cannot create one outside `ome.` or in a namespace protected by a key, cannot make a channel moderated or remove one; the API user cannot create a channel (#506) |
