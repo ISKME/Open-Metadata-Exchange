@@ -644,8 +644,55 @@ use one of them? Open an issue, so they can be added for partners who need them.
    [Reference: the config file](#reference-the-config-file) and [the plugins](server/plugins/README.md).
    To show OME
    inside a page of your CMS, see [Integration into your platform](#integration-into-your-platform).
-3. **Create newsgroups** for your library: to be documented. How a library signs its newsgroups,
-   and how the other nodes trust its key, is still being decided.
+3. **Create channels** (newsgroups) for your library: see [Create a channel](#create-a-channel).
+
+## Create a channel
+
+A channel is a newsgroup in INN, such as `ome.odisee.math`. A new channel goes to every peer as
+a `newgroup` message. Channels live under `ome.`; a node refuses any other name.
+
+There are two ways, and a node supports both at the same time:
+
+| **Way**    | **Who may create a channel**                 | **What you set up**                       |
+|------------|----------------------------------------------|-------------------------------------------|
+| By a peer  | Every node you peer with, anywhere under `ome.` | Nothing: this is the default           |
+| Signed     | Only one library, in its own namespace (such as `ome.odisee.*`), with its key | The library's key in `libraries` in `config.json`, on every node |
+
+**By a peer.** On your node:
+
+```bash
+sudo docker compose exec nntp-server ome-newgroup ome.compsci.algo "Algorithms"
+```
+
+You should see `Created ome.compsci.algo; the peers create it when they get the message.` The
+name: `ome.`, then parts of lowercase letters, digits, `+`, `-` or `_`, separated by dots. The
+description: one line.
+
+You trust your peers here: you agreed with each of them to peer. A peer can create a channel,
+not remove one: `rmgroup` and `checkgroups` only leave a message in the log of each node. A
+channel can never be made moderated.
+
+**Signed.** A namespace in `libraries` is protected: a channel in it needs a `newgroup` signed
+with that library's key, and an unsigned one is refused on every node that has the key. The
+library makes the key and the message on its own computer, so the private key never enters a
+node:
+
+```bash
+uv run python -m tools.ome_control --homedir ~/.ome-key --namespace ome.odisee \
+  --name Odisee --mail admin@example.org make-key
+uv run python -m tools.ome_control --homedir ~/.ome-key --namespace ome.odisee \
+  --name Odisee --mail admin@example.org fingerprint      # and: public-key
+uv run python -m tools.ome_control --homedir ~/.ome-key --namespace ome.odisee \
+  --name Odisee --mail admin@example.org newgroup ome.odisee.math "Odisee: Mathematics" \
+  > newgroup.txt
+```
+
+Send the fingerprint and the public key to the admin of every node by a way you trust (not only
+by mail), for their `libraries` block. Then hand the message to your node:
+
+```bash
+sudo docker compose exec -T -u news nntp-server /usr/lib/news/bin/rnews < newgroup.txt
+```
 
 ## Reference: the config file
 
@@ -677,6 +724,11 @@ names the field.
 | tls                        | optional                                     | Leave it out: peers use TLS by default (step 4)                        |
 | tls.enabled                | optional, `true` or `false`                  | Default `true`. `false` is for development only (`docker-compose.yml` in the repository): `compose.yaml` does not start without TLS |
 | tls.cert\_dir              | optional                                     | Folder of the certificates in the TLS container. Default `/certs`       |
+| libraries                  | optional list                                | Namespaces protected by the key of their library: only its signed newgroups create channels there. Your own library included. See [Create a channel](#create-a-channel). Default: none, then every peer may create channels under `ome.` |
+| libraries[i].name          | name of the library                          |                                                                        |
+| libraries[i].namespace     | such as `ome.odisee`                         | The library may create groups under it (`ome.odisee.*`) and nowhere else. Lower case, at least two parts, no overlap with another library |
+| libraries[i].fingerprint   | 40 hexadecimal digits                        | Pins the key: a key with another fingerprint stops the NNTP container  |
+| libraries[i].public\_key   | ASCII-armored PGP public key                 | One key, with exactly one user ID: the namespace                       |
 
 [^1]: For development on Docker Desktop (Windows and macOS), with TLS off: INN sees every peer at
     the gateway of the Docker network, `172.21.0.1`. There, set `incoming_ip` of the peer to
