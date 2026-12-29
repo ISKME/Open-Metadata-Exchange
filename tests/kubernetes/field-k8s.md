@@ -53,8 +53,8 @@ Cluster, chosen to match Internet Archive:
 
 The OME node is the product's `deploy/kubernetes/inn.yaml` with a Kustomize overlay for the MetalLB
 address and the StorageClass. In tests 5 and 6 the overlay also added the TLS sidecar itself; from
-test 7 on, that part is the product's `deploy/kubernetes/tls/` layer. The cluster files are in our
-hosting repository (odisee-ome-2627/ome-infra, [#523](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/523)).
+test 7 on, that part is the product's `deploy/kubernetes/tls/` layer (since then part of `base/`).
+The cluster files are in our hosting repository (odisee-ome-2627/ome-infra, [#523](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/523)).
 
 There is no DNS at home: names are given with `hostAliases` (pod) and `extra_hosts` (Compose).
 Stunnel only resolves the name and checks it against the certificate, so real DNS behaves the same.

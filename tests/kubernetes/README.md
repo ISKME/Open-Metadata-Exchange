@@ -1,11 +1,16 @@
 # OME nodes on a local Kubernetes cluster
 
-A manual test of `deploy/kubernetes/base/inn.yaml`: does the NNTP server (INN) of an OME node run on
+A manual test of `deploy/kubernetes/inn.yaml`: does the NNTP server (INN) of an OME node run on
 Kubernetes, and do OME nodes peer there? It is the base of the Kubernetes note for Internet
 Archive ([#369](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/369)). The test on a bare-metal cluster with a gateway and TLS is [field-k8s.md](field-k8s.md) ([#389](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/issues/389)).
 
 Terms: an **OME node** is our three containers (here only INN); a **Kubernetes node** is a server
 of the cluster.
+
+This test is from before TLS between peers: the OME nodes peer over plain NNTP on port 119, and
+INN tells them apart by their address. To repeat it, use `inn.yaml` of the release `2026.12.19`
+(step 1), and keep `"tls": {"enabled": false}` in the configs. Today's `deploy/kubernetes/base/`
+has TLS: see [field-k8s.md](field-k8s.md) for that test.
 
 ## What is tested
 
@@ -39,7 +44,7 @@ Run from the root of the repository.
    ```shell
    kubectl create namespace ome-a
    kubectl -n ome-a create secret generic ome-config --from-file=config.json=tests/kubernetes/node-a.json
-   kubectl -n ome-a apply -f deploy/kubernetes/base/inn.yaml
+   kubectl -n ome-a apply -f https://raw.githubusercontent.com/odisee-ome-2627/Open-Metadata-Exchange/2026.12.19/deploy/kubernetes/inn.yaml
    ```
 
 2. Check the pod network and the headless Service from a temporary pod:
