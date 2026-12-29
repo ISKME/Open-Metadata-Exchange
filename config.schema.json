@@ -89,6 +89,10 @@
           "minLength": 1
         }
       }
+    },
+    "libraries": {
+      "description": "Libraries whose namespace only their signed newgroups may create channels in. Without it, every peer may create channels under ome. Optional.",
+      "type": "array"
     }
   },
   "$defs": {

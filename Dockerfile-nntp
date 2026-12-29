@@ -2,22 +2,29 @@
 # to the next release by itself. Dependabot updates the digest, which brings Debian's fixes.
 FROM debian:trixie@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
 
+# gnupg1: pgpverify checks signed newgroup messages with gpg1 (Debian builds INN with
+# gpg=/usr/bin/gpg1). GnuPG 1.4 has no Ed25519, so library keys are RSA.
+# python3: library_keys.py checks the library keys at every start (see docker-entrypoint.sh).
 # python3-jinja2: render_config.py renders the INN config from config.json at every start.
 # python3-jsonschema: check_config.py checks config.json first.
 RUN apt-get update && apt-get install --yes --no-install-recommends \
-	busybox-syslogd inn2 netcat-traditional openssl python3 python3-jinja2 \
+	busybox-syslogd gnupg1 inn2 netcat-traditional openssl python3 python3-jinja2 \
 	python3-jsonschema tini
 
 # INN logs through syslog: send every message to the output of the container (docker logs).
 COPY ./server_config/news_server/etc/syslog.conf /etc/syslog.conf
 
 COPY ./server_config/news_server/docker-entrypoint.sh /docker-entrypoint.sh
+COPY ./server_config/news_server/library_keys.py /usr/local/lib/ome/library_keys.py
+COPY ./server_config/news_server/ome_newgroup.py /usr/local/lib/ome/ome_newgroup.py
+COPY ./server_config/news_server/ome-newgroup /usr/local/bin/ome-newgroup
 
 # Templates are rendered at container start from the mounted config.json
 # (see docker-entrypoint.sh), so no credentials end up in the image.
 COPY ./tools/docker_tools/j2_related/render_config.py ./tools/docker_tools/j2_related/check_config.py ./config.schema.json /usr/local/lib/ome/
 
 COPY ./server_config/news_server/etc/news/* /etc/news/
+COPY ./server_config/news_server/filter/filter_innd.py /etc/news/filter/filter_innd.py
 # Group news: INN runs as news, and Debian keeps the files that can hold passwords at 640.
 RUN chown root:news /etc/news -R
 

@@ -40,7 +40,8 @@ def _text(output: bytes | str | None) -> str:
 class PeeringNodes:
     """Run Docker Compose commands against the two peering nodes.
 
-    files: the compose files, compose.yaml by default. tls/ passes its own.
+    files: compose.yaml first, then overrides (conftest.py adds the configs with the
+    library keys of this test run). tls/ passes its own.
     """
 
     docker: str

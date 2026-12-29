@@ -1,0 +1,8 @@
+#!/bin/sh
+# Create a channel that any agreed peer may create (#506). See ome_newgroup.py.
+#   docker compose exec nntp-server ome-newgroup ome.compsci.algo "Algorithms"
+# As user news, like innd: never as root.
+if [ "$(id -u)" = 0 ]; then
+	exec setpriv --reuid=news --regid=news --init-groups python3 /usr/local/lib/ome/ome_newgroup.py "$@"
+fi
+exec python3 /usr/local/lib/ome/ome_newgroup.py "$@"

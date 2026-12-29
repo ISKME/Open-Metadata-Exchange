@@ -19,7 +19,7 @@ can look at INN alone. A real node peers over TLS: that is tested in [`tls/`](tl
 | `compose.yaml` | Builds the image from `Dockerfile-nntp` and starts two nodes with fixed IPs |
 | `node-a.json` | Config of node-a: its own name, and node-b as its peer |
 | `node-b.json` | Config of node-b: its own name, and node-a as its peer |
-| `conftest.py` | pytest fixture: starts both nodes, waits for INN, creates `ome.test`, always cleans up |
+| `conftest.py` | pytest fixture: makes the test library keys, starts both nodes, waits for INN, creates `ome.test`, always cleans up |
 | `nodes.py` | Helpers that run `ctlinnd`, `inews`, `grephistory` and `sm` in a node with `docker compose exec` |
 | `test_healthcheck.py` | Checks that the image turns healthy, and that its healthcheck fails while innd is throttled |
 | `test_restart.py` | Stops node-b cleanly and kills it hard, and checks that it starts again with its articles |
@@ -35,9 +35,13 @@ can look at INN alone. A real node peers over TLS: that is tested in [`tls/`](tl
 | `test_retention.py` | Runs INN's cleanup as if ten years passed, and checks that the articles of a newsgroup stay (#380) |
 | `test_stranger.py` | A container that is not a peer cannot feed, stream or post an article; a client that logs in can read and post |
 | `test_volumes.py` | Checks that a new container keeps the articles, and that empty host folders work |
+| `test_peer_channels.py` | `ome-newgroup` on one node creates a channel on both; a peer cannot create one outside `ome.` or in a namespace protected by a key, cannot make a channel moderated or remove one; the API user cannot create a channel (#506) |
+| `test_signed_newgroups.py` | A newgroup signed by a library creates the group on both nodes; unsigned, untrusted, changed or out-of-namespace messages, `rmgroup` and `checkgroups` change nothing; sending the newgroups again brings a missed group and restarts nothing; a wrong fingerprint stops the node |
 
 Each config is mounted as a Docker secret in `/run/secrets/`, and `OME_CONFIG` tells the
-entrypoint which file to read. The passwords are test values only. Both configs set short
+entrypoint which file to read. The fixture adds a `libraries` block to both configs, with
+throw-away keys of three test libraries (Odisee, HoGent, ISKME) made with `tools/ome_control`
+at the start of every run, so the tests also need GnuPG (`gpg`). The passwords are test values only. Both configs set short
 innfeed reconnect times (2 s, at most 10 s), so a node retries a peer within seconds after
 an outage instead of after 30 s or more.
 The compose file sets `OME_INNFEED_FLUSH_INTERVAL` to 15 s, so the backlog tests do not

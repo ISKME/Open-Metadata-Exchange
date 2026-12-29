@@ -2,9 +2,11 @@
 Fixture for the peering test: two INN nodes started with Docker Compose.
 
 The nodes are started once per test session and always removed again,
-also when a test fails.
+also when a test fails. Their configs are node-a.json and node-b.json plus the
+public keys of three test libraries, made fresh for every run (see LIBRARIES).
 """
 
+import json
 import os
 import shutil
 import subprocess
@@ -13,7 +15,14 @@ from pathlib import Path
 
 import pytest
 
-from .nodes import BUILD_TIMEOUT, NODES, PeeringNodes
+from tools.ome_control.control import Signer
+
+from .nodes import BUILD_TIMEOUT, COMPOSE_FILE, NODES, PeeringNodes
+
+HERE = Path(__file__).parent
+# The libraries whose signed newgroups both nodes accept: Odisee runs node-a, HoGent
+# runs node-b, ISKME runs neither (its newgroups still reach both, #374).
+LIBRARIES = {"odisee": "Odisee", "hogent": "HoGent", "iskme": "ISKME"}
 
 
 def save_logs(nodes: PeeringNodes) -> None:
@@ -39,12 +48,53 @@ def save_logs(nodes: PeeringNodes) -> None:
 
 
 @pytest.fixture(scope="session")
-def peering_nodes() -> Iterator[PeeringNodes]:
+def libraries(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Signer]:
+    """Throw-away PGP keys of the test libraries, made with the OME signer."""
+    if shutil.which("gpg") is None:
+        pytest.fail("The peering test needs GnuPG (gpg) to make the library keys.")
+    keys = tmp_path_factory.mktemp("library-keys")
+    signers = {}
+    for short, name in LIBRARIES.items():
+        signer = Signer(keys / short, f"ome.{short}", name, f"ome@{short}.invalid")
+        signer.make_key()
+        signers[short] = signer
+    return signers
+
+
+def node_configs(libraries: dict[str, Signer], folder: Path) -> Path:
+    """node-a.json and node-b.json with a "libraries" block, and a compose override
+    that mounts them instead. Returns the override."""
+    trusted = [
+        {
+            "name": signer.name,
+            "namespace": signer.namespace,
+            "fingerprint": signer.fingerprint(),
+            "public_key": signer.public_key(),
+        }
+        for signer in libraries.values()
+    ]
+    secrets = {}
+    for node in NODES:
+        config = json.loads((HERE / f"{node}.json").read_text())
+        config["libraries"] = trusted
+        path = folder / f"{node}.json"
+        path.write_text(json.dumps(config, indent=4) + "\n")
+        secrets[f"{node.replace('-', '_')}_config"] = {"file": str(path)}
+    override = folder / "compose.override.yaml"
+    override.write_text(json.dumps({"secrets": secrets}, indent=2))  # JSON is YAML
+    return override
+
+
+@pytest.fixture(scope="session")
+def peering_nodes(
+    libraries: dict[str, Signer], tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[PeeringNodes]:
     """Start both nodes, wait until INN and the test group are ready, clean up."""
     docker = shutil.which("docker")
     if docker is None:
         pytest.fail("The peering test needs Docker with Docker Compose v2 on PATH.")
-    nodes = PeeringNodes(docker)
+    override = node_configs(libraries, tmp_path_factory.mktemp("configs"))
+    nodes = PeeringNodes(docker, (COMPOSE_FILE, override))
     try:
         nodes.compose("up", "--detach", "--build", timeout=BUILD_TIMEOUT)
         for node in NODES:
