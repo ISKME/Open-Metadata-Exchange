@@ -15,7 +15,7 @@ Docker Compose node as peer: [test report](../../tests/kubernetes/field-k8s.md).
 | Step | What you do |
 |---|---|
 | [0. What you need](#0-what-you-need) | Check the cluster |
-| [1. How the files fit together](#1-how-the-files-fit-together) | Understand `base/`, `tls/` and your overlay |
+| [1. How the files fit together](#1-how-the-files-fit-together) | Understand `base/` and your overlay |
 | [2. Write `config.json`](#2-write-configjson) | The settings of your node |
 | [3. Make a certificate](#3-make-a-certificate) | The identity of your node for its peers |
 | [4. Create the namespace and the Secrets](#4-create-the-namespace-and-the-secrets) | Put the config and the certificate in the cluster |
@@ -39,7 +39,7 @@ Then: [Change the config or update](#change-the-config-or-update) ·
 | Outgoing TCP from the pods to the TLS port of your peers (5119 by default) | Your node pushes articles to its peers | |
 | A DNS name for your node, pointing to the address of step 7 | Your peers use it to reach you, and the certificate is made for it | |
 | `openssl` and `git` on the machine where you run `kubectl` | Step 3; and Kustomize fetches the product files from GitHub with `git` | |
-| A peer: another OME node that agrees to peer with you, over TLS | To exchange metadata (step 8) | A Docker Compose node with `compose.tls.yaml` |
+| A peer: another OME node that agrees to peer with you, over TLS | To exchange metadata (step 8) | A Docker Compose node ([INSTALL.md](../../INSTALL.md)) |
 
 The pod runs as root at start (see [Known limitations](#known-limitations)). The address your pods
 connect **from** does not matter: peers recognise your node by its certificate, not by its address.
@@ -51,8 +51,7 @@ what it adds or changes; Kustomize (inside `kubectl`) puts them on top of each o
 
 | Layer | Docker Compose | Kubernetes | Whose |
 |---|---|---|---|
-| The node | `compose.yaml` | [`base/`](base/kustomization.yaml): the StatefulSet `inn`, the Services `inn` and `inn-peers` | The product |
-| TLS between peers | `compose.tls.yaml` | [`tls/`](tls/kustomization.yaml): the TLS container next to INN, only the TLS port for peers | The product |
+| The node, with TLS between peers | `compose.yaml` | [`base/`](base/kustomization.yaml): the StatefulSet `inn` (INN and the TLS container), the Services `inn` and `inn-peers` (only the TLS port) | The product |
 | Your settings | `compose.local.yaml`, `.env` | **Your overlay**: one `kustomization.yaml` (step 5), as in [`example/`](example/kustomization.yaml) | You |
 | The config | `config.json` | Secret `ome-config` | You |
 | The certificates | `tls/own.crt`, `tls/own.key` | Secret `ome-tls` | You |
@@ -106,8 +105,7 @@ cat > secrets/config.json <<EOF
     "nntp_debug_user": {
         "username": "debugreader",
         "password": "$(openssl rand -hex 20)"
-    },
-    "tls": {"enabled": true}
+    }
 }
 EOF
 chmod 600 secrets/config.json
@@ -116,8 +114,8 @@ chmod 600 secrets/config.json
 - `hostname` is the DNS name of your node: your peers put the same name in their `config.json`, and
   your certificate is made for it (step 3).
 - `peers` stays empty for now. You add them in step 8.
-- `"tls": {"enabled": true}` is needed with the `tls/` layer. Leave out `tls.cert_dir` and
-  `tls.port`: the layer mounts the certificates at the default place and only uses port 5119.
+- TLS between peers is on by default, so there is no `tls` block. Leave it out: `base/` mounts the
+  certificates at the default place, and `"enabled": false` stops the TLS container.
 - All fields: [Reference: the config file](../../INSTALL.md#reference-the-config-file).
 
 ## 3. Make a certificate
@@ -156,12 +154,12 @@ You should see `ome-config` (1 key), `ome-tls` (2) and `ome-tls-peers` (0 for no
 
 ## 5. Write your overlay
 
-Your overlay says which product layers you use and what is yours. Replace the four values in
+Your overlay points to the product and says what is yours. Replace the four values in
 CAPITALS, and keep the ways in you use (A, B or both, step 7).
 
 | Value | What | Example |
 |---|---|---|
-| `RELEASE` | The release of OME, the same for both lines that use it and for both images | `2026.12.23` |
+| `RELEASE` | The release of OME, the same for the line that uses it and for both images | `2026.12.23` |
 | `YOUR_STORAGECLASS` | From `kubectl get storageclass` | `lvm-ssd` |
 | `YOUR_GATEWAY`, `YOUR_GATEWAY_NAMESPACE` | Only for A: your Gateway and its namespace | `ome-gateway`, `ome` |
 | `YOUR_ADDRESS` | Only for B, optional: a fixed address from MetalLB | `192.0.2.14` |
@@ -175,9 +173,6 @@ namespace: ome
 resources:
   - https://github.com/odisee-ome-2627/Open-Metadata-Exchange//deploy/kubernetes/base?ref=RELEASE
   - tcproute.yaml                       # A. through a gateway: remove this line if you only use B
-
-components:
-  - https://github.com/odisee-ome-2627/Open-Metadata-Exchange//deploy/kubernetes/tls?ref=RELEASE
 
 patches:
   # Your StorageClass for the two volumes of INN.
@@ -237,8 +232,8 @@ kubectl kustomize . | grep -E '^kind:|image:'
 You should see the two Services, the StatefulSet (and the `TCPRoute` for A), and both images with
 your release.
 
-A release before TLS was added to the product (such as `2026.12.09`) has no `ome-stunnel` image
-and no `tls/` folder: use a newer one.
+A release from before TLS became the default (such as `2026.12.19`) has no `ome-stunnel` image
+and no `base/` folder: use a newer one.
 
 ## 6. Start the node
 
@@ -374,7 +369,7 @@ reached, your node keeps the articles for it and sends them later.
 The node reads `config.json` and the certificates only when the pod starts. After every change:
 update the Secret (as in step 8, part 3) and restart the pod.
 
-To update to a new release: change `RELEASE` in your `kustomization.yaml` (all four places), then:
+To update to a new release: change `RELEASE` in your `kustomization.yaml` (all three places), then:
 
 ```shell
 kubectl diff -k .       # what changes, nothing applied yet
@@ -394,7 +389,7 @@ your peers: they pin the old one. This is not automated yet.
 | `inn-0` is `1/2` and `Error`; `kubectl -n ome logs inn-0 -c tls` says `Certificate /certs/peers/PEER_NAME.crt of peer PEER_NAME not found.` | The Secret `ome-tls-peers` lacks that file, or the file name is not the `name` in `config.json` | Step 8, parts 1 and 3 |
 | The same, with `Certificate file /certs/own.crt not found.` | The Secret `ome-tls` is missing or lacks a key | Step 4 |
 | The same, with `... is not a certificate for ...` | A certificate was made for another name than `hostname` (own) or `dns_name` (peer) | Step 3, or ask the peer for the right certificate |
-| The same, with `"tls": {"enabled": true} is not set in config.json` | The `tls/` layer is used, but TLS is off in `config.json` | Step 2 |
+| The same, with `"tls": {"enabled": false} is set in config.json` | `config.json` turns TLS off, but a node on Kubernetes always peers over TLS | Remove the `tls` block, step 2 |
 | A peer gets `200 ... NNRP ... (no posting)` | It reached INN without TLS, so INN sees a reader, not a peer | Both sides must use TLS and the TLS port |
 | A peer gets `480 Authentication required` after `CHECK` | The same: INN does not know the connection as a peer | As above |
 | `inn-0` is `1/2` for minutes | INN does not answer yet (first start, or a full disk) | `kubectl -n ome logs inn-0 -c inn` |

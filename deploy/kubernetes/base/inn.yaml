@@ -1,14 +1,17 @@
-# The NNTP server (INN) of one OME node on Kubernetes. The same image and config.json as
-# deploy/compose.yaml; see ../README.md.
+# The NNTP server (INN) of one OME node on Kubernetes, with TLS between peers. The same images
+# and config.json as deploy/compose.yaml; see ../README.md.
 #
-# One OME node per namespace. Create its config first, then apply this file:
+# One OME node per namespace. Create its config and certificates first (see ../README.md), then
+# apply an overlay of this folder (see ../example):
 #   kubectl create namespace ome
 #   kubectl -n ome create secret generic ome-config --from-file=config.json=./config.json
-#   kubectl -n ome apply -k deploy/kubernetes/base
+#   kubectl -n ome create secret generic ome-tls --from-file=own.crt --from-file=own.key
+#   kubectl -n ome create secret generic ome-tls-peers --from-file=peers/
+#   kubectl apply -k <your overlay>
 
-# Peers inside the cluster connect through this name: inn.<namespace>.svc.cluster.local.
-# Headless (no cluster IP): the name points straight at the pod, so the address a peer
-# connects from is the address its name resolves to, which is what incoming.conf checks.
+# For a gateway in the cluster (such as Envoy with a TCPRoute), which passes the TLS connection
+# on to the TLS container without opening it. Headless (no cluster IP): the name
+# inn.<namespace>.svc.cluster.local points straight at the pod.
 apiVersion: v1
 kind: Service
 metadata:
@@ -21,13 +24,14 @@ spec:
   selector:
     app.kubernetes.io/name: inn
   ports:
-    - name: nntp
-      port: 119
-      targetPort: nntp
+    - name: nntp-tls
+      port: 5119
+      targetPort: nntp-tls
 ---
-# Peers outside the cluster connect through this Service. "Local" keeps the peer's own
-# address: without it, Kubernetes replaces it with an internal one and INN refuses the peer.
-# A NodePort on a local cluster; use type LoadBalancer on a cloud cluster.
+# Peers outside the cluster connect through this Service, only over TLS: port 119 of innd never
+# leaves the pod. The certificate tells the peers apart, not the address; "Local" still keeps
+# the peer's own address, so the logs show who called. A NodePort on a local cluster; use type
+# LoadBalancer on a cloud cluster (see ../example).
 apiVersion: v1
 kind: Service
 metadata:
@@ -41,9 +45,9 @@ spec:
   selector:
     app.kubernetes.io/name: inn
   ports:
-    - name: nntp
-      port: 119
-      targetPort: nntp
+    - name: nntp-tls
+      port: 5119
+      targetPort: nntp-tls
 ---
 # INN keeps its own data (articles, history, the backlog for the peers), so a StatefulSet:
 # the pod is always inn-0 and gets the same volumes back after a restart. Always one
@@ -78,6 +82,7 @@ spec:
             - name: OME_CONFIG
               value: /run/secrets/ome_config
           ports:
+            # Only inside the pod: the TLS container reaches innd here.
             - name: nntp
               containerPort: 119
           # The image healthcheck: healthy only while innd accepts articles.
@@ -111,11 +116,49 @@ spec:
               mountPath: /var/lib/news
             - name: spool
               mountPath: /var/spool/news
+        # stunnel: takes TLS from the peers on port 5119 and passes plain NNTP to innd on
+        # 127.0.0.1, from its own address for each peer (127.0.1.N), so innd tells the peers
+        # apart. The other way, innfeed sends plain NNTP to it and it sends TLS to the peer.
+        # Containers in one pod share the network, so plain NNTP never leaves the pod.
+        - name: tls
+          image: ghcr.io/odisee-ome-2627/ome-stunnel:stable
+          env:
+            - name: OME_CONFIG
+              value: /run/secrets/ome_config
+          ports:
+            - name: nntp-tls
+              containerPort: 5119
+          volumeMounts:
+            - name: config
+              mountPath: /run/secrets/ome_config
+              subPath: config.json
+              readOnly: true
+            # Own certificate and key as two files, so that peers/ can be a volume of its own.
+            - name: tls
+              mountPath: /certs/own.crt
+              subPath: own.crt
+              readOnly: true
+            - name: tls
+              mountPath: /certs/own.key
+              subPath: own.key
+              readOnly: true
+            # Every key of the Secret becomes a file: peers/<peer name>.crt.
+            - name: tls-peers
+              mountPath: /certs/peers
+              readOnly: true
       volumes:
         - name: config
           secret:
             secretName: ome-config
             defaultMode: 0400
+        - name: tls
+          secret:
+            secretName: ome-tls
+            defaultMode: 0400
+        - name: tls-peers
+          secret:
+            secretName: ome-tls-peers
+            defaultMode: 0444
   volumeClaimTemplates:
     - metadata:
         name: db
