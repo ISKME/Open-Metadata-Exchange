@@ -35,7 +35,7 @@ Then: [Change the config or update](#change-the-config-or-update) ·
 |---|---|---|
 | A cluster and `kubectl` with Kustomize (any recent `kubectl`) | To run the node | k3s 1.36 |
 | A StorageClass with `ReadWriteOnce` volumes that keep their data | Articles, history and the backlog for the peers must survive a restart | OpenEBS LVM LocalPV |
-| A way in for the peers: **A.** a gateway with a TCP listener (Gateway API, such as Envoy Gateway), **B.** a Service of type `LoadBalancer`, or both | Peers push articles to your node | Both: Envoy Gateway and MetalLB |
+| A way in for the peers: **A.** a gateway with a TCP listener and `TCPRoute` `v1` (Gateway API 1.6 or later, such as Envoy Gateway 1.9 or later), **B.** a Service of type `LoadBalancer`, or both | Peers push articles to your node | Both: Envoy Gateway and MetalLB |
 | Outgoing TCP from the pods to the TLS port of your peers (5119 by default) | Your node pushes articles to its peers | |
 | A DNS name for your node, pointing to the address of step 7 | Your peers use it to reach you, and the certificate is made for it | |
 | `openssl` and `git` on the machine where you run `kubectl` | Step 3; and Kustomize fetches the product files from GitHub with `git` | |
@@ -116,8 +116,8 @@ chmod 600 secrets/config.json
 - `hostname` is the DNS name of your node: your peers put the same name in their `config.json`, and
   your certificate is made for it (step 3).
 - `peers` stays empty for now. You add them in step 8.
-- `"tls": {"enabled": true}` is needed with the `tls/` layer. Leave out `tls.cert_dir`: the
-  certificates are mounted at the default place.
+- `"tls": {"enabled": true}` is needed with the `tls/` layer. Leave out `tls.cert_dir` and
+  `tls.port`: the layer mounts the certificates at the default place and only uses port 5119.
 - All fields: [Reference: the config file](../../INSTALL.md#reference-the-config-file).
 
 ## 3. Make a certificate
@@ -419,14 +419,10 @@ So the node needs no fixed outgoing address, no egress gateway and no exception 
    start (step 8, part 3).
 2. **Root at start.** The entrypoint runs as root to write the config; INN then drops to the user
    `news`. A namespace with the Pod Security Standard `restricted` refuses the pod.
-3. **The backlog for a peer waits in memory.** An article a peer missed is sent only when innfeed
-   wakes up (a new article, `ctlinnd flush innfeed!`, a restart). If the pod restarts first, that
-   peer never gets it. Fixed in our fork by flushing innfeed every 5 minutes, a pull request follows:
-   [odisee-ome-2627/Open-Metadata-Exchange#412](https://github.com/odisee-ome-2627/Open-Metadata-Exchange/pull/412).
-4. **One pod per node.** INN owns its data. Two nodes for one organisation are two namespaces that
+3. **One pod per node.** INN owns its data. Two nodes for one organisation are two namespaces that
    peer with each other.
-5. **Logs.** INN logs to `kubectl -n ome logs inn-0 -c inn`, TLS to `-c tls`.
-6. **No firewall rule for 5119 yet.** The TLS port is open for everyone; only a peer with a pinned
+4. **Logs.** INN logs to `kubectl -n ome logs inn-0 -c inn`, TLS to `-c tls`.
+5. **No firewall rule for 5119 yet.** The TLS port is open for everyone; only a peer with a pinned
    certificate can peer. A NetworkPolicy can narrow it further, if you know your peers' addresses.
 
 Not tested yet: a cloud load balancer and cloud storage, the API and the website on Kubernetes.
