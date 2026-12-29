@@ -18,7 +18,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DEPLOY = REPO_ROOT / "deploy"
 COMPOSE_FILE = DEPLOY / "compose.yaml"
 TEST_CONFIG = REPO_ROOT / "tests" / "peering" / "node-a.json"  # No real credentials
-NODE_SERVICES = {"nntp-server", "fastapi-server", "imls-react"}
+NODE_SERVICES = {"nntp-net", "nntp-server", "nntp-tls", "fastapi-server", "imls-react"}
+# Only holds the network of the node, like the pause container of a pod.
+NETWORK_HOLDER = "nntp-net"
+PAUSE_IMAGE = (
+    "registry.k8s.io/pause:3.10.1"
+    "@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c"
+)
 WATCHTOWER_LABEL = "com.centurylinklabs.watchtower.enable"
 DOCKER = shutil.which("docker")
 
@@ -41,8 +47,11 @@ def compose_config(*args: str, **settings: str) -> dict:
 def test_only_published_images() -> None:
     services = compose_config()["services"]
     assert set(services) == NODE_SERVICES
+    assert services[NETWORK_HOLDER]["image"] == PAUSE_IMAGE, "pinned by digest"
     for name, service in services.items():
         assert "build" not in service, f"{name} builds an image"
+        if name == NETWORK_HOLDER:
+            continue
         assert service["image"].startswith("ghcr.io/odisee-ome-2627/ome-"), name
         assert service["image"].endswith(":stable"), name
 
@@ -80,24 +89,56 @@ def test_api_runs_in_production_mode_and_is_not_published() -> None:
     assert not api.get("ports"), "the API must only be reachable through the frontend"
 
 
-def test_peers_reach_port_119_on_ipv4_only() -> None:
-    # Peers send articles to port 119 (INSTALL.md), and the nftables rule of
-    # FIREWALL.md only sees IPv4: on IPv6, Docker would pass the traffic past it.
-    (port,) = compose_config()["services"]["nntp-server"]["ports"]
+def test_peers_reach_only_the_tls_port_on_ipv4_only() -> None:
+    # Peers send articles over TLS (INSTALL.md), and the nftables rule of FIREWALL.md
+    # only sees IPv4: on IPv6, Docker would pass the traffic past it.
+    services = compose_config()["services"]
+    (port,) = services[NETWORK_HOLDER]["ports"]
     assert (port["host_ip"], str(port["published"]), port["target"]) == (
         "0.0.0.0",  # noqa: S104 - IPv4 only, on purpose
-        "119",
-        119,
+        "5119",
+        5119,
     )
+    for name, service in services.items():
+        if name not in {NETWORK_HOLDER, "imls-react"}:
+            assert not service.get("ports"), f"{name} publishes a port"
+
+
+def test_tls_port_on_the_host_can_be_set() -> None:
+    (port,) = compose_config(OME_TLS_PORT="563")["services"][NETWORK_HOLDER]["ports"]
+    assert (str(port["published"]), port["target"]) == ("563", 5119)
+
+
+def test_inn_and_stunnel_share_the_network_of_the_holder() -> None:
+    """#510: the network survives a restart of INN or of stunnel."""
+    services = compose_config()["services"]
+    for name in ("nntp-server", "nntp-tls"):
+        assert services[name]["network_mode"] == f"service:{NETWORK_HOLDER}", name
+        assert not services[name].get("networks"), name
+    ome_net = services[NETWORK_HOLDER]["networks"]["ome_net"]
+    # The API reaches INN by this name and address.
+    assert ome_net["aliases"] == ["nntp-server"]
+    assert ome_net["ipv4_address"] == "172.21.0.2"
+    assert services["fastapi-server"]["environment"]["INN_SERVER_NAME"] == "nntp-server"
+
+
+def test_the_certificates_are_mounted_read_only() -> None:
+    tls = compose_config()["services"]["nntp-tls"]
+    assert [(v["source"], v["target"], v["read_only"]) for v in tls["volumes"]] == [
+        (str(DEPLOY / "tls"), "/certs", True)
+    ]
+    assert tls["depends_on"]["nntp-server"]["condition"] == "service_healthy"
 
 
 def test_watchtower_only_with_the_autoupdate_profile() -> None:
     services = compose_config("--profile", "autoupdate")["services"]
     assert "watchtower" in services
     assert "--label-enable" in services["watchtower"]["command"]
-    for name in NODE_SERVICES:
+    for name in NODE_SERVICES - {NETWORK_HOLDER}:
         labels = services[name].get("labels", {})
         assert labels.get(WATCHTOWER_LABEL) == "true", f"{name} has no Watchtower label"
+    # Updating the holder would take the network away from INN and stunnel.
+    assert WATCHTOWER_LABEL not in services[NETWORK_HOLDER].get("labels", {})
 
 
 def committed_deploy_files() -> list[str]:

@@ -39,7 +39,13 @@
             "$ref": "#/$defs/host"
           },
           "port": {
-            "description": "The port on which the peer is reached: a number from 1 to 65535, without quotes. Optional, 119 by default.",
+            "description": "The port on which the peer is reached: a number from 1 to 65535, without quotes. Optional, 119 by default. Only used when tls is off (development): see tls_port.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "tls_port": {
+            "description": "The TLS port of the peer, only when it is not 5119: a number from 1 to 65535, without quotes. Optional.",
             "type": "integer",
             "minimum": 1,
             "maximum": 65535
@@ -67,6 +73,22 @@
     "innfeed": {
       "description": "How innfeed retries a peer, between { and }. Optional, see INSTALL.md.",
       "type": "object"
+    },
+    "tls": {
+      "description": "NNTP between peers over TLS, between { and }. Optional: without it, peers use TLS. See INSTALL.md.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "Optional, true by default. false makes the peers use plain NNTP, for development only (docker-compose.yml in the repository); deploy/compose.yaml does not start without TLS.",
+          "type": "boolean"
+        },
+        "cert_dir": {
+          "description": "The folder in the TLS container with own.crt, own.key and peers/<peer name>.crt. Optional, /certs by default.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
     }
   },
   "$defs": {

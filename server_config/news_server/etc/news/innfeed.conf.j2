@@ -92,10 +92,17 @@ streaming:                false
 #backlog-feed-first:       false
 
 ##  Peers.
-{% for peer in peers %}
+{% set tls_on = (tls | default({})).enabled | default(true) %}{% for peer in peers %}
 peer {{ peer.name }} {
+{%- if tls_on %}
+     # With TLS, innfeed talks plain NNTP to the stunnel sidecar of this node, on its own
+     # loopback address for this peer (see server_config/stunnel/stunnel.conf.j2).
+     ip-name: 127.0.2.{{ loop.index }}
+     port-number: 11901
+{%- else %}
      ip-name: {{ peer.dns_name }}
      port-number: {{ peer.port | default(119) }}
+{%- endif %}
 }
 {% endfor %}
 

@@ -1,6 +1,6 @@
 name: publish-images
 
-# Builds the frontend, API and NNTP images and publishes them to GHCR.
+# Builds the frontend, API, NNTP and TLS sidecar (stunnel) images and publishes them to GHCR.
 # Branch → environment tag: main → dev, staging → staging, production → production.
 # Watchtower on each server pulls the new image for its environment tag.
 # A release adds the version and stable tags to these images: see promote-images.yml.
@@ -41,6 +41,8 @@ jobs:
             dockerfile: Dockerfile-fe
           - image: ome-nntp
             dockerfile: Dockerfile-nntp
+          - image: ome-stunnel
+            dockerfile: Dockerfile-stunnel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
