@@ -574,8 +574,10 @@ TLS cannot peer with a node without, so agree on a moment with your peers and sw
 3. Remove `OME_NNTP_PORT` from `/opt/ome/.env`, if it is there, and `"port"` and `"incoming_ip"`
    from the peers in `config.json`: with TLS they are not used. A `"tls"` block with
    `"enabled": false` must go too.
-4. Download the new `compose.yaml` (step 2) and start the node:
-   `sudo docker compose up -d --remove-orphans`.
+4. Download the new `compose.yaml` (step 2), download the images and start the node:
+   `sudo docker compose pull && sudo docker compose up -d --remove-orphans`. Without `pull`, the
+   node keeps the images it has, from before TLS. With `OME_VERSION` in `.env`: a release with
+   TLS, or remove it to follow `stable`.
 5. Check the node (step 7) and the connection to each peer (step 8, part 5).
 
 ## Update the node
