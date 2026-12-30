@@ -613,7 +613,9 @@ INN keeps its data in two Docker volumes, so a new image or `docker compose down
 INN never removes an article of a newsgroup (`expire.ctl`). 100,000 metadata cards take about 1 GB.
 
 The config is not in a volume: it is made again from `config.json` at every start. Keep a copy
-of `config.json` in a safe place: it is the only file you need to rebuild the node.
+of `config.json` and of the folder `tls` in a safe place: together they are all you need to
+rebuild the node. Without `tls/own.key`, a rebuilt node needs a new certificate, and every peer
+has to pin it again (step 8). The copy holds secrets: keep it where only you can read it.
 
 `docker compose down --volumes` deletes all articles. To keep the data in a folder of your own
 (for example on a NAS), use a host folder instead, such as `./data/nntp-db:/var/lib/news`:
