@@ -1,0 +1,46 @@
+##  Sample control.ctl.local file.
+##
+##  It defines local access control for control messages.
+##  The rules in this file are executed after those defined
+##  in control.ctl.
+##  Lines are matched in order and the last matching line
+##  will be used.
+##
+##  See the control.ctl man page for more information.
+
+##  Output encoding for the newsgroups file.
+/localencoding/:utf-8
+
+##  Maximum number of changes that could be made at one time
+##  by a checkgroups before bailing and mailing the changes
+##  to the admin if no log file was specified.
+/maxdocheckgroups/:*:*:10
+
+##  OME: who may create a channel (a newsgroup), #506. The last matching rule wins, so
+##  keep these lines at the end of this file, in this order.
+##
+##  0. Nothing outside ome.*. Debian's control.ctl is the list of the public Usenet: it
+##     lets anyone create alt.* groups, and trusts the From address (which any peer can
+##     write) for hundreds of other hierarchies. OME carries only ome.*, so every one of
+##     those rules is turned off here: control messages are dropped, group changes only
+##     mail the admin.
+##  1. Under ome.*, any agreed peer: a newgroup that reaches innd came from a peer in
+##     incoming.conf (or from this node), because nobody else may hand articles to innd.
+##  2. A library in "libraries" in config.json protects its own namespace: only a
+##     newgroup signed by its key creates a channel there (user ID = the namespace, see
+##     library_keys.py). Its rule comes after rule 1, so it wins for that namespace.
+##
+##  Removing is never automatic, not even when signed: rmgroup and checkgroups only
+##  mail the admin. A checkgroups is a full list, and every group missing from it
+##  would be removed on every node.
+
+## Nothing outside ome.*: this overrides every rule of Debian's control.ctl
+all:*:*:drop
+checkgroups:*:*:mail
+newgroup:*:*:mail
+rmgroup:*:*:mail
+
+## Any agreed peer, under ome.*
+newgroup:*:ome.*:doit
+checkgroups:*:ome.*:mail
+rmgroup:*:ome.*:mail

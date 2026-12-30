@@ -19,6 +19,7 @@
     },
     "cms_plugin": "server.plugins.qubes.plugin.QubesPlugin",
     "tls": {"enabled": false},
+    "libraries": [],
 
     "dspace": {
 	"server_url": "http://dspace:8080/server",
