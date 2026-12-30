@@ -1,0 +1,6 @@
+# The base of an OME node on Kubernetes: inn.yaml, INN with TLS between peers. An overlay uses
+# this folder as a resource (also remotely, with ?ref=<release>). See ../README.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - inn.yaml

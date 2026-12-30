@@ -25,5 +25,6 @@
         "username": "debugreader",
         "password": "test-only-k8s-a"
     },
-    "cms_plugin": "server.plugins.qubes.plugin.QubesPlugin"
+    "cms_plugin": "server.plugins.qubes.plugin.QubesPlugin",
+    "tls": {"enabled": false}
 }
