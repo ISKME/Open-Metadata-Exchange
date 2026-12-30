@@ -1,0 +1,9 @@
+#!/bin/sh
+# Send every newsgroup and card of this node to its peers now (#362). See seed_peers.py.
+#   docker compose exec nntp-server ome-seed            all peers
+#   docker compose exec nntp-server ome-seed PEER ...   only these peers (names from config.json)
+# As user news, like innd: never as root, which may write anywhere (see seed_peers.py).
+if [ "$(id -u)" = 0 ]; then
+	exec setpriv --reuid=news --regid=news --init-groups python3 /usr/local/lib/ome/seed_peers.py "$@"
+fi
+exec python3 /usr/local/lib/ome/seed_peers.py "$@"

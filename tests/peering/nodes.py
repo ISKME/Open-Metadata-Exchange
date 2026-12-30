@@ -12,6 +12,7 @@ import pytest
 
 COMPOSE_FILE = Path(__file__).parent / "compose.yaml"
 NODES = ("node-a", "node-b")
+LATE_NODE = "node-c"  # Starts only in test_seeding.py (Compose profile "late")
 NEWSGROUP = "ome.test"
 INN_BIN = "/usr/lib/news/bin"  # grephistory and sm are not on PATH
 READY_TIMEOUT = 60  # seconds for innd to accept commands after the container starts

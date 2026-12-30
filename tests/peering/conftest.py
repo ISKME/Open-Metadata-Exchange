@@ -17,7 +17,7 @@ import pytest
 
 from tools.ome_control.control import Signer
 
-from .nodes import BUILD_TIMEOUT, COMPOSE_FILE, NODES, PeeringNodes
+from .nodes import BUILD_TIMEOUT, COMPOSE_FILE, LATE_NODE, NODES, PeeringNodes
 
 HERE = Path(__file__).parent
 # The libraries whose signed newgroups both nodes accept: Odisee runs node-a, HoGent
@@ -62,8 +62,8 @@ def libraries(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Signer]:
 
 
 def node_configs(libraries: dict[str, Signer], folder: Path) -> Path:
-    """node-a.json and node-b.json with a "libraries" block, and a compose override
-    that mounts them instead. Returns the override."""
+    """The configs of node-a, node-b and node-c with a "libraries" block, and a compose
+    override that mounts them instead. Returns the override."""
     trusted = [
         {
             "name": signer.name,
@@ -74,7 +74,7 @@ def node_configs(libraries: dict[str, Signer], folder: Path) -> Path:
         for signer in libraries.values()
     ]
     secrets = {}
-    for node in NODES:
+    for node in (*NODES, LATE_NODE):
         config = json.loads((HERE / f"{node}.json").read_text())
         config["libraries"] = trusted
         path = folder / f"{node}.json"

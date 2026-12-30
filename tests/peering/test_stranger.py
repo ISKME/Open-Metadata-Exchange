@@ -77,7 +77,6 @@ def talk(steps: list[tuple[str, str | None]]) -> list[str]:
 
 
 def article(message_id: str, how: str) -> str:
-    # Dated now: INN refuses articles older than artcutoff (10 days in inn.conf).
     return (
         f"Path: stranger\r\nFrom: stranger@evil.invalid\r\nNewsgroups: {NEWSGROUP}\r\n"
         f"Subject: {how} from a stranger\r\nMessage-ID: {message_id}\r\n"

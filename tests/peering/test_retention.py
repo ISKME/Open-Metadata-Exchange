@@ -1,8 +1,8 @@
 """
-INN's cleanup never removes an article of a newsgroup (#380).
+INN's cleanup never removes a card (#380), nor a newgroup message (#362).
 
-Debian's expire.ctl removes every article after 90 days. Peers cannot give it back: INN
-refuses an article older than artcutoff (10 days in inn.conf).
+Debian's expire.ctl removes every article after 90 days. A node sends the cards and the
+newgroup messages again to a peer that joins late, so they must stay.
 
 Skipped by default. Run it with:
     uv run pytest tests/peering -m peering -v
@@ -11,6 +11,8 @@ Skipped by default. Run it with:
 import uuid
 
 import pytest
+
+from tools.ome_control.control import Signer, newgroup
 
 from .nodes import INN_BIN, PeeringNodes, wait_for
 
@@ -71,3 +73,22 @@ def test_the_cleanup_removes_what_the_rules_say(peering_nodes: PeeringNodes) -> 
     finally:
         peering_nodes.exec(NODE, "tee", EXPIRE_CTL, input_text=rules)
     assert not is_stored(peering_nodes, removed)
+
+
+def test_a_newgroup_message_survives_the_cleanup(
+    peering_nodes: PeeringNodes, libraries: dict[str, Signer]
+) -> None:
+    """INN keeps a newgroup message in control.newgroup; the cleanup leaves it."""
+    group = f"ome.odisee.retention{uuid.uuid4().hex[:8]}"
+    article = newgroup(libraries["odisee"], group, "Odisee: kept forever")
+    message_id = next(
+        line.split(" ", 1)[1]
+        for line in article.splitlines()
+        if line.startswith("Message-ID:")
+    )
+    peering_nodes.compose("exec", "-T", "-u", "news", NODE, f"{INN_BIN}/rnews",
+                          input_text=article)  # fmt: skip
+    token = wait_for(lambda: peering_nodes.find(NODE, message_id), timeout=10)
+    assert token, "the newgroup message was not stored"
+    clean_up(peering_nodes)
+    assert is_stored(peering_nodes, token)

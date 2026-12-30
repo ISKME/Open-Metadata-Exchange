@@ -18,6 +18,9 @@ COPY ./server_config/news_server/docker-entrypoint.sh /docker-entrypoint.sh
 COPY ./server_config/news_server/library_keys.py /usr/local/lib/ome/library_keys.py
 COPY ./server_config/news_server/ome_newgroup.py /usr/local/lib/ome/ome_newgroup.py
 COPY ./server_config/news_server/ome-newgroup /usr/local/bin/ome-newgroup
+COPY ./server_config/news_server/seed_peers.py /usr/local/lib/ome/seed_peers.py
+COPY ./server_config/news_server/ome-seed /usr/local/bin/ome-seed
+COPY ./server_config/news_server/forget-refusals.sh /usr/local/lib/ome/forget-refusals.sh
 
 # Templates are rendered at container start from the mounted config.json
 # (see docker-entrypoint.sh), so no credentials end up in the image.
