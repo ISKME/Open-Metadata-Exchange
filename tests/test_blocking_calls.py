@@ -8,13 +8,14 @@ from http import HTTPStatus
 import pytest
 from fastapi.testclient import TestClient
 
-from server import main
+from server import main, oai_pmh_responder
 from server.subscriptions import Subscription
 
 CHANNEL = "ome.odisee"
 ROUTES = [
     ("/api/imls/v2/explore-oer-exchange/", main, "explore_summary"),
     (f"/api/imls/v2/resources/?channel={CHANNEL}", main, "search_resources"),
+    ("/oai?verb=Identify", oai_pmh_responder, "build_response"),
 ]
 
 
