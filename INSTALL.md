@@ -810,6 +810,11 @@ metadata of your library system and, for DSpace, saves cards into it. The backen
 [the OME plugins](server/plugins/README.md), and [the DSpace plugin](#the-dspace-plugin) for a
 DSpace repository.
 
+`newsgroups` in `config.json` (backend: `OME_NEWSGROUPS`) optionally overrides the newsgroups
+of `cms_plugin`, as an object of `{"group.name": "description"}`. Two libraries can run the
+same CMS plugin (HubZero, for example) with different newsgroup names without a plugin change:
+leave it out to keep the plugin's own hardcoded newsgroups.
+
 ## Frontend
 
 The node serves the OME app on `/imls/`, and `/imls/ome.js` for a page of your own CMS. See

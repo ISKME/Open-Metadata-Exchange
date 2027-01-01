@@ -52,5 +52,7 @@ open http://localhost:5001/docs
 ```
 
 `CMS_PLUGIN` is the plugin of the node. Without it the node runs the generic plugin and has no
-channel of its own. Without `OME_DATABASE_URL` the node runs without its database: the routes
-for subscriptions and the list of saved cards then answer 503.
+channel of its own. `OME_NEWSGROUPS`, a JSON object of `{"group.name": "description"}`,
+optionally overrides that plugin's own newsgroups. Without `OME_DATABASE_URL` the node runs
+without its database: the routes for subscriptions and the list of saved cards then answer
+503.
