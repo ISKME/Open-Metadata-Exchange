@@ -12,10 +12,24 @@ ctlinnd newgroup '{{ group }}'
 {% endfor %}
 
 {% set tls_on = (tls | default({})).enabled | default(true) %}{% for peer in peers %}{% set target = ("127.0.2." ~ loop.index ~ ":11901") if tls_on else (peer.dns_name ~ ":" ~ (peer.port | default(119))) %}
-/usr/lib/news/bin/actsync -v 4 -m -ox -p 0  localhost {{target}}
-/usr/lib/news/bin/getlist -h localhost | \
+{#- docker compose does not put post_start output in `docker compose logs` (only in the
+    console of `docker compose up`, which most operators do not keep open), so a failure
+    here must go through syslog, the way innd/innfeed/nnrpd already do (see syslog.conf),
+    to actually reach `docker compose logs nntp-server`. -#}
+if ! out=$(/usr/lib/news/bin/actsync -v 4 -m -ox -p 0  localhost {{target}} 2>&1); then
+	logger -t preseed -p news.err "actsync against peer {{ peer.name }} ({{target}}) failed: ${out}"
+	exit 1
+fi
+/usr/lib/news/bin/getlist -h localhost 2>/tmp/preseed-getlist.err | \
     sed -n 's/^\(ome\.[^ ]*\) .*/\t\1/pg' | \
     awk 'BEGIN{print("{{target}}");}{print($0);}' > /root/pullnews.marks
-/usr/lib/news/bin/pullnews
+if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+	logger -t preseed -p news.err "getlist for peer {{ peer.name }} ({{target}}) failed: $(cat /tmp/preseed-getlist.err)"
+	exit 1
+fi
+if ! out=$(/usr/lib/news/bin/pullnews 2>&1); then
+	logger -t preseed -p news.err "pullnews from peer {{ peer.name }} ({{target}}) failed: ${out}"
+	exit 1
+fi
 
 {% endfor %}
