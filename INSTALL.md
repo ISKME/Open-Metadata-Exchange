@@ -23,6 +23,12 @@ The guide uses [`deploy/compose.yaml`](deploy/compose.yaml): the node runs from 
 images, so the server needs no source code and builds nothing. To work on the code of OME, see
 [README.md](README.md) instead (`docker-compose.yml` in the root is for development only).
 
+This production file already starts the API with `fastapi run`, not the auto-reloading
+`fastapi dev` of `docker-compose.yml`, and it has nothing to mount from the source read-write:
+the code is baked into the image. Every container also sets `mem_limit`, `cpus` and
+`pids_limit`, so one node sharing a host with other workloads cannot take more than its share
+of memory, CPU or processes.
+
 Other platforms (Kubernetes, a NAS) and tools (Ansible, OpenTofu, cloud-init) are in
 [Other platforms and tools](#other-platforms-and-tools).
 

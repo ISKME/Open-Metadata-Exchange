@@ -141,6 +141,25 @@ def test_watchtower_only_with_the_autoupdate_profile() -> None:
     assert WATCHTOWER_LABEL not in services[NETWORK_HOLDER].get("labels", {})
 
 
+def test_every_service_has_resource_limits() -> None:
+    """#423: a node on a shared host cannot take more than its share."""
+    services = compose_config("--profile", "autoupdate")["services"]
+    assert set(services) == NODE_SERVICES | {"watchtower"}
+    mem_limit = {name: int(service["mem_limit"]) for name, service in services.items()}
+    for name, service in services.items():
+        assert mem_limit[name] > 0, f"{name} has no mem_limit"
+        assert service.get("cpus", 0) > 0, f"{name} has no cpus limit"
+        assert service.get("pids_limit", 0) > 0, f"{name} has no pids_limit"
+    # innd and the API carry the most work of the node: give them the most room.
+    heaviest = {"nntp-server", "fastapi-server"}
+    for name in heaviest:
+        assert mem_limit[name] >= 2**30, f"{name} should get at least 1g"
+    for name in NODE_SERVICES - heaviest - {NETWORK_HOLDER}:
+        assert mem_limit[name] < mem_limit["nntp-server"], name
+    # The pause container only holds the network namespace: keep it to a sliver.
+    assert mem_limit[NETWORK_HOLDER] <= 32 * 2**20
+
+
 def committed_deploy_files() -> list[str]:
     """Files in deploy/ that are in git; a local config.json or .env never is."""
     git = shutil.which("git")
