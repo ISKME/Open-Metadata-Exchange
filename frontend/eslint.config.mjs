@@ -85,6 +85,7 @@ export default defineConfig([
           alphabetize: { order: 'asc', caseInsensitive: true },
         },
       ],
+      'no-console': ['error', { allow: ['warn', 'error'] }],
       'no-restricted-imports': ['error', { patterns: [IMPORT_WITH_ALIAS] }],
       'no-restricted-globals': ['error', ...NETWORK_GLOBALS],
       'no-restricted-syntax': ['error', NO_STYLE_PROP, NO_COLOUR],
