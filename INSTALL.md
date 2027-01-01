@@ -535,6 +535,12 @@ address of your peer.
 
    This keeps all articles: they are in volumes, see [Where the data is](#where-the-data-is).
 
+   This restart also makes the node pull once from the peer (`actsync`, `getlist`,
+   `pullnews`), to catch up on groups and articles it already has. This only works once the
+   peer has added your node too (part 2 on their server): before that, the pull fails and
+   `docker compose logs nntp-server` shows `no permission to talk`. If you restarted before
+   the peer added you, repeat this step once they confirm they have.
+
 5. **Check the connection both ways.** From your server, connect to the peer over TLS, the way
    your node does. Replace `YOUR_DNS_NAME`, `PEER_DNS_NAME` and `PEER_NAME`:
 
