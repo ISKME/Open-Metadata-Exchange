@@ -9,13 +9,13 @@ import nntp
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 from pydantic import ValidationError
 
-from server import card_mapping, db, ome_node, subscriptions
+from server import card_mapping, db, oai_pmh_responder, ome_node, subscriptions
 from server.plugins.ome_plugin import (
     CardAlreadySavedError,
     CMSUnreachableError,
@@ -590,6 +590,33 @@ async def get_resource(
     page = post_to_page(await read_post(channel, article))
     await mark_saved_cards(pool, [page.resource])
     return page
+
+
+OAI_PMH_MEDIA_TYPE = "application/xml"
+
+
+@app.get("/oai")
+async def oai_pmh(request: Request) -> Response:
+    """Answer one OAI-PMH 2.0 request with this node's cards (issue #398).
+
+    A bare top-level path, not `/api/imls/v2/...`: OAI-PMH harvesters are
+    configured with one stable base URL per repository (DSpace's `/oai/request`,
+    arXiv's `/oai2`), not a path nested under this app's own, versioned API.
+
+    `verb` dispatches to Identify, ListMetadataFormats, GetRecord, ListRecords,
+    ListIdentifiers or ListSets (`server/oai_pmh_responder.py`). Every answer,
+    including an unknown verb or a card this node cannot find, is XML with
+    HTTP 200, as the OAI-PMH spec requires: errors are an `<error>` element,
+    not an HTTP error status.
+
+    Building the answer reads INN, and possibly many articles of a channel for
+    ListRecords/ListIdentifiers, so it runs in a worker thread like the other
+    routes that touch INN (`get_resources`, `get_resource`).
+    """
+    base_url = str(request.url).partition("?")[0]
+    params = dict(request.query_params)
+    xml = await asyncio.to_thread(oai_pmh_responder.build_response, base_url, params)
+    return Response(content=xml, media_type=OAI_PMH_MEDIA_TYPE)
 
 
 app.mount("/", StaticFiles(directory="static", html=True), name="static")
