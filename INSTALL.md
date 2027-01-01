@@ -535,6 +535,13 @@ address of your peer.
 
    This keeps all articles: they are in volumes, see [Where the data is](#where-the-data-is).
 
+   The restart also pulls the peer's existing groups and articles once (`preseed.sh`). Both
+   sides must have added each other (parts 1-3) before this first pull can succeed: until then,
+   or while a firewall or the TLS handshake still refuses the connection, `sudo docker compose
+   logs nntp-server` names the peer, the step and the reason. This does not stop the node: it
+   keeps retrying every time the node restarts, and the normal feed still delivers new articles
+   once the peer accepts the connection.
+
 5. **Check the connection both ways.** From your server, connect to the peer over TLS, the way
    your node does. Replace `YOUR_DNS_NAME`, `PEER_DNS_NAME` and `PEER_NAME`:
 
