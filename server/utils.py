@@ -48,6 +48,11 @@ def get_channels() -> Iterable[tuple[str, str, OMEPlugin]]:
     for plugin in get_ome_plugins():
         for slug, description in plugin.newsgroups.items():
             yield slug, description, plugin
+    # This node's own loaded plugin, last: get_ome_plugins() scans the plugin files
+    # itself, so its classes are not site_plugin (CMS_PLUGIN, possibly overridden by
+    # OME_NEWSGROUPS). Yielding it last makes it win known_channels()'s dict below.
+    for slug, description in site_plugin.newsgroups.items():
+        yield slug, description, site_plugin
 
 
 OME_GROUP_PREFIX = "ome."

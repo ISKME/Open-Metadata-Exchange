@@ -110,6 +110,7 @@ exclude_patterns = [
   ".*/*",
   "docs/_build",
   "fe",
+  "specs",
   "frontend/.lighthouseci",
   "frontend/build",
   "frontend/coverage",

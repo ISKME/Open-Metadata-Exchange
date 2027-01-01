@@ -70,6 +70,11 @@
       "description": "The Python class of the plugin for your CMS. Leave it out without a CMS.",
       "type": "string"
     },
+    "newsgroups": {
+      "description": "Override cms_plugin's own newsgroups: an object of {\"group.name\": \"description\"}. Lets two installations of the same CMS plugin (two HubZero libraries, for example) use different newsgroup names. Optional: without it, the plugin's hardcoded newsgroups are used.",
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
     "innfeed": {
       "description": "How innfeed retries a peer, between { and }. Optional, see INSTALL.md.",
       "type": "object"
