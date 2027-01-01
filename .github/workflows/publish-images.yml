@@ -13,8 +13,10 @@ on:
 permissions: {}
 
 env:
-  # Registry and owner of the images, the same as in promote-images.yml.
-  IMAGE_PREFIX: ghcr.io/odisee-ome-2627
+  # Registry and owner of the images. Each owner pushes to its own GHCR namespace, since
+  # neither has write access to the other's packages. promote-images.yml still hard-codes
+  # ghcr.io/odisee-ome-2627, because it is not run by ISKME (see the job condition below).
+  IMAGE_PREFIX: ${{ github.repository_owner == 'ISKME' && 'ghcr.io/ISKME' || 'ghcr.io/odisee-ome-2627' }}
 
 concurrency:
   group: publish-images-${{ github.ref_name }}
@@ -23,10 +25,12 @@ concurrency:
 
 jobs:
   publish:
-    # Runs only in the fork odisee-ome-2627/Open-Metadata-Exchange.
-    # In the source repository ISKME/Open-Metadata-Exchange (or any other fork)
-    # this job is skipped, so it has no effect if the file is ever copied upstream.
-    if: github.repository_owner == 'odisee-ome-2627'
+    # Runs in the fork odisee-ome-2627/Open-Metadata-Exchange and in the source repository
+    # ISKME/Open-Metadata-Exchange. In any other fork this job is skipped, so it has no effect
+    # if the file is ever copied elsewhere. Note that pushing from ISKME still needs
+    # packages: write enabled for GITHUB_TOKEN in that repository's Actions settings; until
+    # then this job fails there instead of publishing anything.
+    if: github.repository_owner == 'odisee-ome-2627' || github.repository_owner == 'ISKME'
     runs-on: ubuntu-latest
     permissions:
       contents: read
