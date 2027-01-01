@@ -1,5 +1,17 @@
 #!/usr/bin/bash
 
+# This script runs as a Compose `post_start` hook (docker-compose.yml): its own stdout and
+# stderr never become part of the container's log stream, so `docker compose logs
+# nntp-server` shows nothing from it, whatever it prints. A peer that refuses the
+# connection (not up yet, a firewall, a failed TLS handshake) therefore went unnoticed
+# (#425). INN's own tools route their messages through syslog instead, which busybox
+# syslogd forwards to the container's stdout (see /etc/syslog.conf); do the same here on
+# failure. Keep going either way: a peer that is not ready yet must not block the other
+# peers, or the node's own startup, which depends on none of this (#425).
+log_peer_failure() {
+	logger -t preseed.sh "peer ${1}: ${2} failed (exit ${3}): ${4}"
+}
+
 {#- The DSpace channel from dspace.newsgroup comes first, then the extra local_newsgroups. -#}
 {%- set groups = local_newsgroups | default([]) | list %}
 {%- set dspace_group = (dspace | default({})).newsgroup | default("") %}
@@ -12,10 +24,20 @@ ctlinnd newgroup '{{ group }}'
 {% endfor %}
 
 {% set tls_on = (tls | default({})).enabled | default(true) %}{% for peer in peers %}{% set target = ("127.0.2." ~ loop.index ~ ":11901") if tls_on else (peer.dns_name ~ ":" ~ (peer.port | default(119))) %}
-/usr/lib/news/bin/actsync -v 4 -m -ox -p 0  localhost {{target}}
-/usr/lib/news/bin/getlist -h localhost | \
+actsync_output=$(/usr/lib/news/bin/actsync -v 4 -m -ox -p 0  localhost {{target}} 2>&1)
+actsync_status=$?
+[ "${actsync_status}" -eq 0 ] || log_peer_failure '{{ peer.name }}' actsync "${actsync_status}" "${actsync_output}"
+
+getlist_err_file=$(mktemp)
+/usr/lib/news/bin/getlist -h localhost 2>"${getlist_err_file}" | \
     sed -n 's/^\(ome\.[^ ]*\) .*/\t\1/pg' | \
     awk 'BEGIN{print("{{target}}");}{print($0);}' > /root/pullnews.marks
-/usr/lib/news/bin/pullnews
+getlist_status="${PIPESTATUS[0]}"
+[ "${getlist_status}" -eq 0 ] || log_peer_failure '{{ peer.name }}' getlist "${getlist_status}" "$(cat "${getlist_err_file}")"
+rm -f "${getlist_err_file}"
+
+pullnews_output=$(/usr/lib/news/bin/pullnews 2>&1)
+pullnews_status=$?
+[ "${pullnews_status}" -eq 0 ] || log_peer_failure '{{ peer.name }}' pullnews "${pullnews_status}" "${pullnews_output}"
 
 {% endfor %}

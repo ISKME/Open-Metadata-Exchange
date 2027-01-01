@@ -9,6 +9,7 @@ Skipped by default. Run it with:
     uv run pytest tests/peering -m peering -v
 """
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -88,6 +89,57 @@ def test_shutdown_messages_are_in_docker_logs(
         output = logs.stdout + logs.stderr
         assert "innfeed" in output, output[-2000:]
         assert "finishing" in output, output[-2000:]
+    finally:
+        subprocess.run(  # noqa: S603 - fixed arguments, no shell
+            [peering_nodes.docker, "rm", "-f", container],
+            capture_output=True, check=False, timeout=60,
+        )  # fmt: skip
+
+
+def test_preseed_logs_a_refused_peer(
+    peering_nodes: PeeringNodes, tmp_path: Path
+) -> None:
+    """preseed.sh says in the logs when a peer refuses the connection (#425).
+
+    preseed.sh runs as a `post_start` hook (docker-compose.yml): its own stdout and
+    stderr are never part of the container's log stream, so a refused peer used to go
+    unnoticed. It now logs failures through syslog, like innd and innfeed do, so
+    `docker logs`/`docker compose logs` shows them. The peer here is "localhost" on a
+    port nothing listens on, so the connection is refused the same way a real peer
+    that is down, firewalled, or fails its TLS handshake would refuse it.
+    """
+    config = json.loads(NODE_A_CONFIG.read_text())
+    config["peers"] = [
+        {"name": "unreachable-peer", "dns_name": "localhost", "port": 11199}
+    ]
+    config_file = tmp_path / "config.json"
+    config_file.write_text(json.dumps(config))
+    started = run_node(peering_nodes.docker, config_file, "run", "-d")
+    container = started.stdout.strip()
+    assert started.returncode == 0, started.stderr
+    try:
+        ready = subprocess.run(  # noqa: S603 - fixed arguments, no shell
+            [peering_nodes.docker, "exec", container, "sh", "-c", WAIT_FOR_INND],
+            capture_output=True, text=True, check=False, timeout=90,
+        )  # fmt: skip
+        assert ready.returncode == 0, "innd did not start"
+        preseed = subprocess.run(  # noqa: S603 - fixed arguments, no shell
+            [
+                peering_nodes.docker, "exec", container, "sh", "-c",
+                "/usr/local/bin/wait_for_tcp.sh 119 20 && /usr/local/bin/preseed.sh",
+            ],
+            capture_output=True, text=True, check=False, timeout=60,
+        )  # fmt: skip
+        assert preseed.returncode == 0, preseed.stdout + preseed.stderr
+        logs = subprocess.run(  # noqa: S603 - fixed arguments, no shell
+            [peering_nodes.docker, "logs", container],
+            capture_output=True, text=True, check=True, timeout=30,
+        )  # fmt: skip
+        output = logs.stdout + logs.stderr
+        reasons = [line for line in output.splitlines() if "preseed.sh:" in line]
+        assert any(
+            "unreachable-peer" in line and "failed" in line for line in reasons
+        ), output[-2000:]
     finally:
         subprocess.run(  # noqa: S603 - fixed arguments, no shell
             [peering_nodes.docker, "rm", "-f", container],
