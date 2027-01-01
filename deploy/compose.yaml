@@ -43,6 +43,11 @@ services:
     image: registry.k8s.io/pause:3.10.1@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
     hostname: nntp-server
     restart: unless-stopped
+    # The pause binary sleeps and holds the network namespace, nothing else: keep it to a
+    # sliver of the host so a compromise of the other containers can't grow it.
+    mem_limit: 16m
+    cpus: "0.1"
+    pids_limit: 16
     ports:
       # Only the TLS port, for the peers. Keep the quotes. 0.0.0.0 publishes on IPv4 only: see
       # FIREWALL.md.
@@ -61,6 +66,12 @@ services:
     restart: unless-stopped
     # innd needs a few seconds to stop, and waits for innfeed to save the backlog for the peers.
     stop_grace_period: 30s
+    # innd keeps the active file and history cache in memory, and forks a channel per feed and
+    # per reader; give it the most room of the node's containers, and headroom in pids_limit
+    # for several peers feeding and being fed at once.
+    mem_limit: 1g
+    cpus: "2"
+    pids_limit: 256
     secrets:
       - ome_config
     volumes:
@@ -79,6 +90,12 @@ services:
     image: ${OME_REGISTRY:-ghcr.io/odisee-ome-2627}/ome-stunnel:${OME_VERSION:-stable}
     network_mode: service:nntp-net
     restart: unless-stopped
+    # A TLS relay: light on CPU and memory, but stunnel forks a process per connection by
+    # default, so give pids_limit enough room for many peers without letting a flood of
+    # connections fork the node into the ground.
+    mem_limit: 256m
+    cpus: "0.5"
+    pids_limit: 128
     secrets:
       - ome_config
     volumes:
@@ -97,6 +114,11 @@ services:
     command: ["uv", "run", "--env-file=.env", "fastapi", "run", "--host=0.0.0.0", "--port=8000", "server/main.py"]
     environment:
       INN_SERVER_NAME: nntp-server
+    # As suggested in #423: enough for uvicorn's worker plus request handling under load,
+    # without letting one compromised or runaway request starve the rest of the node.
+    mem_limit: 1g
+    cpus: "2"
+    pids_limit: 256
     secrets:
       - ome_config
     # Not published on the host: the frontend passes /api/ on to it.
@@ -113,6 +135,10 @@ services:
   imls-react:
     image: ${OME_REGISTRY:-ghcr.io/odisee-ome-2627}/ome-frontend:${OME_VERSION:-stable}
     restart: unless-stopped
+    # nginx serving a built static site: the lightest service of the node.
+    mem_limit: 256m
+    cpus: "0.5"
+    pids_limit: 64
     ports:
       - "${OME_HTTP_PORT:-80}:80"
     networks:
@@ -130,6 +156,10 @@ services:
     image: nickfedor/watchtower:1.19.0
     profiles: [autoupdate]
     restart: unless-stopped
+    # Polls the Docker API on an interval and pulls at most one image at a time: light.
+    mem_limit: 256m
+    cpus: "0.5"
+    pids_limit: 32
     # --label-enable: only the labelled containers above, not Watchtower itself.
     # --stop-timeout: the same time as stop_grace_period, so innd can stop cleanly.
     # --cleanup: remove the old image after an update.
