@@ -4,15 +4,27 @@ Instructions for AI coding agents (Claude Code, Copilot, Cursor, etc.) working i
 repository. For human-oriented procedure and behavioral norms not covered here, see
 [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
+**Why this file, and not just `.github/copilot-instructions.md` or `.github/skills/*`:**
+a root-level `AGENTS.md` is the tool-agnostic convention most coding agents (Claude Code,
+Copilot, Cursor, Codex, and others) look for first, in any repository, without per-tool
+configuration. `.github/copilot-instructions.md` and `.github/skills/plugin.md` predate it
+here and still hold genuinely useful detail — this file links to them rather than
+duplicating them — but an agent that only reads the obvious entry point can miss them, which
+is part of what [#285](https://github.com/ISKME/Open-Metadata-Exchange/pull/285) ran into
+(see "Before opening a pull request" below). Point an agent at this file first.
+
 ## Project shape
 
 - **Backend**: Python, FastAPI (`server/main.py`), peered over NNTP/INN, with a PostgreSQL
-  node database.
+  node database. Coding conventions: see [Python conventions](#python-conventions) below.
 - **Frontend**: React + Vite, Feature-Sliced Design layers (`app`, `pages`, `widgets`,
   `features`, `entities`, `shared`, plus `api`), in `frontend/`. See
   [frontend/README.md](frontend/README.md) and `frontend/STYLEGUIDE.md`.
 - **Plugins**: metadata source integrations live under `server/plugins/` (one module per
-  source, e.g. `eric`, `openstax`, `wikipedia_images`, `dspace`). New integrations go here.
+  source, e.g. `eric`, `openstax`, `wikipedia_images`, `dspace`). New integrations go here —
+  follow [`.github/skills/plugin.md`](.github/skills/plugin.md) step by step; it has the full
+  walkthrough (models, the `OMEPlugin` subclass, bulk import, NNTP article generation) and a
+  required CI-breaking step this file only summarizes below.
 - **Deployment**: Docker Compose services (`fastapi-server`, `nntp-server`, `imls-react`, a
   Postgres database), see `docker-compose.yml`.
 
@@ -30,6 +42,33 @@ repository. For human-oriented procedure and behavioral norms not covered here, 
   pre-commit install
   ```
 - **Docker Desktop** — required; several tests and the peering workflow depend on it.
+
+**Run `uvx pre-commit run --all-files` after every change, not just before opening a PR.**
+It formats, lints (`ruff`, `rumdl`, `eslint` on `frontend/**/*.ts(x)`), and spell-checks
+(`codespell`); the `eslint` hook needs `frontend/node_modules`, so run `cd frontend && npm
+ci` once. pre-commit.ci can't install those packages and skips that hook there, which is why
+the `front-end` CI job runs the same ESLint check again on every PR — don't rely on
+pre-commit.ci alone to catch a frontend lint failure.
+
+## Python conventions
+
+(Condensed from [`.github/copilot-instructions.md`](.github/copilot-instructions.md); read
+that file for the full list.)
+
+- Python >= 3.13, managed with `uv`; follow `ruff` (`pyproject.toml`).
+- Pydantic `BaseModel` for data models; `MappingProxyType` for immutable dict class
+  attributes (`ruff` rule `RUF012`).
+- Raise with a message variable: `msg = "..."; raise NotImplementedError(msg)` (`ruff` rule
+  `EM101`).
+- **Do not** add `from __future__ import annotations` to a Pydantic model file that has a
+  `datetime` field — `ruff` rule `TC003` flags the runtime import as type-checking-only,
+  which breaks Pydantic's runtime validation.
+- Prefer `httpx2.AsyncClient()` over `httpx2.Client()`; name the variable `httpx_async_client`
+  or `nntp_client`, not the ambiguous `client`.
+- Chain `.raise_for_status()` onto the same line as the request call (it returns `self`);
+  don't split it onto its own line.
+- Use `contextlib.suppress(...)` instead of a bare `try/except/continue` (`ruff` rule
+  `SIM105`).
 
 ## Running tests (backend)
 
@@ -94,6 +133,40 @@ CalVer (`yyyy.mm.dd`), cut via the `release` GitHub Actions workflow (Actions �
 Run workflow, enter e.g. `2026.04.27`). See
 [CONTRIBUTING.md](CONTRIBUTING.md#make-a-release) for the manual alternative and the
 image-promotion step.
+
+## Before opening a pull request
+
+[PR #285](https://github.com/ISKME/Open-Metadata-Exchange/pull/285) was closed after a
+maintainer asked for more testing on automated PRs before they're opened, specifically
+pointing at `.github/copilot-instructions.md` and `.github/skills/*`. This checklist exists
+because of that — run all of it, not just the parts that touch the files you changed:
+
+1. `uvx pre-commit run --all-files`.
+2. The backend tests relevant to what changed, at minimum (see "Running tests" above); run
+   the full `uv run pytest --iterations=8 --parallel-threads=auto --ignore-gil-enabled` if the
+   change touches shared or concurrent state.
+3. If you touched `frontend/`: `npm run lint:ts`, `npm run typecheck`, `npm run unit`, and
+   `npm run build:prod` — all four run in CI (`front-end` job) on every PR, so a failure here
+   is a failure there.
+4. **If you added or changed a plugin under `server/plugins/`**: follow
+   [`.github/skills/plugin.md`](.github/skills/plugin.md) in full, and do not skip its step 8
+   — update every `len(channels) == ...` assertion in `tests/test_ome_node.py` to match
+   `find server/plugins -mindepth 1 -maxdepth 1 -type d | wc -l`. CI fails with an
+   `AssertionError` if this is missed, and it is the single most common reason an
+   automated plugin PR fails review.
+5. If you added a plugin, also confirm its Sphinx page is wired in:
+   `test -f docs/_build/html/server/plugins/<plugin_name>/README.html` after
+   `uv run sphinx-build -c docs . docs/_build/html`.
+
+**This checklist is a stopgap, not the fix.** It only works if an agent (or a person) actually
+reads and follows it — that's exactly the failure mode #285 ran into. The durable fix is
+making CI enforce this regardless of who opens the PR, and today it doesn't fully: the `e2e`
+workflow's `flow-tests` job is gated `if: github.repository ==
+'odisee-ome-2627/Open-Metadata-Exchange'`, so Playwright e2e and Lighthouse budget checks
+never run as an enforced gate on a PR against `ISKME/Open-Metadata-Exchange` itself, or
+against a contributor's own fork — only inside that one separate fork. Tracked separately in
+[#551](https://github.com/ISKME/Open-Metadata-Exchange/issues/551); don't assume this file's
+checklist covers what CI should.
 
 ## Everything else
 

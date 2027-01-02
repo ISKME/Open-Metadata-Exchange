@@ -5,6 +5,14 @@ All community interactions should be aligned with our Code of Conduct.
 We appreciate your interest in this project and look forward to collaborating around
 respecful issues and pull requests.
 
+**Using an AI coding agent (Claude Code, Copilot, Cursor, etc.)?** Start with
+[AGENTS.md](AGENTS.md) — it's the canonical instructions file for agents, and links out to
+[`.github/copilot-instructions.md`](.github/copilot-instructions.md) and
+[`.github/skills/plugin.md`](.github/skills/plugin.md) for deeper detail on conventions and
+on adding a plugin. Run its "Before opening a pull request" checklist before opening one —
+see [#285](https://github.com/ISKME/Open-Metadata-Exchange/pull/285) for why that checklist
+exists. Everything below applies whether a human or an agent is doing the work.
+
 The repository uses three tools that contributors will need to interact with:
 
 1. [`uv`](https://docs.astral.sh/uv): Python package and project manager
@@ -129,6 +137,11 @@ The npm packages in `frontend/` are kept up to date like this:
 * The same job prints `npm outdated` as a report. It does not fail on outdated packages.
 * A package that the code in `frontend/src` imports belongs in `dependencies`, not in
   `devDependencies`, so that `npm audit --omit=dev` shows what ends up in the browser.
+* The `front-end` job runs lint, typecheck, unit tests and the production build on every PR.
+  Playwright e2e (`npm run e2e`) and the Lighthouse budget (`npm run lighthouse`) are not in
+  that job's matrix and are not otherwise enforced on a PR against this repository or your
+  own fork today — run them yourself before opening a frontend PR. See
+  [AGENTS.md](AGENTS.md#before-opening-a-pull-request).
 
 ## Starting from scratch
 
