@@ -46,6 +46,20 @@ class OERCommonsPlugin(OMEPlugin):
             subject_tags=oercommons_item.keywords_names,
             creation_date=oercommons_item.published_on,
             last_modified_date=oercommons_item.modified_timestamp,
+            source_url=(
+                f"https://oercommons.org/courses/{oercommons_item.slug}"
+                if oercommons_item.slug
+                else ""
+            ),
+            # OER Commons' search API has no field for a distinct "version" of a
+            # resource (no revision/snapshot URL exists in FieldSource), so
+            # version_url stays empty rather than duplicating source_url or
+            # fabricating one.
+            spdx_license_expression=(
+                self.license_to_spdx(oercommons_item.license)
+                if oercommons_item.license
+                else ""
+            ),
         )
 
 
