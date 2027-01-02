@@ -50,3 +50,36 @@ def test_bulk_translate_multiple_items() -> None:
     assert all(
         card.title == "Basic Analysis: Introduction to Real Analysis" for card in cards
     )
+
+
+def test_bulk_translate_sets_source_url() -> None:
+    """bulk_translate builds source_url from the record's slug."""
+    hit = _load_hit_dict()
+    cards = list(bulk_translate([hit]))
+    slug = hit["_source"]["slug"]
+    assert cards[0].source_url == f"https://oercommons.org/courses/{slug}"
+
+
+def test_bulk_translate_sets_spdx_license_expression() -> None:
+    """bulk_translate normalizes the record's license slug to an SPDX expression."""
+    hit = _load_hit_dict()
+    cards = list(bulk_translate([hit]))
+    assert hit["_source"]["license"] == "cc-by-nc-sa"
+    assert cards[0].spdx_license_expression == "CC-BY-NC-SA-4.0"
+
+
+def test_bulk_translate_leaves_version_url_empty() -> None:
+    """bulk_translate leaves version_url empty: OERCommons has no version concept."""
+    hit = _load_hit_dict()
+    cards = list(bulk_translate([hit]))
+    assert cards[0].version_url == ""
+
+
+def test_bulk_translate_missing_slug_or_license() -> None:
+    """Missing slug/license fields leave the output field empty, not broken."""
+    hit = _load_hit_dict()
+    hit["_source"]["slug"] = ""
+    hit["_source"]["license"] = ""
+    cards = list(bulk_translate([hit]))
+    assert cards[0].source_url == ""
+    assert cards[0].spdx_license_expression == ""
